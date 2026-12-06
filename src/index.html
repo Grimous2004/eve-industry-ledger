@@ -868,7 +868,7 @@ function pasteHint(){
   const auto=/^ESI auto-sync/.test(S.hangar.source||'');
   if(auto){const ago=Math.round((Date.now()-new Date(S.hangar.syncedAt))/60000);
     const age=ago<60?ago+' min ago':Math.round(ago/60)+' h ago';
-    return `<div class="drop"><b>Auto-sync on</b><span class="note" style="margin:0">Last update from ESI ${age}. Claude brings it in each morning at 9:31; your PC syncs with EVE every 30 minutes, and the refresh button pulls in its newest sync now.</span>${refreshBtn()}</div>`;}
+    return `<div class="drop"><b>Auto-sync on</b><span class="note" style="margin:0">Last update from ESI ${age}. ${window.claude&&window.claude.desktop?'This app syncs your characters every 30 minutes, market prices every hour and job cost indices every 6 hours; the refresh button syncs your characters now, and Sync everything at the bottom does it all.':'Claude brings it in each morning at 9:31; your PC syncs with EVE every 30 minutes, and the refresh button pulls in its newest sync now.'}</span>${refreshBtn()}</div>`;}
   const last=S.hangar.syncedAt?`Hangar last updated ${new Date(S.hangar.syncedAt).toLocaleString()}${S.hangar.source?' from '+esc(S.hangar.source):''}. `:'';
   return `<div class="drop"><b>Sync from EVE</b><span class="note" style="margin:0">${last}Double-click <i>EVE Sync</i> on your PC, then press <kbd>Ctrl</kbd>+<kbd>V</kbd> anywhere here. ${S.hangar.syncedAt?'':'New here? Get EVE Sync on the <b>Hangar sync</b> tab.'}</span></div>`;
 }

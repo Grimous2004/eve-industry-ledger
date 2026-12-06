@@ -39,7 +39,8 @@ such a file, for example to move to another computer.
 
 - [x] Ledger: projects, fits, build steps, shopping list, structures, make-or-buy
 - [x] EVE login and automatic sync of assets, jobs, blueprints and skills (every 30 minutes while the app is open; items fitted to ships or in ship holds aren't counted)
-- [ ] Live Jita / Amarr / structure market prices and job cost indices
+- [x] Live Jita / Amarr / structure market prices (hourly) and job cost indices (every 6 hours)
+- [x] Updates itself: checks GitHub at startup and every 6 hours, installs new versions and restarts
 
 ## Building it yourself
 

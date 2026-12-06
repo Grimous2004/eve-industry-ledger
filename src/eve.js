@@ -13,12 +13,16 @@
   const CALLBACK = 'http://localhost:' + PORT + '/callback';
   const SCOPES = [
     'esi-assets.read_assets.v1', 'esi-industry.read_character_jobs.v1', 'esi-characters.read_blueprints.v1',
-    'esi-skills.read_skills.v1', 'esi-universe.read_structures.v1',
-  ]; // structure markets will be asked for once the app reads them
+    'esi-skills.read_skills.v1', 'esi-universe.read_structures.v1', 'esi-markets.structure_markets.v1',
+  ];
   const ESI = 'https://esi.evetech.net/latest';
   const SSO = 'https://login.eveonline.com/v2/oauth';
   const UA = 'EVE Industry Ledger (github.com/Grimous2004/eve-industry-ledger)';
-  const SYNC_EVERY = 30 * 60 * 1000;
+  const SYNC_EVERY = 30 * 60 * 1000;      // stock, jobs, blueprints, skills
+  const MARKET_EVERY = 60 * 60 * 1000;    // Jita, Amarr and structure markets
+  const FEES_EVERY = 6 * 60 * 60 * 1000;  // job cost indices and adjusted prices
+  const UPDATE_EVERY = 6 * 60 * 60 * 1000; // new app versions
+  const USER = 'data/users/me';
 
   const httpFetch = (url, opts) => (T.http && T.http.fetch ? T.http.fetch(url, opts) : fetch(url, opts));
   const invoke = (c, a) => T.core.invoke(c, a);
@@ -238,6 +242,143 @@
       syncedAt: new Date().toISOString(), source: 'ESI (' + chars.join(', ') + ')' };
   }
 
+  /* ---------- markets: Jita and Amarr (Fuzzwork station aggregates), your structures (ESI) ---------- */
+  const FUZZ = 'https://market.fuzzwork.co.uk/aggregates/';
+  async function fuzz(station, ids) {
+    const out = {};
+    for (let i = 0; i < ids.length; i += 150) {
+      const r = await httpFetch(FUZZ + '?station=' + station + '&types=' + ids.slice(i, i + 150).join(','), { headers: { 'User-Agent': UA } });
+      if (!r.ok) throw new Error('Fuzzwork ' + r.status);
+      Object.assign(out, await r.json());
+    }
+    return out;
+  }
+  const row = (v) => [+v.sell.min || 0, Math.round(+v.sell.volume || 0), +v.sell.orderCount || 0, +v.buy.max || 0, Math.round(+v.buy.volume || 0)];
+
+  async function syncPrices() {
+    const L = (await getDoc('library/main')) || { items: {}, recipes: {} };
+    const ids = Object.keys(L.items || {}).filter((t) => /^\d+$/.test(t));
+    if (!ids.length) return 0;
+    const at = new Date().toISOString();
+    const J = await fuzz(60003760, ids);
+    let n = 0;
+    for (const t of ids) { const v = J[t]; if (!v) continue; L.items[t].buy = +v.buy.max || 0; L.items[t].sell = +v.sell.min || 0; n++; }
+    L.prices = Object.assign({}, L.prices || {}, { updated: at, source: 'Jita 4-4 via market.fuzzwork.co.uk' });
+    await db.doc('library/main').set(L);
+    const A = await fuzz(60008494, ids), prevA = (await getDoc(USER + '/market_amarr')) || {};
+    const types = {}; for (const [t, v] of Object.entries(A)) { const r = row(v); if (r[1] || r[4]) types[t] = r; }
+    await db.doc(USER + '/market_amarr').set({ loc: '60008494', name: 'Amarr VIII (Oris) - Emperor Family Academy', at, since: prevA.since || at, orders: 0, types, sold: prevA.sold || {} });
+    return n;
+  }
+
+  /* A structure market (HY-RWO, UALX-3, ...): lowest sell, volume and buy orders per item, plus sales
+     worked out from how much of each sell order disappeared since the last read */
+  async function syncStructureMarket(docId, chars, known) {
+    const prev = await getDoc(USER + '/' + docId);
+    if (!prev || !prev.loc || +prev.loc < 1e12) return null;
+    let orders = null, lastErr = null;
+    for (const c of chars) {
+      try { orders = await esiAll('/markets/structures/' + prev.loc + '/', await accessToken(c)); break; } catch (e) { lastErr = e; }
+    }
+    if (!orders) throw new Error((prev.name || docId) + ': ' + (lastErr && lastErr.status === 403 ? 'no character can see this market (remove and add a character again to give the app market access)' : lastErr ? lastErr.message : 'no characters'));
+    const at = new Date().toISOString(), day = at.slice(0, 10), types = {};
+    for (const o of orders) {
+      const t = String(o.type_id); if (!known.has(t)) continue;
+      const r = types[t] = types[t] || [0, 0, 0, 0, 0];
+      if (o.is_buy_order) { r[3] = Math.max(r[3], o.price); r[4] += o.volume_remain; }
+      else { r[0] = r[0] ? Math.min(r[0], o.price) : o.price; r[1] += o.volume_remain; r[2]++; }
+    }
+    const book = (await getDoc('desktop/book_' + prev.loc)) || { o: {} }, now = {}, sold = JSON.parse(JSON.stringify(prev.sold || {}));
+    const addSold = (t, q) => { if (q > 0 && known.has(t)) { (sold[t] = sold[t] || {})[day] = (sold[t][day] || 0) + q; } };
+    for (const o of orders) if (!o.is_buy_order) {
+      now[o.order_id] = [String(o.type_id), o.volume_remain, Date.parse(o.issued) + o.duration * 864e5];
+      const was = book.o[o.order_id]; if (was) addSold(was[0], was[1] - o.volume_remain);
+    }
+    for (const [id, was] of Object.entries(book.o)) if (!now[id] && was[2] > Date.now()) addSold(was[0], was[1]); // gone before expiring: bought out
+    const cutoff = new Date(Date.now() - 35 * 864e5).toISOString().slice(0, 10);
+    for (const t of Object.keys(sold)) { for (const d of Object.keys(sold[t])) if (d < cutoff) delete sold[t][d]; if (!Object.keys(sold[t]).length) delete sold[t]; }
+    await db.doc('desktop/book_' + prev.loc).set({ at, o: now });
+    await db.doc(USER + '/' + docId).set({ loc: prev.loc, name: prev.name, at, since: prev.since || at, orders: orders.length, types, sold });
+    return (prev.name || docId).split(' - ')[0];
+  }
+
+  async function syncMarkets() {
+    const notes = [];
+    try { await syncPrices(); notes.push('Jita & Amarr prices'); } catch (e) { notes.push('!Jita & Amarr prices (' + e.message + ')'); }
+    const chars = Object.values((await authDoc()).chars), L = (await getDoc('library/main')) || {};
+    const known = new Set([...Object.keys(L.items || {}), ...Object.keys(L.recipes || {})]);
+    for (const id of ['market', 'market_ualx']) {
+      if (!chars.length) break;
+      try { const n = await syncStructureMarket(id, chars, known); if (n) notes.push(n + ' market'); } catch (e) { notes.push('!' + e.message); }
+    }
+    return notes;
+  }
+
+  /* ---------- job cost indices, adjusted prices, and which system each station is in ---------- */
+  async function syncFees() {
+    const prev = (await getDoc(USER + '/fees')) || {}, at = new Date().toISOString();
+    const L = (await getDoc('library/main')) || {}, known = new Set([...Object.keys(L.items || {}), ...Object.keys(L.recipes || {})]);
+    const idx = {};
+    for (const s of (await esi('/industry/systems/')).data) { const x = idx[s.solar_system_id] = {}; for (const c of s.cost_indices) x[c.activity] = c.cost_index; }
+    const adj = {};
+    for (const p of (await esi('/markets/prices/')).data) if (p.adjusted_price != null && known.has(String(p.type_id))) adj[p.type_id] = p.adjusted_price;
+    // systems for every place you have stock, jobs or a structure
+    const systems = Object.assign({}, prev.systems || {}), sysInfo = Object.assign({}, prev.sysInfo || {});
+    const h = (await getDoc(USER + '/hangar')) || {}, fac = (await getDoc(USER + '/facilities')) || {};
+    const locIds = new Set([...Object.keys(h.locs || {}), ...(h.jobs || []).map((j) => j.loc), ...(fac.list || []).map((f) => f.id)].filter((k) => k && /^\d+$/.test(k)));
+    const chars = Object.values((await authDoc()).chars);
+    for (const k of locIds) {
+      if (systems[k]) continue;
+      try {
+        if (+k < 1e12) { if (+k >= 60000000 && +k < 64000000) systems[k] = (await esi('/universe/stations/' + k + '/')).data.system_id; }
+        else for (const c of chars) { try { systems[k] = (await esi('/universe/structures/' + k + '/', await accessToken(c))).data.solar_system_id; break; } catch (e) { /* next */ } }
+      } catch (e) { /* skip */ }
+    }
+    for (const f of fac.list || []) if (f.sys) systems['sys:' + f.sys] = f.sys;
+    const needSys = [...new Set(Object.values(systems))].filter((s) => s && !sysInfo[s]);
+    for (const s of needSys) {
+      try {
+        const sy = (await esi('/universe/systems/' + s + '/')).data, co = (await esi('/universe/constellations/' + sy.constellation_id + '/')).data;
+        sysInfo[s] = { n: sy.name, rid: co.region_id };
+      } catch (e) { /* skip */ }
+    }
+    const rids = [...new Set(Object.values(sysInfo).filter((i) => !i.r && i.rid).map((i) => i.rid))], rn = await names(rids);
+    for (const i of Object.values(sysInfo)) if (!i.r && rn[String(i.rid)]) i.r = rn[String(i.rid)];
+    for (const k of Object.keys(systems)) if (k.startsWith('sys:')) delete systems[k];
+    await db.doc(USER + '/fees').set({ at, systems, sysInfo, idx, adjAt: at, adj });
+  }
+
+  /* ---------- everything, on a timer or from the Sync everything button ---------- */
+  const lastRun = { markets: 0, fees: 0 };
+  async function syncAll(force) {
+    if (state.busy) return;
+    await sync();
+    state.busy = true; renderPanel();
+    const notes = [];
+    try {
+      if (force || Date.now() - lastRun.markets > MARKET_EVERY - 60000) { say('Reading market prices…'); notes.push(...await syncMarkets()); lastRun.markets = Date.now(); }
+      if (force || Date.now() - lastRun.fees > FEES_EVERY - 60000) { say('Reading job cost indices…'); try { await syncFees(); notes.push('job cost indices'); } catch (e) { notes.push('!job cost indices (' + e.message + ')'); } lastRun.fees = Date.now(); }
+    } finally { state.busy = false; }
+    const hasChars = Object.keys((await authDoc()).chars).length;
+    say([state.err ? 'Hangar: ' + state.err : hasChars ? 'Stock, jobs, blueprints and skills synced' : 'Add a character to sync your stock',
+      notes.some((x) => x[0] !== '!') ? 'updated ' + notes.filter((x) => x[0] !== '!').join(', ') : '',
+      notes.some((x) => x[0] === '!') ? 'couldn’t update ' + notes.filter((x) => x[0] === '!').map((x) => x.slice(1)).join(', ') : '', 'at ' + new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })].filter(Boolean).join(' · '));
+  }
+
+  /* ---------- app updates: check GitHub for a newer version, install it and restart ---------- */
+  let updating = false;
+  async function checkUpdate() {
+    if (updating || !T.updater || !T.updater.check) return;
+    try {
+      const up = await T.updater.check();
+      if (!up) return;
+      updating = true;
+      say('Updating to version ' + up.version + '… the app restarts by itself in a moment.');
+      await up.downloadAndInstall();
+      if (T.process && T.process.relaunch) await T.process.relaunch();
+    } catch (e) { updating = false; console.warn('Update check failed', e); }
+  }
+
   /* ---------- the Characters strip in the bottom bar ---------- */
   function say(t) { state.msg = t; renderPanel(); }
   async function renderPanel() {
@@ -245,7 +386,7 @@
     const a = await authDoc(), cs = Object.values(a.chars);
     el.innerHTML = (cs.length ? cs.map((c) => `<span class="dk-chip">${c.name.replace(/</g, '&lt;')}<button type="button" data-eve="rm" data-id="${c.id}" title="Remove ${c.name.replace(/"/g, '')}">×</button></span>`).join('') : '') +
       `<button type="button" data-eve="add">+ Add character</button>` +
-      (cs.length ? `<button type="button" data-eve="sync" ${state.busy ? 'disabled' : ''}>${state.busy ? 'Syncing…' : '↻ Sync now'}</button>` : '') +
+      (cs.length ? `<button type="button" data-eve="sync" ${state.busy ? 'disabled' : ''} title="Stock, jobs, blueprints, skills, market prices and job cost indices, all now">${state.busy ? 'Syncing…' : '↻ Sync everything'}</button>` : '') +
       `<span class="dk-msg" title="${(state.msg || '').replace(/"/g, '')}">${(state.msg || (state.last ? 'Last sync ' + new Date(state.last).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : '')).replace(/</g, '&lt;')}</span>`;
   }
 
@@ -262,7 +403,7 @@
       box.addEventListener('click', (e) => {
         const b = e.target.closest('button[data-eve]'); if (!b) return;
         if (b.dataset.eve === 'add') addCharacter().catch((x) => say('Login failed: ' + (x && x.message || x)));
-        else if (b.dataset.eve === 'sync') sync();
+        else if (b.dataset.eve === 'sync') syncAll(true);
         else if (b.dataset.eve === 'rm') removeCharacter(b.dataset.id);
       });
     }
@@ -270,10 +411,16 @@
     const h = await getDoc('data/users/me/hangar');
     const age = h && h.syncedAt ? Date.now() - Date.parse(h.syncedAt) : Infinity;
     if (h && h.syncedAt) state.last = Date.parse(h.syncedAt);
-    setTimeout(() => { if (age > 10 * 60 * 1000) sync(); }, 1500);
-    setInterval(sync, SYNC_EVERY);
+    // what's already fresh doesn't need reading again at startup
+    const lib0 = await getDoc('library/main'), fees0 = await getDoc(USER + '/fees');
+    const pAt = lib0 && lib0.prices && Date.parse(lib0.prices.updated || ''), fAt = fees0 && Date.parse(fees0.at || '');
+    if (pAt) lastRun.markets = pAt; if (fAt) lastRun.fees = fAt;
+    setTimeout(() => { if (age > 10 * 60 * 1000 || Date.now() - lastRun.markets > MARKET_EVERY || Date.now() - lastRun.fees > FEES_EVERY) syncAll(false); }, 1500);
+    setInterval(() => syncAll(false), SYNC_EVERY);
+    setTimeout(checkUpdate, 8000);
+    setInterval(checkUpdate, UPDATE_EVERY);
   }
 
-  window.ledgerEve = { addCharacter, sync, removeCharacter, buildHangar };
+  window.ledgerEve = { addCharacter, sync, syncAll, syncMarkets, syncFees, checkUpdate, removeCharacter, buildHangar };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => setTimeout(start, 300)); else setTimeout(start, 300);
 })();

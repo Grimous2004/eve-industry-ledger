@@ -27,8 +27,13 @@
         },
         {
           "url": "https://login.eveonline.com/*"
+        },
+        {
+          "url": "https://market.fuzzwork.co.uk/*"
         }
       ]
-    }
+    },
+    "updater:default",
+    "process:default"
   ]
 }
