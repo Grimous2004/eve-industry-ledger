@@ -201,14 +201,19 @@
       '<button type="button" data-d="theme" title="Switch between dark, light and your system’s setting"></button>' +
       '<input type="file" accept=".json,application/json" hidden>';
     const st = document.createElement('style');
-    st.textContent = '#desk-bar{position:fixed;left:0;right:0;bottom:0;z-index:50;display:flex;gap:8px;align-items:center;padding:4px 12px;' +
+    st.textContent = '#desk-bar{position:fixed;left:0;right:0;bottom:0;z-index:50;display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center;padding:4px 12px;' +
       'font:12px system-ui,sans-serif;background:var(--panel,#131b23);color:var(--muted,#8696a6);border-top:1px solid var(--line,#25313c)}' +
       '#desk-bar span{margin-right:auto}#desk-bar button{font:inherit;padding:3px 10px;border-radius:4px;border:1px solid var(--line,#25313c);' +
       'background:transparent;color:inherit;cursor:pointer}#desk-bar button:hover{border-color:var(--accent,#f08a2c);color:var(--fg,#dde5ec)}' +
-      'body{padding-bottom:34px}';
+      '#desk-bar>span:first-child{margin-right:0!important;font-weight:600}#desk-ver{opacity:.7;font-weight:400}#desk-bar button{white-space:nowrap}';
     document.head.appendChild(st);
     document.body.appendChild(bar);
     applyTheme(getTheme());
+    // keep the page clear of the bar, however many lines it wraps to
+    const pad = () => { document.body.style.paddingBottom = (bar.offsetHeight + 8) + 'px'; };
+    pad(); if (window.ResizeObserver) new ResizeObserver(pad).observe(bar);
+    // show the installed version next to the name
+    try { T.app && T.app.getVersion && T.app.getVersion().then((v) => { const s = bar.querySelector('span'); s.innerHTML = 'EVE Industry Ledger <span id="desk-ver">v' + v + '</span>'; }); } catch (x) { /* not in the app */ }
     const file = bar.querySelector('input'), msg = bar.querySelector('span');
     const say = (t) => { msg.textContent = t; msg.title = t; };
     bar.addEventListener('click', async (e) => {
