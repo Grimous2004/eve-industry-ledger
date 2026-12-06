@@ -25,7 +25,8 @@
   const USER = 'data/users/me';
   // Who may use the app: edit access.json in the GitHub repository (corporations + named exceptions)
   const ACCESS_URL = 'https://raw.githubusercontent.com/Grimous2004/eve-industry-ledger/main/access.json';
-  const ACCESS_DEFAULT = { corporations: [{ id: 98668936, name: 'The Awoken', ticker: 'AWO-' }], characters: [] };
+  const ACCESS_DEFAULT = { corporations: [{ id: 98668936, name: 'The Awoken', ticker: 'AWO-' }], characters: [],
+    markets: [{ id: '1049633275448', name: 'HY-RWO - Time Is A Flat Circle' }, { id: '1046664001931', name: 'UALX-3 - Mothership Bellicose' }] };
   const RECHECK_EVERY = 24 * 60 * 60 * 1000;
 
   const httpFetch = (url, opts) => (T.http && T.http.fetch ? T.http.fetch(url, opts) : fetch(url, opts));
@@ -452,14 +453,20 @@
   async function marketChoices() {
     const h = (await getDoc(USER + '/hangar')) || {}, names = Object.assign({}, (await getDoc('desktop/names')) || {}, h.places || {});
     const seen = new Set(), out = [];
+    // the corporation's markets (listed in access.json) come first for everyone
+    for (const m of ((await accessList()).markets || [])) {
+      const id = String(m.id || ''); if (!/^\d+$/.test(id) || seen.has(id)) continue;
+      seen.add(id); out.push({ id, name: (m.name || names[id] || 'Location ' + id) + ' (corp market)', structure: +id >= 1e12, corp: true });
+    }
     for (const [id, nm] of Object.entries(names)) {
       if (!/^\d+$/.test(id) || seen.has(id) || /no docking access|^Location |^In space|Asset Safety/.test(nm || '')) continue;
       if (+id === 60003760 || +id === 60008494) continue; // Jita 4-4 and Amarr are always read
       seen.add(id); out.push({ id, name: nm, structure: +id >= 1e12 });
     }
-    return out.sort((a, b) => a.name.localeCompare(b.name));
+    return out.sort((a, b) => (b.corp ? 1 : 0) - (a.corp ? 1 : 0) || a.name.localeCompare(b.name));
   }
   async function setMarket(docId, loc, name) {
+    name = String(name || '').replace(/ \(corp market\)$/, '');
     if (!loc) { await db.doc(USER + '/' + docId).delete(); return; }
     const prev = (await getDoc(USER + '/' + docId)) || {};
     await db.doc(USER + '/' + docId).set(prev.loc === String(loc) ? prev : { loc: String(loc), name, at: null, since: null, orders: 0, types: {}, sold: {} });
@@ -479,7 +486,7 @@
       ${SLOTS.map(([d], i) => `<label>Market ${i + 1}<select data-mk-slot="${d}"><option value="">None</option>${
         (cur[i] && cur[i].loc && !choices.some((c) => c.id === String(cur[i].loc)) ? [{ id: String(cur[i].loc), name: cur[i].name || 'Location ' + cur[i].loc }] : []).concat(choices)
           .map((c) => `<option value="${c.id}" ${cur[i] && String(cur[i].loc) === c.id ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select></label>`).join('')}
-      <p class="mk-note">The list shows every station and structure where your characters have items or jobs. Structure markets need a character with docking access there.</p>`;
+      <p class="mk-note">The list shows the corporation’s markets first, then every station and structure where your characters have items or jobs. Structure markets need one of your characters to have docking access there.</p>`;
     document.body.appendChild(pn);
     pn.addEventListener('click', (e) => { if (e.target.closest('[data-mk="close"]')) pn.remove(); });
     pn.addEventListener('change', (e) => {
@@ -511,7 +518,7 @@
       else if (n.title && /HY-RWO|UALX-3/.test(n.title)) n.title = relabelText(n.title);
     }
   }
-  new MutationObserver((ms) => { if (!LBL.length) return; for (const m of ms) for (const n of m.addedNodes) if (n.nodeType === 1 && n.id !== 'desk-bar') relabel(n); else if (n.nodeType === 3 && /HY-RWO|UALX-3/.test(n.nodeValue)) n.nodeValue = relabelText(n.nodeValue); })
+  new MutationObserver((ms) => { if (!LBL.length) return; for (const m of ms) for (const n of m.addedNodes) if (n.nodeType === 1 && !['desk-bar', 'desk-mk', 'desk-lock'].includes(n.id) && !(n.closest && n.closest('#desk-mk,#desk-bar'))) relabel(n); else if (n.nodeType === 3 && /HY-RWO|UALX-3/.test(n.nodeValue)) n.nodeValue = relabelText(n.nodeValue); })
     .observe(document.documentElement, { childList: true, subtree: true });
 
   /* ---------- the Characters strip in the bottom bar ---------- */

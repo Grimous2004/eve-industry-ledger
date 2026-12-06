@@ -39,7 +39,8 @@ Remove a character with the **×** next to its name.
 ## Markets
 
 Jita 4-4 and Amarr prices are always read. Click **Markets…** in the bottom bar to add up to two more
-markets you buy and sell at: any station or structure where your characters have items or jobs.
+markets you buy and sell at: the corporation's markets (listed under `markets` in [`access.json`](access.json))
+or any station or structure where your characters have items or jobs.
 Structure markets need a character with docking access there.
 
 ## Your data
