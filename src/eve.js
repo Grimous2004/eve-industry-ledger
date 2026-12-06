@@ -459,7 +459,7 @@
       seen.add(id); out.push({ id, name: (m.name || names[id] || 'Location ' + id) + ' (corp market)', structure: +id >= 1e12, corp: true });
     }
     for (const [id, nm] of Object.entries(names)) {
-      if (!/^\d+$/.test(id) || seen.has(id) || /no docking access|^Location |^In space|Asset Safety/.test(nm || '')) continue;
+      if (!/^\d+$/.test(id) || seen.has(id) || /^In space|Asset Safety/.test(nm || '')) continue;
       if (+id === 60003760 || +id === 60008494) continue; // Jita 4-4 and Amarr are always read
       seen.add(id); out.push({ id, name: nm, structure: +id >= 1e12 });
     }
