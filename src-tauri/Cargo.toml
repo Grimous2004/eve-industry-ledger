@@ -1,6 +1,6 @@
 [package]
 name = "eve-industry-ledger"
-version = "0.3.2"
+version = "0.4.0"
 description = "EVE Online industry planner"
 edition = "2021"
 
