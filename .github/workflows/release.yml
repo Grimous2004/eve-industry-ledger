@@ -6,7 +6,7 @@ name: Build installers
 on:
   push:
     branches: [main]
-    paths-ignore: ['README.md', '**/*.md']
+    paths-ignore: ['README.md', '**/*.md', 'scripts/**', 'access.json', '.github/workflows/**', 'src/seed/library.json']
   workflow_dispatch:
 
 permissions:
