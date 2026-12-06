@@ -1,0 +1,71 @@
+recipes 549 -> 4212 (+3663), items 783 -> 4859, ship packaged volumes 197
+size 1901138 bytes
+sample records (to check the static data layout):
+{
+ "type": {
+  "_key": 0,
+  "groupID": 0,
+  "mass": 1.0,
+  "name": {
+   "de": "#System",
+   "en": "#System",
+   "es": "#System",
+   "fr": "#Système",
+   "ja": "#システム",
+   "ko": "#항성계",
+   "ru": "#Система",
+   "zh": "#星系"
+  },
+  "portionSize": 1,
+  "published": false
+ },
+ "group": {
+  "_key": 0,
+  "anchorable": false,
+  "anchored": false,
+  "categoryID": 0,
+  "fittableNonSingleton": false,
+  "name": {
+   "de": "#System",
+   "en": "#System",
+   "es": "#System",
+   "fr": "#Système",
+   "ja": "#システム",
+   "ko": "#항성계",
+   "ru": "#Система",
+   "zh": "#星系"
+  },
+  "published": false,
+  "useBasePrice": false
+ },
+ "blueprint": {
+  "_key": 681,
+  "activities": {
+   "copying": {
+    "time": 480
+   },
+   "manufacturing": {
+    "materials": [
+     {
+      "quantity": 86,
+      "typeID": 38
+     }
+    ],
+    "products": [
+     {
+      "quantity": 1,
+      "typeID": 165
+     }
+    ],
+    "time": 600
+   },
+   "research_material": {
+    "time": 210
+   },
+   "research_time": {
+    "time": 210
+   }
+  },
+  "maxProductionLimit": 300
+ }
+}
