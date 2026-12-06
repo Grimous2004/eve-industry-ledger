@@ -41,7 +41,21 @@
     let obj = null;
     const s = await invoke('db_read', { path });
     if (s != null) { try { obj = JSON.parse(s); } catch (e) { console.error('Bad JSON in', path, e); } }
-    if (obj == null && path === 'library/main') obj = await seed('library.json');
+    if (path === 'library/main') {
+      // game data shipped with this version: start from it, or add anything new to your library (your own entries win)
+      const s = await seed('library.json');
+      if (obj == null) obj = s;
+      else if (s && s.sde && (!obj.sde || obj.sde.built !== s.sde.built)) {
+        obj = Object.assign({}, obj);
+        for (const k of ['recipes', 'items', 'skillNames', 'extraNames']) {
+          const mine = Object.assign({}, obj[k] || {});
+          for (const [id, v] of Object.entries(s[k] || {})) if (!(id in mine)) mine[id] = v;
+          obj[k] = mine;
+        }
+        obj.sde = s.sde;
+        docs.set(path, obj); persist(path);
+      }
+    }
     docs.set(path, obj);
     return obj;
   }
