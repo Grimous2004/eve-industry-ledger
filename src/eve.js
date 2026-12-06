@@ -275,7 +275,15 @@
      worked out from how much of each sell order disappeared since the last read */
   async function syncStructureMarket(docId, chars, known) {
     const prev = await getDoc(USER + '/' + docId);
-    if (!prev || !prev.loc || +prev.loc < 1e12) return null;
+    if (!prev || !prev.loc) return null;
+    if (+prev.loc < 1e12) {
+      // an NPC station: its market comes from Fuzzwork like Jita's (no sales history)
+      const ids = [...known].filter((t) => /^\d+$/.test(t)), A = await fuzz(+prev.loc, ids), at = new Date().toISOString(), types = {};
+      for (const [t, v] of Object.entries(A)) { const r = row(v); if (r[1] || r[4]) types[t] = r; }
+      await db.doc(USER + '/' + docId).set({ loc: prev.loc, name: prev.name, at, since: prev.since || at, orders: 0, types, sold: prev.sold || {} });
+      return (prev.name || docId).split(' - ')[0];
+    }
+    if (!chars.length) return null;
     let orders = null, lastErr = null;
     for (const c of chars) {
       try { orders = await esiAll('/markets/structures/' + prev.loc + '/', await accessToken(c)); break; } catch (e) { lastErr = e; }
@@ -308,7 +316,6 @@
     const chars = Object.values((await authDoc()).chars), L = (await getDoc('library/main')) || {};
     const known = new Set([...Object.keys(L.items || {}), ...Object.keys(L.recipes || {})]);
     for (const id of ['market', 'market_ualx']) {
-      if (!chars.length) break;
       try { const n = await syncStructureMarket(id, chars, known); if (n) notes.push(n + ' market'); } catch (e) { notes.push('!' + e.message); }
     }
     return notes;
@@ -379,6 +386,74 @@
     } catch (e) { updating = false; console.warn('Update check failed', e); }
   }
 
+  /* ---------- Markets to watch: two local markets (any station or structure your characters can see) ---------- */
+  const SLOTS = [['market', 'HY-RWO', 'HY-RWO - Time Is A Flat Circle'], ['market_ualx', 'UALX-3', 'UALX-3 - Mothership Bellicose']];
+  const esc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  async function marketChoices() {
+    const h = (await getDoc(USER + '/hangar')) || {}, names = Object.assign({}, (await getDoc('desktop/names')) || {}, h.places || {});
+    const seen = new Set(), out = [];
+    for (const [id, nm] of Object.entries(names)) {
+      if (!/^\d+$/.test(id) || seen.has(id) || /no docking access|^Location |^In space|Asset Safety/.test(nm || '')) continue;
+      if (+id === 60003760 || +id === 60008494) continue; // Jita 4-4 and Amarr are always read
+      seen.add(id); out.push({ id, name: nm, structure: +id >= 1e12 });
+    }
+    return out.sort((a, b) => a.name.localeCompare(b.name));
+  }
+  async function setMarket(docId, loc, name) {
+    if (!loc) { await db.doc(USER + '/' + docId).delete(); return; }
+    const prev = (await getDoc(USER + '/' + docId)) || {};
+    await db.doc(USER + '/' + docId).set(prev.loc === String(loc) ? prev : { loc: String(loc), name, at: null, since: null, orders: 0, types: {}, sold: {} });
+    say('Reading the ' + name.split(' - ')[0] + ' market…');
+    const chars = Object.values((await authDoc()).chars), L = (await getDoc('library/main')) || {};
+    try { await syncStructureMarket(docId, chars, new Set([...Object.keys(L.items || {}), ...Object.keys(L.recipes || {})])); say(name.split(' - ')[0] + ' market added.'); }
+    catch (e) { say('Couldn’t read that market: ' + e.message); }
+    applyLabels();
+  }
+  async function openMarkets() {
+    let pn = document.getElementById('desk-mk');
+    if (pn) { pn.remove(); return; }
+    pn = document.createElement('div'); pn.id = 'desk-mk';
+    const choices = await marketChoices(), cur = await Promise.all(SLOTS.map(([d]) => getDoc(USER + '/' + d)));
+    pn.innerHTML = `<div class="mk-h"><b>Markets to watch</b><button type="button" data-mk="close" aria-label="Close">×</button></div>
+      <p>Jita 4-4 and Amarr are always included. Pick up to two more markets where you buy and sell, such as your home station or a nullsec market hub. Prices update every hour; for structures, the app also tracks what sells.</p>
+      ${SLOTS.map(([d], i) => `<label>Market ${i + 1}<select data-mk-slot="${d}"><option value="">None</option>${
+        (cur[i] && cur[i].loc && !choices.some((c) => c.id === String(cur[i].loc)) ? [{ id: String(cur[i].loc), name: cur[i].name || 'Location ' + cur[i].loc }] : []).concat(choices)
+          .map((c) => `<option value="${c.id}" ${cur[i] && String(cur[i].loc) === c.id ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select></label>`).join('')}
+      <p class="mk-note">The list shows every station and structure where your characters have items or jobs. Structure markets need a character with docking access there.</p>`;
+    document.body.appendChild(pn);
+    pn.addEventListener('click', (e) => { if (e.target.closest('[data-mk="close"]')) pn.remove(); });
+    pn.addEventListener('change', (e) => {
+      const s = e.target.closest('select[data-mk-slot]'); if (!s) return;
+      const other = [...pn.querySelectorAll('select[data-mk-slot]')].find((x) => x !== s);
+      if (s.value && other && other.value === s.value) { say('That market is already Market ' + (other.dataset.mkSlot === 'market' ? 1 : 2) + '.'); return; }
+      setMarket(s.dataset.mkSlot, s.value, s.options[s.selectedIndex].text);
+    });
+  }
+
+  /* The ledger page was written for one player and names "HY-RWO" and "UALX-3" in its labels; show your own markets' names instead */
+  let LBL = [];
+  async function applyLabels() {
+    const docs = await Promise.all(SLOTS.map(([d]) => getDoc(USER + '/' + d)));
+    LBL = [];
+    SLOTS.forEach(([d, short, full], i) => {
+      const doc = docs[i], nm = doc && doc.name, sh = nm ? nm.split(' - ')[0] : 'Market ' + (i + 1);
+      if (nm === full) return;
+      LBL.push([full, nm || sh], [short, sh]);
+    });
+    relabel(document.getElementById('app') || document.body);
+  }
+  function relabelText(s) { for (const [a, b] of LBL) if (s.includes(a)) s = s.split(a).join(b); return s; }
+  function relabel(root) {
+    if (!LBL.length || !root) return;
+    const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT);
+    for (let n = w.currentNode; n; n = w.nextNode()) {
+      if (n.nodeType === 3) { if (/HY-RWO|UALX-3/.test(n.nodeValue)) n.nodeValue = relabelText(n.nodeValue); }
+      else if (n.title && /HY-RWO|UALX-3/.test(n.title)) n.title = relabelText(n.title);
+    }
+  }
+  new MutationObserver((ms) => { if (!LBL.length) return; for (const m of ms) for (const n of m.addedNodes) if (n.nodeType === 1 && n.id !== 'desk-bar') relabel(n); else if (n.nodeType === 3 && /HY-RWO|UALX-3/.test(n.nodeValue)) n.nodeValue = relabelText(n.nodeValue); })
+    .observe(document.documentElement, { childList: true, subtree: true });
+
   /* ---------- the Characters strip in the bottom bar ---------- */
   function say(t) { state.msg = t; renderPanel(); }
   async function renderPanel() {
@@ -386,6 +461,7 @@
     const a = await authDoc(), cs = Object.values(a.chars);
     el.innerHTML = (cs.length ? cs.map((c) => `<span class="dk-chip">${c.name.replace(/</g, '&lt;')}<button type="button" data-eve="rm" data-id="${c.id}" title="Remove ${c.name.replace(/"/g, '')}">×</button></span>`).join('') : '') +
       `<button type="button" data-eve="add">+ Add character</button>` +
+      `<button type="button" data-eve="markets" title="Pick the station or structure markets you buy and sell at">Markets…</button>` +
       (cs.length ? `<button type="button" data-eve="sync" ${state.busy ? 'disabled' : ''} title="Stock, jobs, blueprints, skills, market prices and job cost indices, all now">${state.busy ? 'Syncing…' : '↻ Sync everything'}</button>` : '') +
       `<span class="dk-msg" title="${(state.msg || '').replace(/"/g, '')}">${(state.msg || (state.last ? 'Last sync ' + new Date(state.last).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : '')).replace(/</g, '&lt;')}</span>`;
   }
@@ -398,16 +474,21 @@
       bar.insertBefore(box, bar.children[1] || null);
       const st = document.createElement('style');
       st.textContent = '#desk-eve{display:flex;gap:6px;align-items:center;flex:1;min-width:0}.dk-chip{display:inline-flex;align-items:center;gap:2px;border:1px solid var(--line,#25313c);border-radius:999px;padding:1px 2px 1px 8px;color:var(--fg,#dde5ec)}' +
-        '.dk-chip button{border:0!important;padding:0 6px!important}.dk-msg{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}';
+        '.dk-chip button{border:0!important;padding:0 6px!important}.dk-msg{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}' +
+        '#desk-mk{position:fixed;right:12px;bottom:40px;z-index:60;width:min(440px,calc(100vw - 24px));background:var(--panel,#151d24);color:var(--fg,#dbe4ea);border:1px solid var(--line,#2a3743);border-radius:10px;padding:12px 14px;box-shadow:0 12px 32px rgba(0,0,0,.35);font:13px/1.45 system-ui,sans-serif}' +
+        '#desk-mk .mk-h{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}#desk-mk .mk-h button{border:0;background:none;color:inherit;font-size:18px;cursor:pointer}' +
+        '#desk-mk p{margin:4px 0 10px;color:var(--muted,#8597a6)}#desk-mk label{display:grid;gap:4px;margin-bottom:10px;font-weight:600}#desk-mk select{padding:6px 8px;border-radius:6px;border:1px solid var(--line,#2a3743);background:var(--panel2,#1b252e);color:inherit;font:inherit;font-weight:400}#desk-mk .mk-note{font-size:12px}';
       document.head.appendChild(st);
       box.addEventListener('click', (e) => {
         const b = e.target.closest('button[data-eve]'); if (!b) return;
         if (b.dataset.eve === 'add') addCharacter().catch((x) => say('Login failed: ' + (x && x.message || x)));
         else if (b.dataset.eve === 'sync') syncAll(true);
         else if (b.dataset.eve === 'rm') removeCharacter(b.dataset.id);
+        else if (b.dataset.eve === 'markets') openMarkets();
       });
     }
     renderPanel();
+    applyLabels();
     const h = await getDoc('data/users/me/hangar');
     const age = h && h.syncedAt ? Date.now() - Date.parse(h.syncedAt) : Infinity;
     if (h && h.syncedAt) state.last = Date.parse(h.syncedAt);

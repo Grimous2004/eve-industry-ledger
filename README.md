@@ -29,6 +29,12 @@ log in and pick the character. The app never sees your password; EVE gives it a 
 reading assets, industry jobs, blueprints, skills, structure names and markets. Repeat for each alt.
 Remove a character with the **×** next to its name.
 
+## Markets
+
+Jita 4-4 and Amarr prices are always read. Click **Markets…** in the bottom bar to add up to two more
+markets you buy and sell at: any station or structure where your characters have items or jobs.
+Structure markets need a character with docking access there.
+
 ## Your data
 
 Everything is saved as JSON files in the app's data folder (the **Where is my data?** button at the
