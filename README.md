@@ -22,6 +22,13 @@ The app isn't code-signed yet, so the first launch shows a warning:
 - **macOS:** right-click the app → **Open** → **Open**. (Or System Settings → Privacy & Security → **Open Anyway**.)
 - **Linux (AppImage):** make it executable (`chmod +x`), then run it.
 
+## Adding your characters
+
+Click **+ Add character** in the bar at the bottom of the window. Your browser opens EVE's own login page;
+log in and pick the character. The app never sees your password; EVE gives it a token that only allows
+reading assets, industry jobs, blueprints, skills, structure names and markets. Repeat for each alt.
+Remove a character with the **×** next to its name.
+
 ## Your data
 
 Everything is saved as JSON files in the app's data folder (the **Where is my data?** button at the
@@ -31,7 +38,7 @@ such a file, for example to move to another computer.
 ## Status
 
 - [x] Ledger: projects, fits, build steps, shopping list, structures, make-or-buy
-- [ ] EVE login and automatic sync of assets, jobs, blueprints and skills
+- [x] EVE login and automatic sync of assets, jobs, blueprints and skills (every 30 minutes while the app is open; items fitted to ships or in ship holds aren't counted)
 - [ ] Live Jita / Amarr / structure market prices and job cost indices
 
 ## Building it yourself
