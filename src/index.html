@@ -866,6 +866,12 @@ async function doRefresh(){if(S.rf.st==='run')return;
     clearTimeout(S.rf._t);S.rf._t=setTimeout(()=>{if(S.rf.st==='run'){S.rf={st:'same'};render();}},6*60000);}
   catch(e){const c=e&&e.code;S.rf={st:'err',msg:c==='not_granted'||c==='consent_required'?'Allow Claude Code Remote for this page to use the refresh button.':c==='server_not_connected'||c==='server_not_found'?'The Claude Code Remote connector isn’t connected for your account.':c==='rate_limited'?'Too many refreshes. Try again in a minute.':'Couldn’t start the update ('+(c||'error')+').'};render();}}
 function pasteHint(){
+  if(window.claude&&window.claude.desktop){
+    // desktop app: syncing is automatic (and Sync everything at the bottom), so just show when it last happened
+    if(!S.hangar.syncedAt)return `<div class="drop"><b>Hangar</b><span class="note" style="margin:0">Not synced yet. Add a character at the bottom of the window.</span></div>`;
+    const ago=Math.round((Date.now()-new Date(S.hangar.syncedAt))/60000),age=ago<1?'just now':ago<60?ago+' min ago':ago<2880?Math.round(ago/60)+' h ago':Math.round(ago/1440)+' days ago';
+    const who=(S.hangar.characters||[]).join(', ');
+    return `<div class="drop"><b>Hangar</b><span class="note" style="margin:0">Last updated ${esc(new Date(S.hangar.syncedAt).toLocaleString([], {month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}))} (${age})${who?' · '+esc(who):''}</span>${refreshBtn()}</div>`;}
   const auto=/^ESI auto-sync/.test(S.hangar.source||'');
   if(auto){const ago=Math.round((Date.now()-new Date(S.hangar.syncedAt))/60000);
     const age=ago<60?ago+' min ago':Math.round(ago/60)+' h ago';
