@@ -590,7 +590,8 @@ function view(){
       :`<div class="empty" style="padding:16px">No blueprint data for ${esc(nameOf(p.product))} yet.</div>`;
     return head+msg+pasteHint()+tabBar([['fits','Fits'],['picks','Build picks'],['make','What can I make'],['fac','Structures'],['sync','Hangar sync']])+(S.tab==='fits'?fitsTab():S.tab==='picks'?picksView():S.tab==='make'?makeView():S.tab==='fac'?facView():syncView());}
   const P=plan(p);
-  const tabs=[['mvb','Make or buy'],['steps','Build steps'],['tree','Breakdown tree'],['shop','Shopping list'],['loc','Where it is'],['rx','Reactions'],['fits','Fits'],['picks','Build picks'],['make','What can I make'],['fac','Structures'],['sync','Hangar sync']];
+  const tabs=[['mvb','Make or buy'],['shop','Shopping list'],['rx','Reactions'],['steps','Build steps'],['tree','Breakdown tree'],['fits','Fits'],['picks','Build picks'],['make','What can I make'],['fac','Structures'],['sync','Hangar sync']];
+  if(S.tab==='loc')S.tab='steps';
   let body='';
   if(S.tab==='mvb')body=mvbView(p,P);else if(S.tab==='steps')body=stepsView(p,P);else if(S.tab==='tree')body=treeView(p,P);else if(S.tab==='shop')body=shopView(p,P);else if(S.tab==='loc')body=locView(p,P);else if(S.tab==='rx')body=rxView(p,P);else if(S.tab==='fits')body=fitsTab();else if(S.tab==='picks')body=picksView();else if(S.tab==='make')body=makeView();else if(S.tab==='fac')body=facView();else body=syncView();
   return head+summaryView(p,P)+pasteHint()+tabBar(tabs)+body;
@@ -1721,7 +1722,10 @@ function picksRows(){const P=S.picks;if(!P)return null;const ids=Object.keys(P.l
 function fitsTab(){return `<p class="note" style="margin:0 0 10px">Paste a fit from the game (fitting window → Copy to clipboard), then plan ships with it from any project’s Also build, or from Plan on the fit.</p>`+fitsView();}
 function picksView(){
   const P=S.picks;
-  if(!P)return `<div class="empty" style="padding:24px"><h2>No contract data yet</h2><p class="note" style="margin:8px auto">${window.claude&&window.claude.desktop?'Build picks ranks ships by your alliance’s contract sales, which the desktop app can’t read yet. Your doctrine fits are on the Fits tab.':'Claude reads your alliance’s contract sheet every hour and fills this in.'}</p></div>`;
+  const DESK=window.claude&&window.claude.desktop;
+  const noSheet=`<div class="card" style="margin-bottom:12px;border-color:var(--run)"><b>No access to the alliance contract sheet</b><span class="note" style="margin:0">Build picks ranks ships by what sells on your alliance’s contract sheet ([5IGMA] Alliance Contract Tracking, a Google Sheet). This app can’t read that sheet, so ${P?'what you see below is an old snapshot'+(P.thru?' (sales through '+esc(P.thru)+')':'')+' and won’t update':'there’s nothing to rank here'}. Your doctrine fits are on the Fits tab.</span></div>`;
+  if(!P)return DESK?noSheet:`<div class="empty" style="padding:24px"><h2>No contract data yet</h2><p class="note" style="margin:8px auto">Claude reads your alliance’s contract sheet every hour and fills this in.</p></div>`;
+  if(DESK)S._noSheetBanner=noSheet; else S._noSheetBanner='';
   const X=picksRows();if(!X)return `<div class="empty">The contract sheet had no ship sales to rank.</div>`;
   const {l,rows}=X,top=rows.filter(r=>r.short>0).slice(0,5),opt=(v,cur,lab)=>`<option value="${v}" ${String(v)===String(cur)?'selected':''}>${lab}</option>`;
   const fin=v=>isFinite(v)&&v>0?isk(v):'<span class="muted">not in calculator</span>';
@@ -1729,7 +1733,7 @@ function picksView(){
     return `<div class="acts" style="justify-content:flex-start">${b?`<span class="pill ${BPP[b.k]}">${esc(b.label)}</span>`:''}${k&&k.k==='need'?`<span class="pill s-warn">Skills: missing ${k.gap.length}</span>`:''}</div>${k&&k.k==='need'&&k.gap.length?`<div class="sk-gap" style="max-width:300px">${gapText(k.gap)}</div>`:''}`;};
   const pf=v=>v==null?'<span class="muted">—</span>':`<span class="${v>=0?'s-done':'s-warn'}">${v<0?'−':''}${isk(Math.abs(v))}</span>`;
   const age=Math.round((Date.now()-new Date(P.updatedAt))/60000);
-  let out=`<div class="row" style="justify-content:space-between;align-items:flex-end"><p class="note" style="margin:0">What your alliance is buying on contract, from the <a href="${SHEET_URL}" target="_blank" rel="noopener">alliance contract sheet</a>. Sales through ${esc(P.thru)} · read ${age<60?age+' min':Math.round(age/60)+' h'} ago. Contract prices are for <b>fitted</b> ships.</p>
+  let out=(S._noSheetBanner||'')+`<div class="row" style="justify-content:space-between;align-items:flex-end"><p class="note" style="margin:0">What your alliance is buying on contract, from the <a href="${SHEET_URL}" target="_blank" rel="noopener">alliance contract sheet</a>. Sales through ${esc(P.thru)} · read ${age<60?age+' min':Math.round(age/60)+' h'} ago. Contract prices are for <b>fitted</b> ships.</p>
     <div class="row">
       <label class="field">Market<select id="pk-loc">${Object.keys(P.locs).map(k=>opt(k,S.pk.loc,esc(pkLocName(k,P.locs[k])))).join('')}</select></label>
       <label class="field" title="How far back to count sales">Sales over<select id="pk-win">${[7,14,30].map(d=>opt(d,S.pk.win,'Last '+d+' days')).join('')}</select></label>
