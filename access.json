@@ -1,0 +1,24 @@
+{
+  "about": "Who may use EVE Industry Ledger. Anyone in one of these corporations, plus any character listed under characters (by exact name or character ID). Edit this file on GitHub to change access; installed apps pick up the change within an hour.",
+  "corporations": [
+    {
+      "id": 98668936,
+      "name": "The Awoken",
+      "ticker": "AWO-"
+    }
+  ],
+  "characters": [
+    {
+      "name": "Grimous"
+    },
+    {
+      "name": "Grimous Badmojo"
+    },
+    {
+      "name": "Grimous Slowmo"
+    },
+    {
+      "name": "Benedictus Adonis"
+    }
+  ]
+}

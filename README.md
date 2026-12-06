@@ -22,6 +22,13 @@ The app isn't code-signed yet, so the first launch shows a warning:
 - **macOS:** right-click the app → **Open** → **Open**. (Or System Settings → Privacy & Security → **Open Anyway**.)
 - **Linux (AppImage):** make it executable (`chmod +x`), then run it.
 
+## Who can use it
+
+The app only works for members of the corporations listed in [`access.json`](access.json), plus any characters
+listed there by name as exceptions. To change who's allowed, edit that file on GitHub (pencil icon → edit →
+**Commit changes**). Installed apps pick up the change within an hour, and characters that leave the
+corporation are removed at their next daily check.
+
 ## Adding your characters
 
 Click **+ Add character** in the bar at the bottom of the window. Your browser opens EVE's own login page;

@@ -23,6 +23,10 @@
   const FEES_EVERY = 6 * 60 * 60 * 1000;  // job cost indices and adjusted prices
   const UPDATE_EVERY = 6 * 60 * 60 * 1000; // new app versions
   const USER = 'data/users/me';
+  // Who may use the app: edit access.json in the GitHub repository (corporations + named exceptions)
+  const ACCESS_URL = 'https://raw.githubusercontent.com/Grimous2004/eve-industry-ledger/main/access.json';
+  const ACCESS_DEFAULT = { corporations: [{ id: 98668936, name: 'The Awoken', ticker: 'AWO-' }], characters: [] };
+  const RECHECK_EVERY = 24 * 60 * 60 * 1000;
 
   const httpFetch = (url, opts) => (T.http && T.http.fetch ? T.http.fetch(url, opts) : fetch(url, opts));
   const invoke = (c, a) => T.core.invoke(c, a);
@@ -64,12 +68,66 @@
     if (!q.get('code')) throw new Error('EVE didn’t send a login code' + (q.get('error') ? ' (' + q.get('error') + ')' : '') + '.');
     const tok = await tokenRequest({ grant_type: 'authorization_code', code: q.get('code'), client_id: CLIENT_ID, code_verifier: verifier });
     const p = jwtPayload(tok.access_token), id = String(p.sub).split(':').pop();
+    const chk = await checkAccess(id, p.name);
+    if (!chk.ok) { say(p.name + ' can’t be added: ' + chk.why); renderLock(); return; }
     const a = await authDoc();
-    a.chars[id] = { id, name: p.name, refresh: tok.refresh_token, scopes: [].concat(p.scp || []), added: new Date().toISOString() };
+    a.chars[id] = { id, name: p.name, refresh: tok.refresh_token, scopes: [].concat(p.scp || []), added: new Date().toISOString(), checked: Date.now(), corp: chk.corp };
     await saveAuth(a);
     tokens[id] = { access: tok.access_token, exp: Date.now() + (tok.expires_in - 60) * 1000 };
     say(p.name + ' added. Syncing…');
-    await sync();
+    renderLock();
+    await syncAll(true);
+  }
+
+  /* ---------- access: only your corporation, plus exceptions listed in access.json ---------- */
+  let accessCache = null;
+  async function accessList() {
+    if (accessCache && Date.now() - accessCache.at < 60 * 60 * 1000) return accessCache.list;
+    let list = null;
+    try { const r = await httpFetch(ACCESS_URL + '?t=' + Math.floor(Date.now() / 3.6e6), { headers: { 'User-Agent': UA, 'Cache-Control': 'no-cache' } }); if (r.ok) list = await r.json(); } catch (e) { /* offline: use the last list */ }
+    if (list && Array.isArray(list.corporations)) await db.doc('desktop/access').set(list);
+    else list = (await getDoc('desktop/access')) || ACCESS_DEFAULT;
+    accessCache = { at: Date.now(), list };
+    return list;
+  }
+  async function checkAccess(id, name) {
+    const A = await accessList();
+    const corps = (A.corporations || []).map((c) => +(c.id || c)), names = (A.corporations || []).map((c) => c.name).filter(Boolean).join(' or ') || 'the allowed corporation';
+    if ((A.characters || []).some((c) => String(c.id || c).toLowerCase() === String(id) || String(c.name || c).toLowerCase() === String(name).toLowerCase())) return { ok: true, corp: null };
+    let info;
+    try { info = (await esi('/characters/' + id + '/')).data; } catch (e) { return { ok: null, why: 'EVE didn’t answer (' + e.message + '); try again in a minute' }; }
+    if (corps.includes(+info.corporation_id)) return { ok: true, corp: info.corporation_id };
+    return { ok: false, why: 'this tool is only for members of ' + names + '.' };
+  }
+  // once a day: drop characters that have left the corporation (and aren't listed as exceptions)
+  async function recheckAccess() {
+    const a = await authDoc(); let changed = false; const gone = [];
+    for (const c of Object.values(a.chars)) {
+      if (c.checked && Date.now() - c.checked < RECHECK_EVERY) continue;
+      const r = await checkAccess(c.id, c.name);
+      if (r.ok === false) { delete a.chars[c.id]; delete tokens[c.id]; gone.push(c.name); changed = true; }
+      else if (r.ok) { c.checked = Date.now(); c.corp = r.corp; changed = true; }
+    }
+    if (changed) await saveAuth(a);
+    if (gone.length) say('Removed ' + gone.join(', ') + ': no longer allowed to use this tool.');
+    renderLock();
+    return Object.keys(a.chars).length > 0;
+  }
+
+  /* Until an allowed character is added, the app shows only the sign-in screen */
+  async function renderLock() {
+    const a = await authDoc(), open = Object.keys(a.chars).length > 0;
+    let el = document.getElementById('desk-lock');
+    if (open) { if (el) el.remove(); return; }
+    const A = await accessList(), names = (A.corporations || []).map((c) => c.name + (c.ticker ? ' [' + c.ticker + ']' : '')).join(', ');
+    if (!el) {
+      el = document.createElement('div'); el.id = 'desk-lock';
+      el.innerHTML = '<div class="lk"><h2>EVE Industry Ledger</h2><p class="lk-who"></p><button type="button" class="lk-btn">Log in with EVE Online</button><p class="lk-msg" aria-live="polite"></p></div>';
+      document.body.appendChild(el);
+      el.querySelector('.lk-btn').addEventListener('click', () => addCharacter().catch((x) => say('Login failed: ' + (x && x.message || x))));
+    }
+    el.querySelector('.lk-who').textContent = 'This tool is for members of ' + (names || 'our corporation') + '. Log in with one of your characters to continue.';
+    el.querySelector('.lk-msg').textContent = state.msg || '';
   }
 
   async function removeCharacter(id) {
@@ -125,6 +183,7 @@
   /* ---------- sync ---------- */
   async function sync() {
     if (state.busy) return;
+    if (!(await recheckAccess())) return;
     const a = await authDoc(), chars = Object.values(a.chars);
     if (!chars.length) { say('Add a character to sync your hangar, jobs and blueprints.'); return; }
     state.busy = true; state.err = ''; renderPanel();
@@ -359,6 +418,7 @@
   const lastRun = { markets: 0, fees: 0 };
   async function syncAll(force) {
     if (state.busy) return;
+    if (!Object.keys((await authDoc()).chars).length) { renderLock(); return; }
     await sync();
     state.busy = true; renderPanel();
     const notes = [];
@@ -455,7 +515,7 @@
     .observe(document.documentElement, { childList: true, subtree: true });
 
   /* ---------- the Characters strip in the bottom bar ---------- */
-  function say(t) { state.msg = t; renderPanel(); }
+  function say(t) { state.msg = t; renderPanel(); const m = document.querySelector('#desk-lock .lk-msg'); if (m) m.textContent = t; }
   async function renderPanel() {
     const el = document.getElementById('desk-eve'); if (!el || !db) return;
     const a = await authDoc(), cs = Object.values(a.chars);
@@ -489,6 +549,13 @@
     }
     renderPanel();
     applyLabels();
+    const lk = document.createElement('style');
+    lk.textContent = '#desk-lock{position:fixed;inset:0;z-index:100;display:grid;place-items:center;background:var(--bg,#0e1419);color:var(--fg,#dbe4ea);font:15px/1.5 system-ui,sans-serif}' +
+      '#desk-lock .lk{max-width:440px;padding:32px;text-align:center;border:1px solid var(--line,#2a3743);border-radius:12px;background:var(--panel,#151d24)}#desk-lock h2{margin:0 0 8px;font:600 22px var(--display,system-ui)}' +
+      '#desk-lock .lk-who{color:var(--muted,#8597a6);margin:0 0 20px}#desk-lock .lk-btn{font:600 15px system-ui;padding:10px 20px;border-radius:8px;border:0;background:var(--accent,#5fb4d9);color:var(--accent-ink,#06141c);cursor:pointer}' +
+      '#desk-lock .lk-msg{margin:16px 0 0;font-size:13px;color:var(--warn,#e07a5f);min-height:1em}';
+    document.head.appendChild(lk);
+    await renderLock();
     const h = await getDoc('data/users/me/hangar');
     const age = h && h.syncedAt ? Date.now() - Date.parse(h.syncedAt) : Infinity;
     if (h && h.syncedAt) state.last = Date.parse(h.syncedAt);

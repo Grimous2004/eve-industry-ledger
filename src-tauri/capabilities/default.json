@@ -30,6 +30,9 @@
         },
         {
           "url": "https://market.fuzzwork.co.uk/*"
+        },
+        {
+          "url": "https://raw.githubusercontent.com/*"
         }
       ]
     },
