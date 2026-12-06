@@ -45,6 +45,7 @@ npm run tauri dev      # run it
 npm run tauri build    # make an installer
 ```
 
-Pushing a tag like `v0.2.0` makes GitHub build installers for every system and publish a release.
+Every push to `main` makes GitHub build installers for every system and publish them as the release for the
+version in `src-tauri/tauri.conf.json`. Raise that version to start a new release.
 
 EVE Online and all related materials are trademarks of CCP hf. This tool is not affiliated with CCP.
