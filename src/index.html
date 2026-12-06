@@ -585,14 +585,14 @@ function view(){
   const head=headView(p,ids);
   const tabBar=tabs=>`<div class="tabs" role="tablist">${tabs.map(([k,l])=>`<button role="tab" data-act="tab" data-k="${k}" aria-selected="${S.tab===k}">${l}</button>`).join('')}</div>`;
   if(!p||!R()[p.product]){
-    if(S.tab!=='make'&&S.tab!=='sync'&&S.tab!=='picks'&&S.tab!=='fac')S.tab='picks';
+    if(S.tab!=='make'&&S.tab!=='sync'&&S.tab!=='picks'&&S.tab!=='fac'&&S.tab!=='fits')S.tab='picks';
     const msg=!p?`<div class="empty" style="padding:16px"><h2>No projects yet</h2><p>Click Project and pick the blueprint you want to build, or see what you can make right now.</p></div>`
       :`<div class="empty" style="padding:16px">No blueprint data for ${esc(nameOf(p.product))} yet.</div>`;
-    return head+msg+pasteHint()+tabBar([['picks','Build picks'],['make','What can I make'],['fac','Structures'],['sync','Hangar sync']])+(S.tab==='picks'?picksView():S.tab==='make'?makeView():S.tab==='fac'?facView():syncView());}
+    return head+msg+pasteHint()+tabBar([['fits','Fits'],['picks','Build picks'],['make','What can I make'],['fac','Structures'],['sync','Hangar sync']])+(S.tab==='fits'?fitsTab():S.tab==='picks'?picksView():S.tab==='make'?makeView():S.tab==='fac'?facView():syncView());}
   const P=plan(p);
-  const tabs=[['mvb','Make or buy'],['steps','Build steps'],['tree','Breakdown tree'],['shop','Shopping list'],['loc','Where it is'],['rx','Reactions'],['picks','Build picks'],['make','What can I make'],['fac','Structures'],['sync','Hangar sync']];
+  const tabs=[['mvb','Make or buy'],['steps','Build steps'],['tree','Breakdown tree'],['shop','Shopping list'],['loc','Where it is'],['rx','Reactions'],['fits','Fits'],['picks','Build picks'],['make','What can I make'],['fac','Structures'],['sync','Hangar sync']];
   let body='';
-  if(S.tab==='mvb')body=mvbView(p,P);else if(S.tab==='steps')body=stepsView(p,P);else if(S.tab==='tree')body=treeView(p,P);else if(S.tab==='shop')body=shopView(p,P);else if(S.tab==='loc')body=locView(p,P);else if(S.tab==='rx')body=rxView(p,P);else if(S.tab==='picks')body=picksView();else if(S.tab==='make')body=makeView();else if(S.tab==='fac')body=facView();else body=syncView();
+  if(S.tab==='mvb')body=mvbView(p,P);else if(S.tab==='steps')body=stepsView(p,P);else if(S.tab==='tree')body=treeView(p,P);else if(S.tab==='shop')body=shopView(p,P);else if(S.tab==='loc')body=locView(p,P);else if(S.tab==='rx')body=rxView(p,P);else if(S.tab==='fits')body=fitsTab();else if(S.tab==='picks')body=picksView();else if(S.tab==='make')body=makeView();else if(S.tab==='fac')body=facView();else body=syncView();
   return head+summaryView(p,P)+pasteHint()+tabBar(tabs)+body;
 }
 
@@ -1683,7 +1683,7 @@ function fitsView(){const F=S.fits||{},names=Object.keys(F).sort();
       ${rows.map(r=>`<tr><td>${esc(nameOf(r.t))}</td><td class="num">${fmt(r.q)}</td><td style="text-align:left"><span class="pill ${r.i.k==='market'?'s-todo':r.i.k==='t2'?'s-run':'s-done'}">${r.i.label}</span></td>
         <td style="text-align:left">${r.bp?`<div class="acts" style="justify-content:flex-start"><span class="pill ${BPP[r.bp.k]}">${esc(r.bp.label)}</span>${r.sk&&r.sk.k==='need'?`<span class="pill s-warn">Skills: missing ${r.sk.gap.length}</span>`:''}</div>${r.sk&&r.sk.k==='need'&&r.sk.gap.length?`<div class="sk-gap">${gapText(r.sk.gap)}</div>`:''}`:'<span class="muted">—</span>'}</td>
         <td class="num isk">${isFinite(r.b)?isk(r.b):'no price'}</td><td class="num isk">${R()[r.t]&&isFinite(C.buildCost(r.t))?isk(C.buildCost(r.t)):'—'}</td><td>${R()[r.t]?bpcInput(r.t):'<span class="muted">—</span>'}</td><td class="num isk">${isFinite(r.c)?isk(r.c*r.q):'—'}</td></tr>`).join('')}
-      ${(f.unknown||[]).map(u=>`<tr><td>${esc(u)}</td><td></td><td style="text-align:left" colspan="6"><span class="pill s-warn">Not in the ledger yet</span> <span class="muted">Ask Claude to add it.</span></td></tr>`).join('')}
+      ${(f.unknown||[]).map(u=>`<tr><td>${esc(u)}</td><td></td><td style="text-align:left" colspan="6"><span class="pill s-warn">Not in the ledger yet</span> <span class="muted">${window.claude&&window.claude.desktop?'Check the spelling, or it may be too new for the game data (refreshed weekly).':'Ask Claude to add it.'}</span></td></tr>`).join('')}
       </tbody></table></div><div class="row" style="padding:6px 0"><button class="small ghost" data-act="fit-del" data-n="${esc(n)}">Remove this fit</button></div></details>`;}
   out+=`<div class="card" style="gap:6px"><b>Add or replace a fit</b><span class="note" style="margin:0">In game: fitting window → pick the fit → Copy to clipboard (EFT format). Paste it here. A fit for the same hull replaces the old one.</span>
     <textarea id="fit-paste" placeholder="[Ishtar, Doctrine Ishtar]&#10;Drone Damage Amplifier II&#10;..." style="min-height:120px"></textarea><div class="row"><button class="primary" data-act="fit-save">Save fit</button></div></div></div></section>`;
@@ -1717,9 +1717,11 @@ function picksRows(){const P=S.picks;if(!P)return null;const ids=Object.keys(P.l
       daysLeft:perDay?h.onContract/perDay:Infinity,listLow:h.listLow};});
   const key={isk:'isk',short:'short',speed:'perDay',profit:'total',unit:'profit'}[S.pk.sort]||'isk',v=x=>x==null?-1e18:x;
   rows.sort((a,b)=>v(b[key])-v(a[key])||b.isk-a.isk);return {l,rows};}
+/* Fits tab: save doctrine fits (EFT paste) and see what each costs to build or buy, with or without contract data */
+function fitsTab(){return `<p class="note" style="margin:0 0 10px">Paste a fit from the game (fitting window → Copy to clipboard), then plan ships with it from any project’s Also build, or from Plan on the fit.</p>`+fitsView();}
 function picksView(){
   const P=S.picks;
-  if(!P)return `<div class="empty" style="padding:24px"><h2>No contract data yet</h2><p class="note" style="margin:8px auto">Claude reads your alliance’s contract sheet every hour and fills this in.</p></div>`;
+  if(!P)return `<div class="empty" style="padding:24px"><h2>No contract data yet</h2><p class="note" style="margin:8px auto">${window.claude&&window.claude.desktop?'Build picks ranks ships by your alliance’s contract sales, which the desktop app can’t read yet. Your doctrine fits are on the Fits tab.':'Claude reads your alliance’s contract sheet every hour and fills this in.'}</p></div>`;
   const X=picksRows();if(!X)return `<div class="empty">The contract sheet had no ship sales to rank.</div>`;
   const {l,rows}=X,top=rows.filter(r=>r.short>0).slice(0,5),opt=(v,cur,lab)=>`<option value="${v}" ${String(v)===String(cur)?'selected':''}>${lab}</option>`;
   const fin=v=>isFinite(v)&&v>0?isk(v):'<span class="muted">not in calculator</span>';
