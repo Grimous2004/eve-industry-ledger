@@ -13,9 +13,8 @@
   const CALLBACK = 'http://localhost:' + PORT + '/callback';
   const SCOPES = [
     'esi-assets.read_assets.v1', 'esi-industry.read_character_jobs.v1', 'esi-characters.read_blueprints.v1',
-    'esi-skills.read_skills.v1', 'esi-universe.read_structures.v1', 'esi-markets.structure_markets.v1',
-    'esi-wallet.read_character_wallet.v1',
-  ];
+    'esi-skills.read_skills.v1', 'esi-universe.read_structures.v1',
+  ]; // structure markets will be asked for once the app reads them
   const ESI = 'https://esi.evetech.net/latest';
   const SSO = 'https://login.eveonline.com/v2/oauth';
   const UA = 'EVE Industry Ledger (github.com/Grimous2004/eve-industry-ledger)';
