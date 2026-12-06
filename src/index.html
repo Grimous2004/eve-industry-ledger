@@ -209,6 +209,7 @@ kbd{font:500 12px var(--mono);border:1px solid var(--line);border-bottom-width:2
 
 <script src="shim.js"></script>
 <script src="eve.js"></script>
+<script src="sheet.js"></script>
 <script>
 (function(){
 const CALC_URL='https://claude.ai/artifact/7nwaCyuTF7Jw75MMW13WtY';
@@ -1729,9 +1730,17 @@ function fitsTab(){return `<p class="note" style="margin:0 0 10px">Paste a fit f
 function picksView(){
   const P=S.picks;
   const DESK=window.claude&&window.claude.desktop;
-  const noSheet=`<div class="card" style="margin-bottom:12px;border-color:var(--run)"><b>No access to the alliance contract sheet</b><span class="note" style="margin:0">Alliance Stock ranks ships by what sells on your alliance’s contract sheet ([5IGMA] Alliance Contract Tracking, a Google Sheet). This app can’t read that sheet, so ${P?'what you see below is an old snapshot'+(P.thru?' (sales through '+esc(P.thru)+')':'')+' and won’t update':'there’s nothing to rank here'}. Your doctrine fits are on the Fits tab.</span></div>`;
-  if(!P)return DESK?noSheet:`<div class="empty" style="padding:24px"><h2>No contract data yet</h2><p class="note" style="margin:8px auto">Claude reads your alliance’s contract sheet every hour and fills this in.</p></div>`;
-  if(DESK)S._noSheetBanner=noSheet; else S._noSheetBanner='';
+  const G=S.gsheet||{state:'off'},gBtn=(k,l,pri)=>`<button type="button" class="${pri?'primary':''}" data-gs="${k}">${l}</button>`;
+  const when=t=>{const m=Math.round((Date.now()-Date.parse(t))/60000);return m<1?'just now':m<60?m+' min ago':m<1440?Math.round(m/60)+' h ago':Math.round(m/1440)+' d ago';};
+  let noSheet='';
+  if(DESK){
+    if(G.state!=='connected'&&G.state!=='signing-in')noSheet=`<div class="card" style="margin-bottom:12px;border-color:var(--run)"><b>Connect Google to read the alliance contract sheet</b><span class="note" style="margin:4px 0 10px">Alliance Stock ranks ships by what sells on your alliance’s contract sheet ([5IGMA] Alliance Contract Tracking, a Google Sheet). If your Google account can view that sheet, connect it and the app reads it every hour (read-only; it never changes the sheet). ${P?'Until then, what you see below is an old snapshot'+(P.thru?' (sales through '+esc(P.thru)+')':'')+'.':''} Your doctrine fits are on the Fits tab.</span>${G.err?`<span class="note s-warn" style="margin:0 0 10px">${esc(G.err)}</span>`:''}<div class="acts" style="justify-content:flex-start">${gBtn('connect','Connect Google',1)}</div><span class="note" style="margin:8px 0 0;font-size:12px">Google may show “Google hasn’t verified this app”; click <b>Advanced</b> → <b>Go to EVE Industry Ledger</b>, then allow it to see your spreadsheets.</span></div>`;
+    else if(G.state==='signing-in')noSheet=`<div class="card" style="margin-bottom:12px"><b>Signing in to Google…</b><span class="note" style="margin:4px 0 10px">Finish signing in on the Google page in your browser.</span>${gBtn('connect','Start again')}</div>`;
+    else if(G.err)noSheet=`<div class="card" style="margin-bottom:12px;border-color:var(--run)"><b>${G.noAccess?'No access to the alliance contract sheet':'Couldn’t read the alliance contract sheet'}</b><span class="note" style="margin:4px 0 10px">${esc(G.err)}${P?' What you see below is the last snapshot'+(P.thru?' (sales through '+esc(P.thru)+')':'')+'.':''}</span><div class="acts" style="justify-content:flex-start">${gBtn('read','Try again',1)}${gBtn('connect','Use another Google account')}${gBtn('disconnect','Disconnect Google')}</div></div>`;
+    else noSheet=`<p class="note" style="margin:0 0 10px">Reading the sheet as ${esc(G.email||'your Google account')}${G.readAt?' · last read '+when(G.readAt):''} · <a href="#" data-gs="read">Read now</a> · <a href="#" data-gs="disconnect">Disconnect Google</a></p>`;
+  }
+  if(!P)return DESK?noSheet+(G.state==='connected'&&!G.err?`<div class="empty" style="padding:24px"><h2>Reading the contract sheet…</h2></div>`:''):`<div class="empty" style="padding:24px"><h2>No contract data yet</h2><p class="note" style="margin:8px auto">Claude reads your alliance’s contract sheet every hour and fills this in.</p></div>`;
+  S._noSheetBanner=noSheet;
   const X=picksRows();if(!X)return `<div class="empty">The contract sheet had no ship sales to rank.</div>`;
   const {l,rows}=X,top=rows.filter(r=>r.short>0).slice(0,5),opt=(v,cur,lab)=>`<option value="${v}" ${String(v)===String(cur)?'selected':''}>${lab}</option>`;
   const fin=v=>isFinite(v)&&v>0?isk(v):'<span class="muted">not in calculator</span>';
@@ -2334,6 +2343,7 @@ render();
   db.doc(U()+'/market_amarr').onSnapshot(d=>{S.marketA=d.exists?JSON.parse(JSON.stringify(d.data())):null;render();},()=>{});
   db.doc(U()+'/market_ualx').onSnapshot(d=>{S.marketU=d.exists?JSON.parse(JSON.stringify(d.data())):null;render();},()=>{});
   db.doc(U()+'/market').onSnapshot(d=>{S.market=d.exists?JSON.parse(JSON.stringify(d.data())):null;render();},fail);
+  if(window.claude&&window.claude.desktop)db.doc('desktop/google').onSnapshot(d=>{S.gsheet=d.exists?JSON.parse(JSON.stringify(d.data())):null;if(S.tab==='picks')render();},()=>{});
   db.doc(U()+'/picks').onSnapshot(d=>{S.picks=d.exists?JSON.parse(JSON.stringify(d.data())):null;render();},fail);
   db.doc(U()+'/me').onSnapshot(d=>{S.meOv=(d.exists&&Object.assign({},d.data().me))||{};render();},fail);
   db.doc(U()+'/profile').collection('projects').onSnapshot(s=>{const o={};s.docs.forEach(d=>o[d.id]=JSON.parse(JSON.stringify(d.data())));S.projects=o;const first=!S.ready.p;S.ready.p=true;render();if(first)readHash();},fail);

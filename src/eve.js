@@ -446,6 +446,7 @@
       if (force || Date.now() - lastRun.markets > MARKET_EVERY - 60000) { say('Reading market prices…'); notes.push(...await syncMarkets()); lastRun.markets = Date.now(); }
       if (force || Date.now() - lastRun.fees > FEES_EVERY - 60000) { say('Reading job cost indices…'); try { await syncFees(); notes.push('job cost indices'); } catch (e) { notes.push('!job cost indices (' + e.message + ')'); } lastRun.fees = Date.now(); }
     } finally { state.busy = false; }
+    if (window.ledgerSheet) window.ledgerSheet.refresh(force).catch(() => {});
     const hasChars = Object.keys((await authDoc()).chars).length;
     say([state.err ? 'Hangar: ' + state.err : hasChars ? 'Stock, jobs, blueprints and skills synced' : 'Add a character to sync your stock',
       notes.some((x) => x[0] !== '!') ? 'updated ' + notes.filter((x) => x[0] !== '!').join(', ') : '',

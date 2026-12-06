@@ -52,6 +52,13 @@ jobs:
         shell: bash
         run: node -e "const f='src-tauri/tauri.conf.json',j=require('./'+f);j.app.windows[0].title='EVE Industry Ledger v'+j.version;require('fs').writeFileSync(f,JSON.stringify(j,null,2))"
 
+      - name: Google sign-in client (for the alliance contract sheet)
+        shell: bash
+        env:
+          GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
+          GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
+        run: node -e "const f='src/sheet.js',fs=require('fs');fs.writeFileSync(f,fs.readFileSync(f,'utf8').replace('__GOOGLE_CLIENT_ID__',process.env.GOOGLE_CLIENT_ID||'__GOOGLE_CLIENT_ID__').replace('__GOOGLE_CLIENT_SECRET__',process.env.GOOGLE_CLIENT_SECRET||'__GOOGLE_CLIENT_SECRET__'))"
+
       - name: Install the Tauri command line
         run: npm install
 

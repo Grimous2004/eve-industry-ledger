@@ -16,6 +16,9 @@
         },
         {
           "url": "https://github.com/*"
+        },
+        {
+          "url": "https://accounts.google.com/*"
         }
       ]
     },
@@ -42,6 +45,12 @@
         },
         {
           "url": "https://release-assets.githubusercontent.com/*"
+        },
+        {
+          "url": "https://oauth2.googleapis.com/*"
+        },
+        {
+          "url": "https://sheets.googleapis.com/*"
         }
       ]
     },
