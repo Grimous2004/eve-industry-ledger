@@ -588,9 +588,9 @@ function view(){
     if(S.tab!=='make'&&S.tab!=='sync'&&S.tab!=='picks'&&S.tab!=='fac'&&S.tab!=='fits')S.tab='picks';
     const msg=!p?`<div class="empty" style="padding:16px"><h2>No projects yet</h2><p>Click Project and pick the blueprint you want to build, or see what you can make right now.</p></div>`
       :`<div class="empty" style="padding:16px">No blueprint data for ${esc(nameOf(p.product))} yet.</div>`;
-    return head+msg+pasteHint()+tabBar([['fits','Fits'],['picks','Build picks'],['make','What can I make'],['fac','Structures'],['sync','Hangar sync']])+(S.tab==='fits'?fitsTab():S.tab==='picks'?picksView():S.tab==='make'?makeView():S.tab==='fac'?facView():syncView());}
+    return head+msg+pasteHint()+tabBar([['fits','Fits'],['picks','Alliance Stock'],['make','What can I make'],['fac','Structures'],['sync','Hangar sync']])+(S.tab==='fits'?fitsTab():S.tab==='picks'?picksView():S.tab==='make'?makeView():S.tab==='fac'?facView():syncView());}
   const P=plan(p);
-  const tabs=[['mvb','Make or buy'],['shop','Shopping list'],['rx','Reactions'],['steps','Build steps'],['tree','Breakdown tree'],['fits','Fits'],['picks','Build picks'],['make','What can I make'],['fac','Structures'],['sync','Hangar sync']];
+  const tabs=[['mvb','Make or buy'],['shop','Shopping list'],['rx','Reactions'],['steps','Build steps'],['tree','Breakdown tree'],['fits','Fits'],['picks','Alliance Stock'],['make','What can I make'],['fac','Structures'],['sync','Hangar sync']];
   if(S.tab==='loc')S.tab='steps';
   let body='';
   if(S.tab==='mvb')body=mvbView(p,P);else if(S.tab==='steps')body=stepsView(p,P);else if(S.tab==='tree')body=treeView(p,P);else if(S.tab==='shop')body=shopView(p,P);else if(S.tab==='loc')body=locView(p,P);else if(S.tab==='rx')body=rxView(p,P);else if(S.tab==='fits')body=fitsTab();else if(S.tab==='picks')body=picksView();else if(S.tab==='make')body=makeView();else if(S.tab==='fac')body=facView();else body=syncView();
@@ -1723,7 +1723,7 @@ function fitsTab(){return `<p class="note" style="margin:0 0 10px">Paste a fit f
 function picksView(){
   const P=S.picks;
   const DESK=window.claude&&window.claude.desktop;
-  const noSheet=`<div class="card" style="margin-bottom:12px;border-color:var(--run)"><b>No access to the alliance contract sheet</b><span class="note" style="margin:0">Build picks ranks ships by what sells on your alliance’s contract sheet ([5IGMA] Alliance Contract Tracking, a Google Sheet). This app can’t read that sheet, so ${P?'what you see below is an old snapshot'+(P.thru?' (sales through '+esc(P.thru)+')':'')+' and won’t update':'there’s nothing to rank here'}. Your doctrine fits are on the Fits tab.</span></div>`;
+  const noSheet=`<div class="card" style="margin-bottom:12px;border-color:var(--run)"><b>No access to the alliance contract sheet</b><span class="note" style="margin:0">Alliance Stock ranks ships by what sells on your alliance’s contract sheet ([5IGMA] Alliance Contract Tracking, a Google Sheet). This app can’t read that sheet, so ${P?'what you see below is an old snapshot'+(P.thru?' (sales through '+esc(P.thru)+')':'')+' and won’t update':'there’s nothing to rank here'}. Your doctrine fits are on the Fits tab.</span></div>`;
   if(!P)return DESK?noSheet:`<div class="empty" style="padding:24px"><h2>No contract data yet</h2><p class="note" style="margin:8px auto">Claude reads your alliance’s contract sheet every hour and fills this in.</p></div>`;
   if(DESK)S._noSheetBanner=noSheet; else S._noSheetBanner='';
   const X=picksRows();if(!X)return `<div class="empty">The contract sheet had no ship sales to rank.</div>`;
