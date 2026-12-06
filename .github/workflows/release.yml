@@ -48,6 +48,10 @@ jobs:
         with:
           workspaces: './src-tauri -> target'
 
+      - name: Window title shows the version
+        shell: bash
+        run: node -e "const f='src-tauri/tauri.conf.json',j=require('./'+f);j.app.windows[0].title='EVE Industry Ledger v'+j.version;require('fs').writeFileSync(f,JSON.stringify(j,null,2))"
+
       - name: Install the Tauri command line
         run: npm install
 
