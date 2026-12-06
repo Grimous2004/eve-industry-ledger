@@ -147,6 +147,17 @@
     },
   };
 
+  /* ---------- Theme: dark by default; the bottom bar switches Dark / Light / System ---------- */
+  const THEMES = ['dark', 'light', 'system'];
+  function getTheme() { try { return localStorage.getItem('ledger-theme') || 'dark'; } catch (e) { return 'dark'; } }
+  function applyTheme(t) {
+    if (t === 'system') document.documentElement.removeAttribute('data-theme');
+    else document.documentElement.setAttribute('data-theme', t);
+    const b = document.querySelector('#desk-bar [data-d="theme"]');
+    if (b) b.textContent = (t === 'dark' ? '☾ Dark' : t === 'light' ? '☀ Light' : '◐ System') + ' theme';
+  }
+  applyTheme(getTheme());
+
   /* ---------- Backups: move data in from the claude.ai ledger, or out to another computer ---------- */
   // Backup file: {"app":"eve-industry-ledger","docs":{"<path>":{...}}, "projects":{"<id>":{...}}}
   const USER = 'data/users/me';
@@ -187,6 +198,7 @@
       '<button type="button" data-d="import">Import backup…</button>' +
       '<button type="button" data-d="export">Export backup</button>' +
       '<button type="button" data-d="where">Where is my data?</button>' +
+      '<button type="button" data-d="theme" title="Switch between dark, light and your system’s setting"></button>' +
       '<input type="file" accept=".json,application/json" hidden>';
     const st = document.createElement('style');
     st.textContent = '#desk-bar{position:fixed;left:0;right:0;bottom:0;z-index:50;display:flex;gap:8px;align-items:center;padding:4px 12px;' +
@@ -196,12 +208,14 @@
       'body{padding-bottom:34px}';
     document.head.appendChild(st);
     document.body.appendChild(bar);
+    applyTheme(getTheme());
     const file = bar.querySelector('input'), msg = bar.querySelector('span');
     const say = (t) => { msg.textContent = t; msg.title = t; };
     bar.addEventListener('click', async (e) => {
       const b = e.target.closest('button'); if (!b) return;
       if (b.dataset.d === 'export') exportBackup().then(() => say('Backup saved to your Downloads folder.'), (x) => say('Export failed: ' + x));
       else if (b.dataset.d === 'import') file.click();
+      else if (b.dataset.d === 'theme') { const t = THEMES[(THEMES.indexOf(getTheme()) + 1) % THEMES.length]; try { localStorage.setItem('ledger-theme', t); } catch (x) {} applyTheme(t); }
       else if (b.dataset.d === 'where') say('Your data is in ' + (await window.ledgerDesktop.dataDir()));
     });
     file.addEventListener('change', async () => {
