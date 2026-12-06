@@ -57,6 +57,19 @@ such a file, for example to move to another computer.
 - [x] Live Jita / Amarr / structure market prices (hourly) and job cost indices (every 6 hours)
 - [x] Updates itself: checks GitHub at startup and every 6 hours, installs new versions and restarts
 
+## Releases: test first, then everyone
+
+- Push to the **`test`** branch: GitHub builds it and publishes it to the `channel-test` release. Only apps with a
+  character listed under `testers` in [`access.json`](access.json) install it.
+- When it's good, merge `test` into **`main`**: it becomes the normal release and every app installs it.
+
+## Shared prices
+
+Every hour GitHub fetches Jita and Amarr prices for all ~5,000 items once (`scripts/fetch_prices.py`) and publishes
+them as `prices.json` on the `prices` release. Each app downloads that one file instead of querying Fuzzwork itself,
+so the load on Fuzzwork doesn't grow with the number of users. If the file is more than 3 hours old the app falls
+back to asking Fuzzwork directly.
+
 ## Building it yourself
 
 Needs [Node.js](https://nodejs.org) 20+ and [Rust](https://rustup.rs), plus the

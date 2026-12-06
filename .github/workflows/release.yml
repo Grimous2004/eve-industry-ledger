@@ -5,7 +5,7 @@ name: Build installers
 
 on:
   push:
-    branches: [main]
+    branches: [main, test]
     paths-ignore: ['README.md', '**/*.md', 'scripts/**', 'access.json', '.github/workflows/**', 'src/seed/library.json']
   workflow_dispatch:
 
@@ -62,10 +62,11 @@ jobs:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         with:
-          tagName: v__VERSION__
-          releaseName: 'EVE Industry Ledger v__VERSION__'
+          # the test branch publishes to the channel-test release (testers only); main publishes the real release
+          tagName: ${{ github.ref_name == 'test' && 'channel-test' || 'v__VERSION__' }}
+          releaseName: ${{ github.ref_name == 'test' && 'Test build (testers only)' || 'EVE Industry Ledger v__VERSION__' }}
           releaseBody: 'Download the installer for your system below. See the README for first-run steps.'
           releaseDraft: false
-          prerelease: false
+          prerelease: ${{ github.ref_name == 'test' }}
           includeUpdaterJson: true
           args: ${{ matrix.args }}

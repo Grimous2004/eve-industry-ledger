@@ -161,6 +161,47 @@ fn listen_once(port: u16, timeout_secs: u64) -> Result<String, String> {
     }
 }
 
+/// App updates. "stable" follows the newest GitHub release; "test" follows the channel-test release that
+/// testers (listed in access.json) get first.
+fn update_endpoint(channel: &str) -> &'static str {
+    if channel == "test" {
+        "https://github.com/Grimous2004/eve-industry-ledger/releases/download/channel-test/latest.json"
+    } else {
+        "https://github.com/Grimous2004/eve-industry-ledger/releases/latest/download/latest.json"
+    }
+}
+
+fn updater_for(app: &tauri::AppHandle, channel: &str) -> Result<tauri_plugin_updater::Updater, String> {
+    use tauri_plugin_updater::UpdaterExt;
+    let url = tauri::Url::parse(update_endpoint(channel)).map_err(|e| e.to_string())?;
+    app.updater_builder()
+        .endpoints(vec![url])
+        .map_err(|e| e.to_string())?
+        .build()
+        .map_err(|e| e.to_string())
+}
+
+/// The newer version's number, if there is one on this channel.
+#[tauri::command]
+async fn update_check(app: tauri::AppHandle, channel: String) -> Result<Option<String>, String> {
+    let updater = updater_for(&app, &channel)?;
+    let found = updater.check().await.map_err(|e| e.to_string())?;
+    Ok(found.map(|u| u.version))
+}
+
+/// Download and install the newer version (the app is restarted from JavaScript afterwards).
+#[tauri::command]
+async fn update_install(app: tauri::AppHandle, channel: String) -> Result<(), String> {
+    let updater = updater_for(&app, &channel)?;
+    if let Some(update) = updater.check().await.map_err(|e| e.to_string())? {
+        update
+            .download_and_install(|_, _| {}, || {})
+            .await
+            .map_err(|e| e.to_string())?;
+    }
+    Ok(())
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -174,7 +215,9 @@ pub fn run() {
             db_delete,
             db_list,
             data_dir,
-            oauth_listen
+            oauth_listen,
+            update_check,
+            update_install
         ])
         .run(tauri::generate_context!())
         .expect("error while running EVE Industry Ledger");

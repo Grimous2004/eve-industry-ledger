@@ -315,17 +315,36 @@
   }
   const row = (v) => [+v.sell.min || 0, Math.round(+v.sell.volume || 0), +v.sell.orderCount || 0, +v.buy.max || 0, Math.round(+v.buy.volume || 0)];
 
+  /* Jita and Amarr prices come from one shared file GitHub refreshes every hour (so Fuzzwork is asked once,
+     not by every copy of the app); anything not in it, or a file older than 3 hours, is read from Fuzzwork directly */
+  const SHARED_PRICES = 'https://github.com/Grimous2004/eve-industry-ledger/releases/download/prices/prices.json';
+  async function sharedPrices() {
+    try {
+      const r = await httpFetch(SHARED_PRICES + '?t=' + Math.floor(Date.now() / 6e5), { headers: { 'User-Agent': UA } });
+      if (!r.ok) return null;
+      const j = await r.json();
+      return j && j.jita && Date.now() - Date.parse(j.at) < 3 * 3600e3 ? j : null;
+    } catch (e) { return null; }
+  }
   async function syncPrices() {
     const L = (await getDoc('library/main')) || { items: {}, recipes: {} };
     const ids = Object.keys(L.items || {}).filter((t) => /^\d+$/.test(t));
     if (!ids.length) return 0;
-    const at = new Date().toISOString();
-    const J = await fuzz(60003760, ids);
+    const S = await sharedPrices(), at = S ? S.at : new Date().toISOString();
+    const asAgg = (r) => ({ sell: { min: r[0], volume: r[1], orderCount: r[2] }, buy: { max: r[3], volume: r[4] } });
+    const fromShared = (tbl) => { const o = {}; for (const [t, r] of Object.entries(tbl || {})) o[t] = asAgg(r); return o; };
+    let J = S ? fromShared(S.jita) : {}, A = S ? fromShared(S.amarr) : {};
+    // items the shared file doesn't cover (your own additions) are read directly
+    const covered = new Set(S && S.ids ? String(S.ids).split(',') : []);
+    const missJ = S ? ids.filter((t) => !covered.has(t) && !(t in J)).slice(0, 600) : ids;
+    if (missJ.length) Object.assign(J, await fuzz(60003760, missJ).catch(() => ({})));
+    if (S && missJ.length) Object.assign(A, await fuzz(60008494, missJ).catch(() => ({})));
     let n = 0;
     for (const t of ids) { const v = J[t]; if (!v) continue; L.items[t].buy = +v.buy.max || 0; L.items[t].sell = +v.sell.min || 0; n++; }
-    L.prices = Object.assign({}, L.prices || {}, { updated: at, source: 'Jita 4-4 via market.fuzzwork.co.uk' });
+    L.prices = Object.assign({}, L.prices || {}, { updated: at, source: S ? 'Jita 4-4 (shared hourly file, from market.fuzzwork.co.uk)' : 'Jita 4-4 via market.fuzzwork.co.uk' });
     await db.doc('library/main').set(L);
-    const A = await fuzz(60008494, ids), prevA = (await getDoc(USER + '/market_amarr')) || {};
+    if (!S) A = await fuzz(60008494, ids);
+    const prevA = (await getDoc(USER + '/market_amarr')) || {};
     const types = {}; for (const [t, v] of Object.entries(A)) { const r = row(v); if (r[1] || r[4]) types[t] = r; }
     await db.doc(USER + '/market_amarr').set({ loc: '60008494', name: 'Amarr VIII (Oris) - Emperor Family Academy', at, since: prevA.since || at, orders: 0, types, sold: prevA.sold || {} });
     return n;
@@ -435,14 +454,20 @@
 
   /* ---------- app updates: check GitHub for a newer version, install it and restart ---------- */
   let updating = false;
+  /* Testers (characters listed under "testers" in access.json) get new versions first, from the test channel */
+  async function updateChannel() {
+    const A = await accessList(), names = new Set(Object.values((await authDoc()).chars).map((c) => c.name.toLowerCase()));
+    return (A.testers || []).some((t) => names.has(String(t.name || t).toLowerCase())) ? 'test' : 'stable';
+  }
   async function checkUpdate() {
-    if (updating || !T.updater || !T.updater.check) return;
+    if (updating) return;
     try {
-      const up = await T.updater.check();
-      if (!up) return;
+      const channel = await updateChannel();
+      const v = await invoke('update_check', { channel });
+      if (!v) return;
       updating = true;
-      say('Updating to version ' + up.version + '… the app restarts by itself in a moment.');
-      await up.downloadAndInstall();
+      say('Updating to version ' + v + (channel === 'test' ? ' (test build)' : '') + '… the app restarts by itself in a moment.');
+      await invoke('update_install', { channel });
       if (T.process && T.process.relaunch) await T.process.relaunch();
     } catch (e) { updating = false; console.warn('Update check failed', e); }
   }

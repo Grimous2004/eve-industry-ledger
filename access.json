@@ -1,5 +1,5 @@
 {
-  "about": "Who may use EVE Industry Ledger. Anyone in one of these corporations, plus any character listed under characters (by exact name or character ID). Edit this file on GitHub to change access; installed apps pick up the change within an hour. Markets are suggested to everyone in the Markets\u2026 list (station or structure IDs).",
+  "about": "Who may use EVE Industry Ledger. Anyone in one of these corporations, plus any character listed under characters (by exact name or character ID). Edit this file on GitHub to change access; installed apps pick up the change within an hour. Markets are suggested to everyone in the Markets\u2026 list (station or structure IDs). Characters under testers get new app versions first (the test channel).",
   "corporations": [
     {
       "id": 98668936,
@@ -29,6 +29,20 @@
     {
       "id": "1046664001931",
       "name": "UALX-3 - Mothership Bellicose"
+    }
+  ],
+  "testers": [
+    {
+      "name": "Grimous"
+    },
+    {
+      "name": "Grimous Badmojo"
+    },
+    {
+      "name": "Grimous Slowmo"
+    },
+    {
+      "name": "Benedictus Adonis"
     }
   ]
 }
