@@ -353,7 +353,10 @@ const homeRegion=p=>regionOfLoc((p&&p.station)||'');
 /* Stock this project may use: the stations picked, or by default every station in the production station's region; 'all' = everywhere */
 function useLocsOf(p){const L=S.hangar.locs;if(!L)return null;if(Array.isArray(p.useLocs))return p.useLocs.filter(k=>L[k]);
   if(p.useLocs==='all')return null;const reg=homeRegion(p);if(!reg)return null;return Object.keys(L).filter(k=>regionOfLoc(k)===reg);}
-function haveFor(p,t){const ov=(p.haveOv||{})[t];if(ov!=null&&ov!=='')return Math.max(0,+ov||0);if((p.noStock||{})[t])return 0;const u=useLocsOf(p);if(!u)return +H(t).have||0;
+/* A Have you typed in a project: it holds until a sync changes that item's stock (then the synced count is used again) */
+function ovOf(p,t){const ov=(p.haveOv||{})[t];if(!ov||typeof ov!=='object')return null;return syncedHave(p,t)===+ov.s?Math.max(0,+ov.v||0):null;}
+function haveFor(p,t){const o=ovOf(p,t);return o!=null?o:syncedHave(p,t);}
+function syncedHave(p,t){if((p.noStock||{})[t])return 0;const u=useLocsOf(p);if(!u)return +H(t).have||0;
   /* the reaction station always counts: reaction inputs and products live there */
   const rx=rxStation().id,ks=rx&&!u.includes(rx)?u.concat([rx]):u;
   let n=0;for(const k of ks)n+=+((S.hangar.locs[k]||{}).items||{})[t]||0;return n;}
@@ -1418,7 +1421,7 @@ function fitNeedView(p,P){const fits=[];
   if(!fits.length)return '';
   const tot={},per={};for(const F of fits)for(const [x,y] of F.f.items){if(String(x)===F.t)continue;const k=String(x);tot[k]=(tot[k]||0)+y*F.q;(per[k]=per[k]||[]).push([F,y]);}
   const rows=Object.keys(tot).sort((a,b)=>nameOf(a).localeCompare(nameOf(b)));
-  const status=t=>{const r=P.rows[t]||{},h=H(t),ov=(p.haveOv||{})[t],set=ov!=null&&ov!=='',have=haveFor(p,t),synced=haveFor(Object.assign({},p,{haveOv:null}),t),bld=+h.building||0,need=tot[t];
+  const status=t=>{const r=P.rows[t]||{},h=H(t),set=ovOf(p,t)!=null,have=haveFor(p,t),synced=syncedHave(p,t),bld=+h.building||0,need=tot[t];
     const how=!R()[t]?'<span class="pill s-warn" style="font-size:10px">market only</span>':r.build?'<span class="pill s-run" style="font-size:10px">make</span>':'<span class="pill" style="font-size:10px">buy</span>';
     const ok=have>=need?'<span class="s-done">✓ covered</span>':have+bld>=need?'<span class="s-run">covered once jobs finish</span>':`<span class="s-warn">short ${fmt(need-have-bld)}</span>`;
     return {have,synced,set,bld,how,ok};};
@@ -1427,7 +1430,7 @@ function fitNeedView(p,P){const fits=[];
     <div class="tbl"><table style="min-width:720px"><thead><tr><th style="text-align:left">Item</th><th>Per ship</th><th>Total</th><th>Have</th><th>Building</th><th style="text-align:left">Status</th><th style="text-align:left">How</th></tr></thead><tbody>
     ${rows.map(t=>{const x=status(t),ps=per[t].map(([F,y])=>fits.length>1?`${fmt(y)} <span class="muted" style="font-size:11px">${esc(F.label)}</span>`:fmt(y)).join('<br>');
       return `<tr><td style="text-align:left"><b>${esc(nameOf(t))}</b></td><td class="num">${ps}</td><td class="num"><b>${fmt(tot[t])}</b></td><td class="num"><input type="number" min="0" value="${x.have}" data-hov="${t}" aria-label="${esc(nameOf(t))} you have" style="width:80px;text-align:right${x.set?';border-color:var(--accent,#c4620c)':''}">${x.set?`<div class="muted" style="font-size:11px">synced ${fmt(x.synced)} · <a href="#" data-act="hov-reset" data-t="${t}">reset</a></div>`:''}</td><td class="num">${x.bld?fmt(x.bld):'—'}</td><td style="text-align:left">${x.ok}</td><td style="text-align:left">${x.how}</td></tr>`;}).join('')}
-    </tbody></table></div><p class="note" style="margin:6px 14px 12px">Have starts from your synced stock (the stations this project uses). Type a different number to override it for this project: build steps, shopping list and costs all follow. Overrides stay until you reset them, even after a sync. Make or buy is set on the Make or buy tab.</p></section>`;}
+    </tbody></table></div><p class="note" style="margin:6px 14px 12px">Have starts from your synced stock (the stations this project uses). Type a different number to override it for this project: build steps, shopping list and costs all follow. Your number holds until you reset it or a sync changes that item’s stock; then the synced count is used again. Make or buy is set on the Make or buy tab.</p></section>`;}
 /* Which structure makes what: grouped by station, with the bonuses that put each item there */
 function whereView(p,b){if(!facOn())return '';const rs=b.filter(r=>r.runs>0&&!r.pi&&r.where&&r.where.f);if(!rs.length)return '';
   const G={};for(const r of rs){const k=r.where.k;(G[k]=G[k]||{f:r.where.f,name:r.where.name,rows:[]}).rows.push(r);}
@@ -1480,7 +1483,7 @@ function stepsView(p,P){
       <td style="text-align:left;font-size:12px;min-width:190px"><div class="amt2">
         <div class="head">${r.net>0?`Build <b>${fmt(r.net)}</b>${r.runs?` <span class="muted">(${fmt(r.runs)} run${r.runs>1?'s':''})</span>`:''}`:r.g>0?'<span class="s-done">✓ You have enough</span>':'<span class="muted">Not needed</span>'}</div>
         <div class="sum">Need <b>${fmt(r.g)}</b> · have <b>${fmt(r.have)}</b>${r.bld?` · building <b>${fmt(r.bld)}</b>`:''}</div>
-        <div class="edit"><label>In hangar<input id="h-${r.t}" type="number" min="0" value="${r.have}" ${(p.haveOv||{})[r.t]!=null?`data-hov="${r.t}"`:`data-ht="${r.t}" data-hk="have"`} aria-label="${esc(nameOf(r.t))} in hangar"></label><label>Building<input id="b-${r.t}" type="number" min="0" value="${r.bld}" data-ht="${r.t}" data-hk="building" aria-label="${esc(nameOf(r.t))} units building"></label>${r.react||r.pi?'':`<label>ME<input id="me-${r.t}" type="number" min="0" max="10" value="${r.me}" data-me="${r.t}" aria-label="Material efficiency" title="${esc(meSrc(r.t))}"></label>`}</div></div></td>
+        <div class="edit"><label>In hangar<input id="h-${r.t}" type="number" min="0" value="${r.have}" ${ovOf(p,r.t)!=null?`data-hov="${r.t}"`:`data-ht="${r.t}" data-hk="have"`} aria-label="${esc(nameOf(r.t))} in hangar"></label><label>Building<input id="b-${r.t}" type="number" min="0" value="${r.bld}" data-ht="${r.t}" data-hk="building" aria-label="${esc(nameOf(r.t))} units building"></label>${r.react||r.pi?'':`<label>ME<input id="me-${r.t}" type="number" min="0" max="10" value="${r.me}" data-me="${r.t}" aria-label="Material efficiency" title="${esc(meSrc(r.t))}"></label>`}</div></div></td>
       <td style="text-align:left;min-width:150px">${final?'<span class="muted">Final product</span>':bbCell(p,C,r.t,true)}</td>
     </tr>${S.openIn[r.t]&&r.runs?`<tr class="inrow"><td colspan="${multi?6:5}"><div class="inputs">${r.mats.map(m=>{const have=+H(m.t).have||0,ok=have>=m.q,sub=P.rows[m.t]&&P.rows[m.t].build;
       return `<span class="inp-chip ${ok?'ok':''}"><b>${esc(nameOf(m.t))}</b> <span class="num">${fmt(m.q)}</span> <span class="muted">· have ${fmt(have)}${sub?' · from Stage '+(P.maxL-P.rows[m.t].level+1):''}</span></span>`;}).join('')}</div></td></tr>`:''}`).join('')}</tbody></table></div></section>`;
@@ -1601,7 +1604,7 @@ function shopView(p,P){
       return `<details class="stage" ${k==='stock'?'':'open'}><summary style="padding:12px 14px;cursor:pointer"><b>${title}</b> <span class="muted">· ${rs.length} item${rs.length>1?'s':''}${k==='stock'?'':` · <b class="isk">${isk(gc)} ISK</b> · ${m3(gv)} m³`}</span></summary>
    <div class="tbl"><table style="min-width:1040px"><thead><tr><th>Item</th><th>Status</th><th>Needed</th><th>${useLocsOf(p)?'Usable stock':'In hangar'}</th><th title="Use what you own toward this build, or keep it for something else">Use my stock</th>${here?'<th title="Already at your production station">At station</th>':''}<th>To buy</th><th style="text-align:left">Buy at</th><th>Price each</th><th>Cost</th><th>m³ each</th><th>m³</th><th style="text-align:left">Build or buy · per unit</th></tr></thead><tbody>
    ${rs.map(r=>`<tr class="${r.need&&cheaperOf(p,r).extra>0?'pricier':''}"><td>${esc(nameOf(r.t))}<div class="muted" style="font-size:11px">${esc(groupOf(r.t))}${r.invOnly?' · <span class="chip">invention</span> for '+r.invFor.map(x=>esc(nameOf(x))).join(', '):''}</div>${RX.rxIn[r.t]?`<div><span class="chip" title="Used by reactions: take it to ${esc(RXN)}">→ ${esc(RXN)}</span></div>`:''}</td><td>${r.need?(r.src==='own'?pill('done','You supply'):pill('buy')):pill('done','In stock')}</td><td class="num">${fmt(r.g)}</td>
-   <td class="${useLocsOf(p)||(p.noStock||{})[r.t]?'num':'inp'}">${useLocsOf(p)||(p.noStock||{})[r.t]?`${fmt(r.have)}${(p.noStock||{})[r.t]&&(+H(r.t).have||0)?`<div class="muted" style="font-size:12px">${fmt(+H(r.t).have)} set aside</div>`:''}`:`<input id="sh-${r.t}" type="number" min="0" value="${r.have}" ${(p.haveOv||{})[r.t]!=null?`data-hov="${r.t}"`:`data-ht="${r.t}" data-hk="have"`} aria-label="${esc(nameOf(r.t))} in hangar">`}</td>
+   <td class="${useLocsOf(p)||(p.noStock||{})[r.t]?'num':'inp'}">${useLocsOf(p)||(p.noStock||{})[r.t]?`${fmt(r.have)}${(p.noStock||{})[r.t]&&(+H(r.t).have||0)?`<div class="muted" style="font-size:12px">${fmt(+H(r.t).have)} set aside</div>`:''}`:`<input id="sh-${r.t}" type="number" min="0" value="${r.have}" ${ovOf(p,r.t)!=null?`data-hov="${r.t}"`:`data-ht="${r.t}" data-hk="have"`} aria-label="${esc(nameOf(r.t))} in hangar">`}</td>
    <td>${stockToggle(p,r.t)}</td>${here?`<td class="num muted">${fmt(+here[r.t]||0)}</td>`:''}<td class="num"><b>${fmt(r.need)}</b></td>
    <td style="text-align:left">${buyAtCell(p,r)}</td>
    <td class="num muted isk">${r.pr?isk(r.pr):'no price'}</td><td class="num isk">${r.need?isk(r.cost):'—'}</td><td class="num muted">${(+item(r.t).vol||0).toLocaleString('en-US',{maximumFractionDigits:2})}</td><td class="num">${r.need?m3(r.vol):'—'}</td>
@@ -2246,7 +2249,7 @@ app.addEventListener('change',e=>{
     const ref=myDoc('me');ref.get().then(d=>d.exists?ref.update({me:{[t]:v}}):ref.set({me:{[t]:v}})).catch(()=>toast('Couldn’t save ME.'));return}
 });
 app.addEventListener('input',e=>{const el=e.target;if(el.dataset.hov==null)return;const p=S.projects[S.cur];if(!p)return;
-  const t=el.dataset.hov,ho=Object.assign({},p.haveOv||{});if(el.value==='')delete ho[t];else ho[t]=Math.max(0,Math.floor(+el.value||0));p.haveOv=ho;
+  const t=el.dataset.hov,ho=Object.assign({},p.haveOv||{});if(el.value==='')delete ho[t];else ho[t]={v:Math.max(0,Math.floor(+el.value||0)),s:syncedHave(p,t)};p.haveOv=ho;
   clearTimeout(render._hv);render._hv=setTimeout(()=>{const id=el.id;render();const n=document.querySelector(`[data-hov="${t}"]`);if(n&&document.activeElement!==n){n.focus();try{const L=n.value.length;n.setSelectionRange&&n.setSelectionRange(L,L)}catch(_){}}},700);
   clearTimeout(render._hs);render._hs=setTimeout(()=>{projRef(S.cur).set(JSON.parse(JSON.stringify(p))).catch(()=>toast('Couldn’t save that.'))},900);
 });
