@@ -237,7 +237,9 @@ const item=t=>(S.lib.items||{})[t]||{};
 const nameOf=t=>(R()[t]&&R()[t].name)||item(t).name||(S.lib.extraNames||{})[t]||('Type '+t);
 const groupOf=t=>item(t).group||'Other';
 function isk(n){const a=Math.abs(n);if(!isFinite(n))return '–';
-  if(a>=1e9)return (n/1e9).toFixed(2)+'b';if(a>=1e6)return (n/1e6).toFixed(1)+'m';if(a>=1e4)return (n/1e3).toFixed(0)+'k';return fmt(n);}
+  /* two decimals: 3,623,000 → 3.62m (and 999,996 → 1.00m, not 1000.00k) */
+  for(const [d,l,min] of [[1e12,'t',1e12],[1e9,'b',1e9],[1e6,'m',1e6],[1e3,'k',1e4]])if(a>=min||(d>1e3&&Math.round(a/d*100)>=100))return (n/d).toFixed(2)+l;
+  return fmt(n);}
 function parseIsk(v){const m=String(v).trim().toLowerCase().replace(/,/g,'').match(/^([0-9.]+)\s*([kmb]?)$/);return m?parseFloat(m[1])*({k:1e3,m:1e6,b:1e9}[m[2]]||1):NaN;}
 const m3=n=>n.toLocaleString('en-US',{maximumFractionDigits:n<100?1:0});
 function price(t,basis){const i=item(t);const v=i[basis||'sell'];return v>0?v:(i.sell||i.buy||0);}
