@@ -1907,7 +1907,7 @@ function hySection(all){const k=S.mk,U3=mkView()==='ualx',X=U3?mktU():mkt(),hubN
       <td class="num isk">${isFinite(x.cost)?isk(x.cost):'—'}</td><td class="num isk">${pf(x.pu)}</td><td class="num">${x.margin!=null?x.margin.toFixed(0)+'%':'—'}</td>
       <td class="num isk">${x.worth!=null?isk(x.worth):'—'}</td><td class="num isk">${pf(x.vs)}</td>
       <td class="num isk">${x.m.perDay?pf(x.day):'<span class="muted">—</span>'}</td><td class="num">${x.gap?'<b>'+fmt(x.gap)+'</b>':'—'}</td><td class="num">${x.now?fmt(x.now):'—'}</td>
-      <td><div class="acts" style="flex-wrap:nowrap"><button class="small" data-act="mk-start" data-t="${x.t}" data-q="${Math.max(x.gap,x.r.output||1)}" title="Start a project to build ${fmt(Math.max(x.gap,x.r.output||1))}">Plan ${fmt(Math.max(x.gap,x.r.output||1))}</button></div></td></tr>`).join('')}
+      <td><div class="acts" style="flex-wrap:nowrap"><button class="small" data-act="mk-start" data-t="${x.t}" data-q="${Math.max(x.gap,x.r.output||1)}" title="See what it takes to build ${fmt(Math.max(x.gap,x.r.output||1))}">Plan ${fmt(Math.max(x.gap,x.r.output||1))}</button></div></td></tr>`).join('')}
     </tbody></table></div>`:`<p class="note" style="padding:0 14px 14px">${k.onlyReady?'Nothing here is ready to start from your hangar right now. Untick “Only ones ready to start” to see the rest.':`Nothing you can build is selling at a profit there yet.${k.hyAll?'':' Tick “Include ones I lack blueprints or skills for” to see everything.'}`}</p>`}
     ${k.hySort==='none'?`<p class="note" style="margin:6px 14px">Showing only items with <b>no sell orders</b> at ${esc(hubName())} right now, ranked by profit per unit when listed at Jita sell + ${k.nlMark}%. “Sold / day” shows past sales if it sold out recently; otherwise there’s no sales history for it there yet.</p>`:''}
     <p class="note" style="margin:6px 14px 12px">Profit / unit = price there (or Jita, if nobody is selling) minus broker fee and sales tax, minus build cost. Materials worth = the raw inputs for one unit sold to ${esc(hubName())} buy orders now (Jita buy where there are none); Gain over selling materials = price after fees − job fees − materials worth, so a negative number means you’d earn more just selling the materials. Profit / day = profit / unit × sold / day. Room = 14 days of sales minus what’s already listed, so it’s roughly how many you could sell without undercutting a pile of stock. Plan uses Room (at least one run).</p></section>`;}
@@ -1949,7 +1949,7 @@ function noLocalSection(kind,all){const rdy=readyMap(all);const k=S.mk,U3=mkView
       <td class="num isk">${x.c&&x.c.avg?isk(x.c.avg):'—'}</td>
       <td class="num">${x.c?fmt(x.c.on)+(x.c.low?` <span class="muted">· from ${isk(x.c.low)}</span>`:''):'—'}</td>`:''}
       <td class="num isk">${isFinite(x.cost)?isk(x.cost):'—'}</td><td class="num isk">${pf(x.pu)}</td><td class="num">${x.margin!=null?x.margin.toFixed(0)+'%':'—'}</td>${mine?`<td class="num isk">${x.worth!=null?isk(x.worth):'—'}</td><td class="num isk">${pf(x.vs)}</td>`:''}
-      <td><div class="acts" style="flex-wrap:nowrap">${(()=>{const q=ship?1:10;return `<button class="small" data-act="mk-start" data-t="${x.t}" data-q="${q}" title="Start a project to build ${q}">Plan ${q}</button>`;})()}</div></td></tr>`).join('')}
+      <td><div class="acts" style="flex-wrap:nowrap">${(()=>{const q=ship?1:10;return `<button class="small" data-act="mk-start" data-t="${x.t}" data-q="${q}" title="See what it takes to build ${q}">Plan ${q}</button>`;})()}</div></td></tr>`).join('')}
     </tbody></table></div>`:`<p class="note" style="padding:0 14px 14px">${k.onlyReady?`None of these ${noun}s are ready to start from your hangar right now. Untick “Only ones ready to start” to see them all.`:`Every ${noun} you can build has at least one seller there.${k.nlAll?'':' Tick “Include ones I lack blueprints or skills for” to see the rest.'}`}</p>`}
     <p class="note" style="margin:6px 14px 12px">${Noun}s from your blueprint library with no sell orders on the ${esc(hubName())} market right now.${ship?' Contract columns come from the alliance contract-tracking sheet (contracts at HY-RWO); “—” means that ship isn’t tracked there.':' Modules include rigs and mining modules.'} ${mine?'Minerals you mine count as free, so Cash cost is job fees plus anything else bought (where it’s cheaper: HY-RWO, or Jita plus shipping). Minerals worth is what they’d fetch sold to HY-RWO buy orders now; Gain over selling minerals = Profit − Minerals worth, so a negative number means you’d earn more selling the minerals.':'Build cost buys each input where it’s cheaper: the Jita, HY-RWO, UALX-3 or Amarr, shipping included.'} Your price = Jita sell + ${k.nlMark}% (change it above). Profit = your price minus broker fee (${k.broker}%) and sales tax (${k.tax}%), minus build cost.${ship?' Contract columns are for comparison only; contracts are often fitted ships.':''} These settings are shared with the ${ship?'modules':'ships'} list.</p></section>`;}
 /* Local demand at HY-RWO for n units: market sales/day, what's listed, buy orders, contract sales (ships) */
@@ -2002,7 +2002,7 @@ function makeView(){
       <td class="num">${fmt(x.runs)}</td><td class="num">${fmt(x.units)}</td><td class="num isk">${isk(x.inCost)}</td><td class="num isk">${x.value?isk(x.value):'no price'}</td>
       <td class="num isk">${x.value?pf(x.profit):'—'}</td><td class="num">${x.value?x.margin.toFixed(0)+'%':'—'}</td><td class="num isk muted">${x.value?isk(x.perRun):'—'}</td>
       <td style="text-align:left">${demandCell(x.t,x.units)}</td>
-      <td><div class="acts"><button class="small" data-act="mk-start" data-t="${x.t}" data-q="${x.units}" title="Start a project to build ${fmt(x.units)}">Start project</button><a class="btn small" href="${calcLink(x.t)}" target="_blank" rel="noopener">Costs ↗</a></div></td></tr>`).join('')}
+      <td><div class="acts"><button class="small" data-act="mk-start" data-t="${x.t}" data-q="${x.units}" title="See what it takes to build ${fmt(x.units)}">Take a look</button><a class="btn small" href="${calcLink(x.t)}" target="_blank" rel="noopener">Costs ↗</a></div></td></tr>`).join('')}
     </tbody></table></div><p class="note" style="margin:6px 14px 12px">Local demand: <b>High</b> = what's listed at ${esc(hubName())} plus your units would sell within a week at the current pace, <b>Medium</b> = within 30 days, <b>Low</b> = longer. Pace is market sales tracked since ${(()=>{const M=S.market;return M&&M.since?esc(String(M.since).slice(0,10)):'tracking began'})()}${''}, plus alliance contract sales for ships. Sort by “Local demand” to put the fastest sellers first.</p>`:`<p class="note" style="padding:0 14px 14px">Nothing can be started with what's in your hangar right now.${k.showAll?'':' Tick “Include ones I lack blueprints or skills for” to see everything your materials could make.'}</p>`}
   </section>
   ${almost.length?`<section class="stage"><header><h2>Almost: a few materials short</h2><span class="muted">Blueprints you own where your hangar covers at least half of one run</span></header>
@@ -2010,7 +2010,7 @@ function makeView(){
     ${almost.map(x=>`<tr><td><div class="name"><span>${esc(x.r.name)}</span>${x.react?'<span class="chip">reaction</span>':''}</div><div class="muted" style="font-size:12px">${esc(x.r.group||'')}</div></td>
       <td class="num">${(x.cover*100).toFixed(0)}%</td><td class="num">${x.shortN} item${x.shortN>1?'s':''}</td><td class="num isk">${isk(x.short)}</td>
       <td class="num isk">${x.value?isk(x.value):'no price'}</td><td class="num isk">${x.value?pf(x.perRun):'—'}</td>
-      <td><div class="acts"><button class="small" data-act="mk-start" data-t="${x.t}" data-q="${x.r.output||1}">Start project</button></div></td></tr>`).join('')}
+      <td><div class="acts"><button class="small" data-act="mk-start" data-t="${x.t}" data-q="${x.r.output||1}" title="See what it takes to build it">Take a look</button></div></td></tr>`).join('')}
     </tbody></table></div></section>`:''}`;
 }
 
@@ -2202,7 +2202,7 @@ app.addEventListener('click',async e=>{
     try{const bin=atob(document.getElementById('evesync-zip').textContent.trim()),u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);
       await S.dl.save({filename:'EVE-Sync.zip',data:new Blob([u],{type:'application/zip'})});toast('Saved. Unzip it and see README.txt.');}
     catch(err){if(!err||err.code!=='declined')toast('Couldn’t save the file here.');}}
-  else if(act==='mk-start'){await openProduct(b.dataset.t,+b.dataset.q||1,true);S.tab='steps';render();}
+  else if(act==='mk-start'){await openProduct(b.dataset.t,+b.dataset.q||1);if(isDraft(S.cur))await updProject({qty:Math.max(1,+b.dataset.q||1)});S.tab='steps';render();}
   else if(act==='inputs'){const t=b.dataset.t;if(S.openIn[t])delete S.openIn[t];else S.openIn[t]=true;render();}
   else if(act==='nostock'){const p=S.projects[S.cur],ns=Object.assign({},p.noStock||{});if(b.dataset.v==='1')ns[b.dataset.t]=true;else delete ns[b.dataset.t];
     p.noStock=ns;render();try{await projRef(S.cur).set(JSON.parse(JSON.stringify(p)))}catch(err){toast('Couldn’t save that.')}}
@@ -2228,10 +2228,10 @@ app.addEventListener('click',async e=>{
     else if(v==='station'){const st=stationOf(p);if(st){S.stockOpen=false;await updProject({useLocs:[st]});}}
     else{S.stockOpen=true;if(!Array.isArray(p.useLocs))await updProject({useLocs:useLocsOf(p)||Object.keys(L)});else render();}}
   else if(act==='pk-plan'){const t=b.dataset.t,box=b.closest('section,tr')&&b.closest('section,tr').querySelector(`input[data-pkq="${t}"]`),q=Math.max(1,Math.round(+(box&&box.value)||+b.dataset.q||1)),fit=b.dataset.fit||null;
-    const had=Object.keys(S.projects).find(i=>S.projects[i].product===t);
-    await openProduct(t,q,true);
-    if(had||fit){await updProject({qty:q,withFit:fit});}
-    S.tab='steps';render();toast((had?'Updated your ':'Started a ')+nameOf(t)+' project: '+fmt(q)+(fit?' fitted ships':' hulls')+'.');}
+    const had=Object.keys(S.projects).find(i=>S.projects[i].product===t&&!isDraft(i));
+    await openProduct(t,q);
+    if(had||fit||isDraft(S.cur)){await updProject({qty:q,withFit:fit});}
+    S.tab='steps';render();toast(had?'Updated your '+nameOf(t)+' project: '+fmt(q)+(fit?' fitted ships':' hulls')+'.':'Showing '+fmt(q)+' '+nameOf(t)+(fit?' (fitted)':'')+'. Click Save as project to keep it.');}
   else if(act==='fit-save'){const ta=document.getElementById('fit-paste'),f=parseEft(ta&&ta.value);if(!f){toast('That doesn’t look like an EFT fit. It should start with [Ship, Fit name].');return}
     S.fits=Object.assign({},S.fits||{},{[f.hull]:{title:f.title,items:f.items,unknown:f.unknown,saved:new Date().toISOString()}});S.fitOpen=f.hull;render();await saveFits();
     toast('Saved '+f.hull+' fit'+(f.unknown.length?' · '+f.unknown.length+' item'+(f.unknown.length>1?'s aren’t':' isn’t')+' in the ledger yet':''));}
