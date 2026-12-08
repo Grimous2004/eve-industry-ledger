@@ -199,6 +199,26 @@ input.warn-in{border-color:var(--warn)}
 .drop{border:1px dashed var(--accent);border-radius:10px;padding:12px 14px;display:flex;gap:10px 16px;align-items:center;flex-wrap:wrap;background:var(--panel)}
 .drop b{font-family:var(--display);letter-spacing:.04em}
 kbd{font:500 12px var(--mono);border:1px solid var(--line);border-bottom-width:2px;border-radius:4px;padding:0 5px;background:var(--panel2)}
+/* Projects sidebar */
+.wrap.has-side{max-width:1460px}
+.layout{display:grid;grid-template-columns:250px minmax(0,1fr);gap:20px;align-items:start}
+.layout.side-closed{grid-template-columns:34px minmax(0,1fr)}
+.mainc{display:grid;gap:16px;min-width:0}
+.side{position:sticky;top:12px;background:var(--panel);border:1px solid var(--line);border-radius:10px;display:grid;grid-template-rows:auto auto minmax(0,1fr);max-height:calc(100vh - 90px);min-width:0}
+.side-h{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 10px 6px 12px}
+.side-h .eyebrow b{font-family:var(--mono);color:var(--fg);margin-left:4px}
+.side-f{padding:0 10px 8px}.side-f input{width:100%;padding:6px 8px;font-size:13px}
+.side-l{overflow-y:auto;padding:0 6px 8px;display:grid;gap:2px;align-content:start}
+.side-l .gh{font:600 10px var(--display);letter-spacing:.12em;text-transform:uppercase;color:var(--muted);padding:8px 8px 3px}
+.side-l button{display:grid;gap:3px;text-align:left;border:0;border-left:3px solid transparent;border-radius:6px;background:none;padding:7px 8px;width:100%}
+.side-l button:hover{background:var(--panel2)}
+.side-l button[aria-current="true"]{background:color-mix(in srgb,var(--accent) 16%,transparent);border-left-color:var(--accent)}
+.side-l .pn{font-weight:600;font-size:13px;line-height:1.25;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.side-l .ps{display:flex;justify-content:space-between;gap:6px;font-size:11px;color:var(--muted)}.side-l .ps>span:first-child{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.side-l .ps>span+span{white-space:nowrap}
+.side-l .pb{height:3px;background:var(--panel2);border-radius:2px;overflow:hidden}.side-l .pb i{display:block;height:100%;background:var(--done)}
+.side-closed .side{background:none;border:0}
+.side-open-btn{writing-mode:vertical-rl;padding:12px 6px;font:600 12px var(--display);letter-spacing:.12em;text-transform:uppercase}
+@media (max-width:900px){.layout,.layout.side-closed{grid-template-columns:minmax(0,1fr)}.side{position:static;max-height:300px}.side-open-btn{writing-mode:horizontal-tb}}
 </style>
 
 <div class="wrap" id="app">
@@ -588,6 +608,10 @@ function view(){
   const ids=Object.keys(S.projects).sort((a,b)=>(S.projects[a].created||0)-(S.projects[b].created||0));
   if(!S.cur||!S.projects[S.cur])S.cur=ids[0]||null;
   const p=S.cur&&S.projects[S.cur];
+  if(S.cur&&S._seen!==S.cur){S._seen=S.cur;S.recent[S.cur]=Date.now();saveRecent();}
+  return sideWrap(ids,mainView(p,ids));
+}
+function mainView(p,ids){
   const head=headView(p,ids);
   const tabBar=tabs=>`<div class="tabs" role="tablist">${tabs.map(([k,l])=>`<button role="tab" data-act="tab" data-k="${k}" aria-selected="${S.tab===k}">${l}</button>`).join('')}</div>`;
   if(!p||!R()[p.product]){
@@ -602,6 +626,33 @@ function view(){
   if(S.tab==='mvb')body=mvbView(p,P);else if(S.tab==='steps')body=stepsView(p,P);else if(S.tab==='tree')body=treeView(p,P);else if(S.tab==='shop')body=shopView(p,P);else if(S.tab==='loc')body=locView(p,P);else if(S.tab==='rx')body=rxView(p,P);else if(S.tab==='fits')body=fitsTab();else if(S.tab==='picks')body=picksView();else if(S.tab==='make')body=makeView();else if(S.tab==='fac')body=facView();else body=syncView();
   return head+summaryView(p,P)+pasteHint()+tabBar(tabs)+body;
 }
+
+/* Projects sidebar: every project, most recently opened first, one click to switch */
+S.recent=(()=>{try{return JSON.parse(localStorage.getItem('cbl.recent')||'{}')}catch(e){return {}}})();
+S.side=(()=>{try{return localStorage.getItem('cbl.side')!=='0'}catch(e){return true}})();
+S.pf='';
+function saveRecent(){try{localStorage.setItem('cbl.recent',JSON.stringify(S.recent))}catch(e){}}
+function projProgress(p){const q=Math.max(1,+p.qty||1),h=H(p.product),built=Math.max(0,(+h.have||0)-(+(p.baseline&&p.baseline.have)||0));
+  return {q,built:Math.min(q,built),bld:Math.min(Math.max(0,q-built),+h.building||0)};}
+function sideWrap(ids,main){
+  app.classList.toggle('has-side',ids.length>0);
+  if(!ids.length)return main;
+  if(!S.side)return `<div class="layout side-closed"><aside class="side"><button type="button" class="side-open-btn" data-act="side-toggle" title="Show your projects">Projects ›</button></aside><div class="mainc">${main}</div></div>`;
+  const q=norm(S.pf),list=ids.filter(id=>{const p=S.projects[id];return !q||norm((p.name||'')+' '+nameOf(p.product)).includes(q);})
+    .sort((a,b)=>(S.recent[b]||S.projects[b].created||0)-(S.recent[a]||S.projects[a].created||0));
+  const item=id=>{const p=S.projects[id],g=projProgress(p),pct=Math.round(g.built/g.q*100),nm=p.name||nameOf(p.product);
+    const extra=(p.also||[]).length?' +'+p.also.length:'';
+    return `<button type="button" data-act="proj" data-id="${esc(id)}" aria-current="${id===S.cur}" title="${esc(nm)}">
+      <span class="pn">${esc(nm)}</span>
+      <span class="ps"><span>${fmt(g.q)}× ${esc(nameOf(p.product))}${p.withFit?' · fitted':''}${extra}</span><span>${g.built?fmt(g.built)+' built':g.bld?fmt(g.bld)+' in jobs':''}</span></span>
+      ${g.built?`<span class="pb"><i style="width:${pct}%"></i></span>`:''}</button>`;};
+  const recentIds=list.filter(id=>S.recent[id]).slice(0,8),rest=list.filter(id=>!recentIds.includes(id));
+  const body=q?list.map(item).join('')||'<p class="note" style="padding:8px">No project matches.</p>'
+    :(recentIds.length?'<div class="gh">Recently opened</div>'+recentIds.map(item).join(''):'')+(rest.length?'<div class="gh">'+(recentIds.length?'Other projects':'Projects')+'</div>'+rest.map(item).join(''):'');
+  return `<div class="layout"><aside class="side" aria-label="Your projects">
+    <div class="side-h"><span class="eyebrow">Projects<b>${ids.length}</b></span><button type="button" class="small ghost" data-act="side-toggle" title="Hide the project list">‹ Hide</button></div>
+    ${ids.length>6?`<div class="side-f"><input type="text" id="projFilter" placeholder="Filter projects" value="${esc(S.pf)}" autocomplete="off" spellcheck="false"></div>`:'<div></div>'}
+    <div class="side-l">${body}</div></aside><div class="mainc">${main}</div></div>`;}
 
 /* Blueprint finder: same search, categories and shorthand as the EVE Build Cost Calculator */
 const CATS=[['all','All'],['t1ship','T1 ships'],['t2ship','T2 ships'],['module','Modules'],['comp','Components'],['react','Reactions'],['pi','PI & fuel']];
@@ -2110,6 +2161,8 @@ app.addEventListener('click',async e=>{
   const b=e.target.closest('button[data-act]');if(!b)return;
   const act=b.dataset.act;
   if(act==='tab'){S.tab=b.dataset.k;S.confirm=null;render();}
+  else if(act==='proj'){S.cur=b.dataset.id;S.confirm=null;render();const m=app.querySelector('.mainc');if(m&&m.getBoundingClientRect().top<0)window.scrollTo({top:0});}
+  else if(act==='side-toggle'){S.side=!S.side;try{localStorage.setItem('cbl.side',S.side?'1':'0')}catch(e){}render();}
   else if(act==='refresh'){doRefresh();}
   else if(act==='fac-add'){S.fac.list.push({id:'',name:'New structure',act:b.dataset.v==='rx'?'rx':b.dataset.v==='inv'?'inv':'mfg',roleMe:b.dataset.v==='rx'?0:1,roleCost:0,tax:0,rigs:{},builds:[]});render();saveFac();}
   else if(act==='fac-del'){S.fac.list.splice(+b.dataset.i,1);render();saveFac();}
@@ -2262,6 +2315,7 @@ app.addEventListener('input',e=>{
   scheduleHangar();
   clearTimeout(render._t);render._t=setTimeout(render,500);
 });
+app.addEventListener('input',e=>{if(e.target.id==='projFilter'){S.pf=e.target.value;render();}});
 app.addEventListener('input',e=>{if(e.target.id!=='bpSearch')return;S.F.q=e.target.value;S.F.act=S.F.q.trim()?0:-1;S.F.open=true;finderRefresh();});
 app.addEventListener('focusin',e=>{if(e.target.id==='bpSearch'&&!S.F.open&&Date.now()-(S.F.suppress||0)>400){S.F.open=true;finderRefresh();}});
 app.addEventListener('click',e=>{if(e.target.id==='bpSearch'&&!S.F.open){S.F.open=true;finderRefresh();}});
