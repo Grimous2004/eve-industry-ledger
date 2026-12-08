@@ -52,6 +52,13 @@ jobs:
         shell: bash
         run: node -e "const f='src-tauri/tauri.conf.json',j=require('./'+f);j.app.windows[0].title='EVE Industry Ledger v'+j.version;require('fs').writeFileSync(f,JSON.stringify(j,null,2))"
 
+      - name: Google sign-in client (for the alliance contract sheet)
+        shell: bash
+        env:
+          GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
+          GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
+        run: node -e "const f='src/sheet.js',fs=require('fs');fs.writeFileSync(f,fs.readFileSync(f,'utf8').replace('__GOOGLE_CLIENT_ID__',process.env.GOOGLE_CLIENT_ID||'__GOOGLE_CLIENT_ID__').replace('__GOOGLE_CLIENT_SECRET__',process.env.GOOGLE_CLIENT_SECRET||'__GOOGLE_CLIENT_SECRET__'))"
+
       - name: Install the Tauri command line
         run: npm install
 
@@ -70,3 +77,50 @@ jobs:
           prerelease: ${{ github.ref_name == 'test' }}
           includeUpdaterJson: true
           args: ${{ matrix.args }}
+
+  # The build jobs each try to update latest.json (the file installed copies check for updates), and when they
+  # finish at the same moment one can overwrite the other's entry. Rebuild it from the signed installers on the release.
+  updater-file:
+    needs: build
+    if: always()
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Rebuild latest.json from the release's installers
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REF: ${{ github.ref_name }}
+        run: |
+          VER=$(node -p "require('./src-tauri/tauri.conf.json').version")
+          TAG=$([ "$REF" = test ] && echo channel-test || echo "v$VER")
+          mkdir -p sigs && cd sigs
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern "*${VER}*.sig" --clobber
+          ls -l
+          python3 - "$VER" "$TAG" "$GITHUB_REPOSITORY" <<'PY'
+          import json, os, sys, datetime, urllib.parse
+          ver, tag, repo = sys.argv[1:4]
+          base = f"https://github.com/{repo}/releases/download/{tag}/"
+          kinds = [("windows-x86_64-nsis", "_x64-setup.exe"), ("windows-x86_64-msi", "_x64_en-US.msi"),
+                   ("linux-x86_64-appimage", "_amd64.AppImage"), ("linux-x86_64-deb", "_amd64.deb"),
+                   ("linux-x86_64-rpm", ".x86_64.rpm"), ("darwin-aarch64-app", "_aarch64.app.tar.gz"),
+                   ("darwin-x86_64-app", "_x64.app.tar.gz")]
+          plats = {}
+          for f in os.listdir("."):
+              if not f.endswith(".sig"):
+                  continue
+              asset = f[:-4]
+              for key, end in kinds:
+                  if asset.endswith(end):
+                      plats[key] = {"signature": open(f).read().strip(), "url": base + urllib.parse.quote(asset)}
+          for short, long in (("windows-x86_64", "windows-x86_64-nsis"), ("linux-x86_64", "linux-x86_64-appimage"),
+                              ("darwin-aarch64", "darwin-aarch64-app"), ("darwin-x86_64", "darwin-x86_64-app")):
+              if long in plats:
+                  plats[short] = plats[long]
+          if not plats:
+              sys.exit("no signed installers found for " + ver)
+          doc = {"version": ver, "notes": "Download the installer for your system below. See the README for first-run steps.",
+                 "pub_date": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), "platforms": plats}
+          json.dump(doc, open("latest.json", "w"), indent=2)
+          print(json.dumps({k: v["url"] for k, v in plats.items()}, indent=1))
+          PY
+          gh release upload "$TAG" latest.json --repo "$GITHUB_REPOSITORY" --clobber
