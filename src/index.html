@@ -210,8 +210,9 @@ kbd{font:500 12px var(--mono);border:1px solid var(--line);border-bottom-width:2
 .side-f{padding:0 10px 8px}.side-f input{width:100%;padding:6px 8px;font-size:13px}
 .side-l{overflow-y:auto;padding:0 6px 8px;display:grid;gap:2px;align-content:start}
 .side-l .gh{font:600 10px var(--display);letter-spacing:.12em;text-transform:uppercase;color:var(--muted);padding:8px 8px 3px}
-.side-l button{display:grid;gap:3px;text-align:left;border:0;border-left:3px solid transparent;border-radius:6px;background:none;padding:7px 8px;width:100%}
+.side-l button{display:grid;grid-template-columns:minmax(0,1fr);gap:3px;text-align:left;border:0;border-left:3px solid transparent;border-radius:6px;background:none;padding:7px 8px;width:100%}
 .side-l button:hover{background:var(--panel2)}
+.side-l button.draft{border:1px dashed var(--line);border-left-width:3px}
 .side-l button[aria-current="true"]{background:color-mix(in srgb,var(--accent) 16%,transparent);border-left-color:var(--accent)}
 .side-l .pn{font-weight:600;font-size:13px;line-height:1.25;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .side-l .ps{display:flex;justify-content:space-between;gap:6px;font-size:11px;color:var(--muted)}.side-l .ps>span:first-child{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.side-l .ps>span+span{white-space:nowrap}
@@ -249,7 +250,10 @@ function libExpand(L0){const L=Object.assign({},L0),RR={},II={};
 /* Each viewer's projects, hangar and settings live in their own private space */
 const NOSAVE='Your changes can’t be saved with view-only access. Ask the person who shared this to invite you as an Editor.';
 const U=()=>'data/users/'+S.uid;
-const projRef=id=>S.db.doc(U()+'/profile').collection('projects').doc(id);
+/* A blueprint you're only looking at is a draft: it isn't saved and isn't in the project list until you save it */
+const NOWRITE={set:async()=>{},update:async()=>{},delete:async()=>{}};
+const isDraft=id=>!!(S.draft&&id===S.draft);
+const projRef=id=>isDraft(id)?NOWRITE:S.db.doc(U()+'/profile').collection('projects').doc(id);
 const myDoc=name=>S.db.doc(U()+'/'+name);
 const fmt=n=>Math.round(n).toLocaleString('en-US');
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -608,7 +612,6 @@ function view(){
   const ids=Object.keys(S.projects).sort((a,b)=>(S.projects[a].created||0)-(S.projects[b].created||0));
   if(!S.cur||!S.projects[S.cur])S.cur=ids[0]||null;
   const p=S.cur&&S.projects[S.cur];
-  if(S.cur&&S._seen!==S.cur){S._seen=S.cur;S.recent[S.cur]=Date.now();saveRecent();}
   return sideWrap(ids,mainView(p,ids));
 }
 function mainView(p,ids){
@@ -627,30 +630,32 @@ function mainView(p,ids){
   return head+summaryView(p,P)+pasteHint()+tabBar(tabs)+body;
 }
 
-/* Projects sidebar: every project, most recently opened first, one click to switch */
-S.recent=(()=>{try{return JSON.parse(localStorage.getItem('cbl.recent')||'{}')}catch(e){return {}}})();
+async function saveDraft(){const id=S.draft;if(!id||!S.projects[id])return;const doc=JSON.parse(JSON.stringify(S.projects[id]));
+  doc.created=Date.now();S.draft=null;render();
+  try{await projRef(id).set(doc);toast('Saved '+(doc.name||nameOf(doc.product))+' as a project.')}catch(err){S.draft=id;render();toast(err&&err.code==='invalid_argument'?NOSAVE:'Couldn’t save that project.')}}
+function closeDraft(){const id=S.draft;if(!id)return;delete S.projects[id];S.draft=null;S.cur=S.prevCur&&S.projects[S.prevCur]?S.prevCur:null;S.confirm=null;render();}
+/* Projects sidebar: every project, newest first, in a fixed order; one click to switch */
 S.side=(()=>{try{return localStorage.getItem('cbl.side')!=='0'}catch(e){return true}})();
 S.pf='';
-function saveRecent(){try{localStorage.setItem('cbl.recent',JSON.stringify(S.recent))}catch(e){}}
 function projProgress(p){const q=Math.max(1,+p.qty||1),h=H(p.product),built=Math.max(0,(+h.have||0)-(+(p.baseline&&p.baseline.have)||0));
   return {q,built:Math.min(q,built),bld:Math.min(Math.max(0,q-built),+h.building||0)};}
 function sideWrap(ids,main){
   app.classList.toggle('has-side',ids.length>0);
   if(!ids.length)return main;
   if(!S.side)return `<div class="layout side-closed"><aside class="side"><button type="button" class="side-open-btn" data-act="side-toggle" title="Show your projects">Projects ›</button></aside><div class="mainc">${main}</div></div>`;
-  const q=norm(S.pf),list=ids.filter(id=>{const p=S.projects[id];return !q||norm((p.name||'')+' '+nameOf(p.product)).includes(q);})
-    .sort((a,b)=>(S.recent[b]||S.projects[b].created||0)-(S.recent[a]||S.projects[a].created||0));
+  const saved=ids.filter(id=>!isDraft(id));
+  const q=norm(S.pf),list=saved.filter(id=>{const p=S.projects[id];return !q||norm((p.name||'')+' '+nameOf(p.product)).includes(q);})
+    .sort((a,b)=>(S.projects[b].created||0)-(S.projects[a].created||0));
   const item=id=>{const p=S.projects[id],g=projProgress(p),pct=Math.round(g.built/g.q*100),nm=p.name||nameOf(p.product);
     const extra=(p.also||[]).length?' +'+p.also.length:'';
     return `<button type="button" data-act="proj" data-id="${esc(id)}" aria-current="${id===S.cur}" title="${esc(nm)}">
       <span class="pn">${esc(nm)}</span>
       <span class="ps"><span>${fmt(g.q)}× ${esc(nameOf(p.product))}${p.withFit?' · fitted':''}${extra}</span><span>${g.built?fmt(g.built)+' built':g.bld?fmt(g.bld)+' in jobs':''}</span></span>
       ${g.built?`<span class="pb"><i style="width:${pct}%"></i></span>`:''}</button>`;};
-  const recentIds=list.filter(id=>S.recent[id]).slice(0,8),rest=list.filter(id=>!recentIds.includes(id));
-  const body=q?list.map(item).join('')||'<p class="note" style="padding:8px">No project matches.</p>'
-    :(recentIds.length?'<div class="gh">Recently opened</div>'+recentIds.map(item).join(''):'')+(rest.length?'<div class="gh">'+(recentIds.length?'Other projects':'Projects')+'</div>'+rest.map(item).join(''):'');
+  const dr=S.draft&&S.projects[S.draft]?`<div class="gh">Just looking (not saved)</div><button type="button" data-act="proj" data-id="${esc(S.draft)}" aria-current="${S.draft===S.cur}" class="draft"><span class="pn">${esc(nameOf(S.projects[S.draft].product))}</span><span class="ps"><span>Not a project yet</span></span></button>`:'';
+  const body=dr+(list.length?(dr?'<div class="gh">Projects</div>':'')+list.map(item).join(''):(q?'<p class="note" style="padding:8px">No project matches.</p>':''));
   return `<div class="layout"><aside class="side" aria-label="Your projects">
-    <div class="side-h"><span class="eyebrow">Projects<b>${ids.length}</b></span><button type="button" class="small ghost" data-act="side-toggle" title="Hide the project list">‹ Hide</button></div>
+    <div class="side-h"><span class="eyebrow">Projects<b>${saved.length}</b></span><button type="button" class="small ghost" data-act="side-toggle" title="Hide the project list">‹ Hide</button></div>
     ${ids.length>6?`<div class="side-f"><input type="text" id="projFilter" placeholder="Filter projects" value="${esc(S.pf)}" autocomplete="off" spellcheck="false"></div>`:'<div></div>'}
     <div class="side-l">${body}</div></aside><div class="mainc">${main}</div></div>`;}
 
@@ -698,7 +703,7 @@ function finderList(){
     if(hits.length||uses.length)note=`<div class="gh">Nothing in ${esc(CATS.find(c=>c[0]===F.cat)[1])} · showing all categories</div>`;}
   finderItems=[];let html=note;
   const row=(e,extra)=>{const k=finderItems.length;finderItems.push(e.t);const px=price(e.t,'sell');
-    const tracked=Object.values(S.projects).some(p=>p.product===e.t&&!p.fitOnly);
+    const tracked=Object.entries(S.projects).some(([i,p])=>p.product===e.t&&!p.fitOnly&&!isDraft(i));
     return `<div class="opt2${k===F.act?' act':''}" role="option" id="bpo${k}" data-k="${k}" aria-selected="${k===F.act}"><span class="nm">${hl(e.r.name,toks)}${tracked?' <span class="chip">project</span>':''}${extra||''}</span><span class="px">${px?isk(px):''}</span></div>`;};
   /* Fit-only projects (no hull), listed by their own name */
   {const fp=Object.entries(S.projects).filter(([i,p])=>p.fitOnly&&(!toks.length||toks.every(x=>norm((p.name||'')+' '+nameOf(p.product)+' fit').includes(x))));
@@ -730,12 +735,13 @@ function finderRefresh(){const l=document.getElementById('bpList'),i=document.ge
   if(S.F.act>=0){const el=document.getElementById('bpo'+S.F.act);if(el){el.scrollIntoView({block:'nearest'});i.setAttribute('aria-activedescendant','bpo'+S.F.act)}}else i.removeAttribute('aria-activedescendant');}
 function finderPick(k){const t=finderItems[k];if(t==null)return;S.F.q='';S.F.open=false;S.F.act=-1;S.F.suppress=Date.now();
   const i=document.getElementById('bpSearch');if(i)i.blur();if(t&&t.proj){S.cur=t.proj;S.confirm=null;render();return}openProduct(t);}
-async function openProduct(t,qty){
+async function openProduct(t,qty,save){
   const id=Object.keys(S.projects).find(i=>S.projects[i].product===t&&!S.projects[i].fitOnly);
-  if(id){S.cur=id;S.confirm=null;render();return}
+  if(id){if(save&&isDraft(id))return saveDraft();S.cur=id;S.confirm=null;render();return}
   if(!S.db)return;
   const nid='p'+Date.now().toString(36);
   const doc={name:nameOf(t),product:t,station:defStation(),qty:Math.max(1,+qty||1),mfgBonus:1,rxBonus:0,basis:'sell',mode:{},baseline:startBase(t),created:Date.now()};
+  if(!save){if(S.draft)delete S.projects[S.draft];if(S.cur&&!isDraft(S.cur))S.prevCur=S.cur;S.draft=nid;S.projects[nid]=doc;S.cur=nid;S.tab='mvb';render();return}
   S.projects[nid]=doc;S.cur=nid;S.tab='steps';render();
   try{await projRef(nid).set(doc);toast('Started a project for '+doc.name+'.')}catch(err){delete S.projects[nid];S.cur=null;render();toast(err&&err.code==='invalid_argument'?NOSAVE:'Couldn’t start that project.')}
 }
@@ -751,9 +757,10 @@ function fitOnlyNote(p){if(!p||!p.fitOnly)return '';const F=fitExtras(p);
 function headView(p,ids){
   const calcBtn=`<a class="btn" href="${CALC_URL}" target="_blank" rel="noopener">Cost calculator ↗</a>`;
   if(!p)return `<div class="head"><div class="title"><span class="eyebrow">Industry projects</span><h1>Capital Build Ledger</h1></div><div class="controls">${finderView(null)}${calcBtn}</div></div>`;
-  const del=S.confirm==='del'?`<span class="confirm">Delete this project? <button class="small" data-act="del-yes">Delete</button><button class="small ghost" data-act="confirm-no">Keep</button></span>`:`<button class="ghost small" data-act="del">Delete project</button>`;
-  return `<div class="head">
-    <div class="title"><span class="eyebrow">Industry project${p.fitOnly?' · fit only':''}</span><h1>${esc(projTitle(p))}</h1>${fitOnlyNote(p)}${(()=>{if(!p.sawJob&&newJobs(p).length&&S.cur){setTimeout(()=>{if(!S.projects[S.cur].sawJob)updProject({sawJob:true});},0);}
+  const look=isDraft(S.cur)?`<div class="drop" style="border-color:var(--run);width:100%"><b>Just looking</b><span class="note" style="margin:0;flex:1">This isn’t a project yet: nothing you change here is saved, and it’s not in your project list.</span><button class="primary small" data-act="draft-save">Save as project</button><button class="small ghost" data-act="draft-close">Close</button></div>`:'';
+  const del=isDraft(S.cur)?'':S.confirm==='del'?`<span class="confirm">Delete this project? <button class="small" data-act="del-yes">Delete</button><button class="small ghost" data-act="confirm-no">Keep</button></span>`:`<button class="ghost small" data-act="del">Delete project</button>`;
+  return look+`<div class="head">
+    <div class="title"><span class="eyebrow">${isDraft(S.cur)?'Just looking':'Industry project'}${p.fitOnly?' · fit only':''}</span><h1>${esc(projTitle(p))}</h1>${fitOnlyNote(p)}${(()=>{if(!p.sawJob&&newJobs(p).length&&S.cur){setTimeout(()=>{if(!S.projects[S.cur].sawJob)updProject({sawJob:true});},0);}
       const ex=Math.max(0,(+H(p.product).have||0)-(+(p.baseline&&p.baseline.have)||0));
       return !p.fitOnly&&!p.sawJob&&ex?`<div class="card" style="border:2px solid var(--warn);margin:8px 0;padding:10px 12px"><b>You now have ${fmt(ex)} more ${esc(nameOf(p.product))} than when this project started.</b> No build job for it has been seen, so it isn’t counted as made by this project. <span class="row" style="gap:8px;margin-top:6px"><button class="small primary" data-act="extra-yes">Yes, this project built ${ex>1?'them':'it'}</button><button class="small" data-act="extra-no">No, ${ex>1?'they':'it'} came from elsewhere</button></span></div>`:'';})()}${(()=>{if(p.fitOnly)return '';const b=+(p.baseline&&p.baseline.have)||0;return b?`<span class="muted" style="font-size:12px">Counting new builds only. The ${fmt(b)} you already had ${b===1?"isn’t":"aren’t"} included. <button class="small ghost" data-act="rebase" data-v="0">Count them</button></span>`:`<span class="muted" style="font-size:12px">${(+H(p.product).have||0)?`<button class="small ghost" data-act="rebase" data-v="1">Don’t count the ${fmt(+H(p.product).have)} already in my hangar</button>`:""}</span>`;})()}</div>
     <div class="controls">
@@ -2161,6 +2168,8 @@ app.addEventListener('click',async e=>{
   const b=e.target.closest('button[data-act]');if(!b)return;
   const act=b.dataset.act;
   if(act==='tab'){S.tab=b.dataset.k;S.confirm=null;render();}
+  else if(act==='draft-save'){saveDraft();}
+  else if(act==='draft-close'){closeDraft();}
   else if(act==='proj'){S.cur=b.dataset.id;S.confirm=null;render();const m=app.querySelector('.mainc');if(m&&m.getBoundingClientRect().top<0)window.scrollTo({top:0});}
   else if(act==='side-toggle'){S.side=!S.side;try{localStorage.setItem('cbl.side',S.side?'1':'0')}catch(e){}render();}
   else if(act==='refresh'){doRefresh();}
@@ -2193,7 +2202,7 @@ app.addEventListener('click',async e=>{
     try{const bin=atob(document.getElementById('evesync-zip').textContent.trim()),u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);
       await S.dl.save({filename:'EVE-Sync.zip',data:new Blob([u],{type:'application/zip'})});toast('Saved. Unzip it and see README.txt.');}
     catch(err){if(!err||err.code!=='declined')toast('Couldn’t save the file here.');}}
-  else if(act==='mk-start'){await openProduct(b.dataset.t,+b.dataset.q||1);S.tab='steps';render();}
+  else if(act==='mk-start'){await openProduct(b.dataset.t,+b.dataset.q||1,true);S.tab='steps';render();}
   else if(act==='inputs'){const t=b.dataset.t;if(S.openIn[t])delete S.openIn[t];else S.openIn[t]=true;render();}
   else if(act==='nostock'){const p=S.projects[S.cur],ns=Object.assign({},p.noStock||{});if(b.dataset.v==='1')ns[b.dataset.t]=true;else delete ns[b.dataset.t];
     p.noStock=ns;render();try{await projRef(S.cur).set(JSON.parse(JSON.stringify(p)))}catch(err){toast('Couldn’t save that.')}}
@@ -2220,7 +2229,7 @@ app.addEventListener('click',async e=>{
     else{S.stockOpen=true;if(!Array.isArray(p.useLocs))await updProject({useLocs:useLocsOf(p)||Object.keys(L)});else render();}}
   else if(act==='pk-plan'){const t=b.dataset.t,box=b.closest('section,tr')&&b.closest('section,tr').querySelector(`input[data-pkq="${t}"]`),q=Math.max(1,Math.round(+(box&&box.value)||+b.dataset.q||1)),fit=b.dataset.fit||null;
     const had=Object.keys(S.projects).find(i=>S.projects[i].product===t);
-    await openProduct(t,q);
+    await openProduct(t,q,true);
     if(had||fit){await updProject({qty:q,withFit:fit});}
     S.tab='steps';render();toast((had?'Updated your ':'Started a ')+nameOf(t)+' project: '+fmt(q)+(fit?' fitted ships':' hulls')+'.');}
   else if(act==='fit-save'){const ta=document.getElementById('fit-paste'),f=parseEft(ta&&ta.value);if(!f){toast('That doesn’t look like an EFT fit. It should start with [Ship, Fit name].');return}
@@ -2405,7 +2414,7 @@ render();
   if(window.claude&&window.claude.desktop)db.doc('desktop/google').onSnapshot(d=>{S.gsheet=d.exists?JSON.parse(JSON.stringify(d.data())):null;if(S.tab==='picks')render();},()=>{});
   db.doc(U()+'/picks').onSnapshot(d=>{S.picks=d.exists?JSON.parse(JSON.stringify(d.data())):null;render();},fail);
   db.doc(U()+'/me').onSnapshot(d=>{S.meOv=(d.exists&&Object.assign({},d.data().me))||{};render();},fail);
-  db.doc(U()+'/profile').collection('projects').onSnapshot(s=>{const o={};s.docs.forEach(d=>o[d.id]=JSON.parse(JSON.stringify(d.data())));S.projects=o;const first=!S.ready.p;S.ready.p=true;render();if(first)readHash();},fail);
+  db.doc(U()+'/profile').collection('projects').onSnapshot(s=>{const o={};s.docs.forEach(d=>o[d.id]=JSON.parse(JSON.stringify(d.data())));if(S.draft&&S.projects[S.draft]&&!o[S.draft])o[S.draft]=S.projects[S.draft];S.projects=o;const first=!S.ready.p;S.ready.p=true;render();if(first)readHash();},fail);
   db.doc(U()+'/ignore').onSnapshot(d=>{S.ign=(d.exists&&Object.assign({},d.data().items))||{};applyIgnore();render();},()=>{});
   db.doc(U()+'/hangar').onSnapshot(d=>{
     if(hangarTimer||hangarWriting)return;
