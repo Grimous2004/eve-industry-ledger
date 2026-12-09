@@ -85,3 +85,7 @@ Every push to `main` makes GitHub build installers for every system and publish 
 version in `src-tauri/tauri.conf.json`. Raise that version to start a new release.
 
 EVE Online and all related materials are trademarks of CCP hf. This tool is not affiliated with CCP.
+
+## Credits
+
+The Forge look and its scene art come from Nexusys Forge by Martin Kliment (Expancion), used with permission. See `src/skin/CREDITS.md`.
