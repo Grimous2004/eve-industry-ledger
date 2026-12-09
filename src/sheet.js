@@ -29,6 +29,7 @@
   let db = null, access = null, busy = false;
   async function getDoc(p) { const s = await db.doc(p).get(); return s.exists ? s.data() : null; }
   async function status(patch) { const cur = (await getDoc(STATUS)) || {}; const next = Object.assign(cur, patch); await db.doc(STATUS).set(next); return next; }
+  const toast = (t) => { const el = document.getElementById('toast'); if (!el) return; el.textContent = t; el.hidden = false; clearTimeout(toast._t); toast._t = setTimeout(() => { el.hidden = true; }, 5000); };
   const say = (t) => { const m = document.querySelector('#desk-eve .dk-msg'); if (m) { m.textContent = t; m.title = t; } };
 
   async function tokenRequest(body) {
@@ -44,7 +45,7 @@
   /* ---------- sign in / out ---------- */
   async function connect() {
     if (busy) return;
-    if (CLIENT_ID.startsWith('__')) { await status({ state: 'off', err: 'This copy of the app was built without Google sign-in.' }); return; }
+    if (CLIENT_ID.startsWith('__')) { await status({ state: 'off', err: 'Google sign-in isn’t switched on in this version of the app yet. It comes with the next update.' }); toast('Google sign-in isn’t switched on in this version yet.'); return; }
     busy = true;
     try {
       const verifier = randomStr(32), challenge = b64url(await sha256(verifier)), st = randomStr(12);
@@ -69,7 +70,7 @@
       await refresh(true);
     } catch (e) {
       await status({ state: (await getDoc(AUTH)) ? 'connected' : 'off', err: 'Couldn’t connect Google: ' + (e && e.message || e) });
-      say('Google: ' + (e && e.message || e));
+      say('Google: ' + (e && e.message || e)); toast('Couldn’t connect Google: ' + (e && e.message || e));
     } finally { busy = false; }
   }
   async function disconnect() {
