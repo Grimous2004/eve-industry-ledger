@@ -128,3 +128,9 @@ html.skin-on #tour h3 { font-family: var(--mono); letter-spacing: .06em; }
 html.skin-on .toast { border-color: var(--accent); border-radius: 4px; }
 
 @media (prefers-reduced-motion: reduce) { html.skin-on body::before { transition: none; } }
+
+/* blurred panels each form their own layer; keep the one holding an open drop-down list on top */
+html.skin-on .mainc > .head, html.skin-on .wrap > .head { position: relative; z-index: 6; }
+html.skin-on .stage, html.skin-on .card, html.skin-on .tree, html.skin-on .summary, html.skin-on .drop { position: relative; }
+html.skin-on .stage:focus-within, html.skin-on .card:focus-within, html.skin-on .tree:focus-within, html.skin-on .summary:focus-within, html.skin-on .drop:focus-within,
+html.skin-on .side:focus-within, html.skin-on .head:focus-within, html.skin-on :has(> .combo-list:not([hidden])) { z-index: 30; }
