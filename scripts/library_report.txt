@@ -1,5 +1,5 @@
-recipes 549 -> 4212 (+3663), items 783 -> 4859, ship packaged volumes 197
-size 1901138 bytes
+recipes 4212 -> 4244 (+32), items 4859 -> 4891, ship packaged volumes 0
+size 1912328 bytes
 sample records (to check the static data layout):
 {
  "type": {
