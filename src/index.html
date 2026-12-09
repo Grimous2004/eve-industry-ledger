@@ -477,7 +477,10 @@ function bonusFor(p,t){const r=R()[t];if(!r||r.activity==='pi')return 0;const f=
 function facId(f){if(f.id)return f.id;const P=places();return Object.keys(P).find(k=>P[k]===f.name)||'';}
 function whereFor(p,t){const f=facFor(p,t);if(f)return {k:facKey(f),id:facId(f),name:f.name,f};const r=R()[t];
   const st=r&&r.activity==='reaction'?rxStation():{id:stationOf(p)||defStation()};const id=st.id||'';return {k:id||'?',id,name:st.name||(id?(places()[id]||locName(id)):'Production station')};}
-function saveFac(){myDoc('facilities').set({list:S.fac.list,sell:{broker:+S.mk.broker||0,tax:+S.mk.tax||0}}).catch(()=>toast('Couldn’t save your structures.'));}
+/* The corp's WQH-4K structures, with their rigs, bonuses and tax: every new user starts with these and can add their own */
+const WQH_FAC=[{"act": "mfg", "builds": ["medium", "advMedium", "equip"], "def": true, "id": "1047177040758", "name": "WQH-4K - T2 Adv Med + Equipment", "rigTime": 0, "rigs": {"advMedium": 5.04}, "roleCost": 3, "roleMe": 1, "roleTime": 15, "sys": 30001194, "tax": 1}, {"act": "mfg", "builds": ["small", "advSmall", "large", "advLarge"], "id": "1047176997947", "name": "WQH-4K - Adv Large + Small Ship", "rigTime": 0, "rigs": {"advLarge": 5.04, "large": 4.2, "small": 4.2}, "roleCost": 3, "roleMe": 1, "roleTime": 15, "sys": 30001194, "tax": 1}, {"act": "mfg", "builds": ["comp", "advComp"], "id": "1047176968837", "name": "WQH-4K - Chorster's T2 Components", "rigTime": 0, "rigs": {}, "roleCost": 4, "roleMe": 1, "roleTime": 20, "sys": 30001194, "tax": 1}, {"act": "rx", "builds": ["rxComp", "rxPoly", "rxBio"], "def": true, "id": "1047251679538", "name": "WQH-4K - Ric's T2 Reactions", "rigTime": 26.4, "rigs": {"rxComp": 2.64}, "roleCost": 0, "roleMe": 0, "roleTime": 25, "sys": 30001194, "tax": 1}, {"act": "inv", "builds": [], "id": "1047475465185", "name": "WQH-4K - Isaac's Invention + Research", "rigTime": 0, "rigs": {}, "roleCost": 3, "roleMe": 0, "roleTime": 15, "sys": 30001194, "tax": 1, "time": {"copying": [15, 0], "invention": [15, 50.4], "me": [15, 42], "te": [15, 42]}}];
+const wqhCopy=()=>JSON.parse(JSON.stringify(WQH_FAC));
+function saveFac(){myDoc('facilities').set({seeded:true,list:S.fac.list,sell:{broker:+S.mk.broker||0,tax:+S.mk.tax||0}}).catch(()=>toast('Couldn’t save your structures.'));}
 const shortName=n=>String(n||'').replace(/^[^-]+ - /,'');
 function eivRun(t){const F=S.fees,r=R()[t];if(!F||!F.adj||!r)return 0;let v=0;for(const m of r.materials)v+=(+m.q||0)*(+F.adj[m.t]||0);return v;}
 function jobFee(p,t,runs){const r=R()[t];if(!r||!runs||r.activity==='pi')return 0;const react=r.activity==='reaction',act=react?'reaction':'manufacturing',f=facFor(p,t),rate=f?facRate(f,act):jobFeeRate(feeStation(p,react),act);
@@ -997,7 +1000,7 @@ function facView(){const L=S.fac.list,P2=places(),F=S.fees,k=S.mk;
   const sk=(S.hangar.charSkills||{}),acc=Object.entries(sk).map(([n,x])=>{const a=+(x||{})['16622']||0;return `${esc(n)}: Accounting ${a} → ${(7.5*(1-0.11*a)).toFixed(3).replace(/0+$/,'')}%`;}).join(' · ');
   return `<div class="card"><h2>Structures, bonuses and tax</h2>
     <p class="note" style="margin:4px 0">Set each structure up once. Every project, What can I make and the market lists then use the right material bonus, job cost and tax for each item, based on where that kind of item gets built. In game, open the <b>Industry</b> window, find the structure in the <b>Facilities</b> list and hover it: it lists the rig bonuses by ship or item type, the structure role bonuses, the system cost index and the tax. Rig numbers already include the nullsec multiplier there, so type them as shown.</p>
-    <div class="acts" style="margin-top:8px"><button class="small" data-act="fac-add" data-v="mfg">+ Manufacturing structure</button><button class="small" data-act="fac-add" data-v="rx">+ Reaction structure</button><button class="small" data-act="fac-add" data-v="inv">+ Invention & research structure</button></div></div>
+    <div class="acts" style="margin-top:8px"><button class="small" data-act="fac-add" data-v="mfg">+ Manufacturing structure</button><button class="small" data-act="fac-add" data-v="rx">+ Reaction structure</button><button class="small" data-act="fac-add" data-v="inv">+ Invention & research structure</button>${WQH_FAC.some(w=>!L.some(f=>f.id===w.id||f.name===w.name))?`<button class="small ghost" data-act="fac-wqh" title="Adds any of the corp’s WQH-4K structures that aren’t in your list">+ Corp WQH-4K structures</button>`:''}</div></div>
   ${L.length?L.map(card).join(''):'<div class="empty">No structures yet. Until you add one, each project uses its own Mfg bonus and Reaction bonus.</div>'}
   <section class="stage"><header><h2>Selling and shipping</h2><span class="muted">Used everywhere profit is worked out</span></header>
     <div class="controls" style="padding:0 14px">
@@ -2174,6 +2177,8 @@ app.addEventListener('click',async e=>{
   else if(act==='proj'){S.cur=b.dataset.id;S.confirm=null;render();const m=app.querySelector('.mainc');if(m&&m.getBoundingClientRect().top<0)window.scrollTo({top:0});}
   else if(act==='side-toggle'){S.side=!S.side;try{localStorage.setItem('cbl.side',S.side?'1':'0')}catch(e){}render();}
   else if(act==='refresh'){doRefresh();}
+  else if(act==='fac-wqh'){const add=wqhCopy().filter(w=>!S.fac.list.some(f=>f.id===w.id||f.name===w.name));
+    add.forEach(w=>{if(S.fac.list.some(f=>f.def&&f.act===w.act))delete w.def;});S.fac.list.push(...add);render();saveFac();toast('Added '+add.length+' WQH-4K structure'+(add.length===1?'':'s')+'.');}
   else if(act==='fac-add'){S.fac.list.push({id:'',name:'New structure',act:b.dataset.v==='rx'?'rx':b.dataset.v==='inv'?'inv':'mfg',roleMe:b.dataset.v==='rx'?0:1,roleCost:0,tax:0,rigs:{},builds:[]});render();saveFac();}
   else if(act==='fac-del'){S.fac.list.splice(+b.dataset.i,1);render();saveFac();}
   else if(act==='new'){S.newProj=true;render();const i=document.getElementById('bpSearch');if(i)i.focus();}
@@ -2405,7 +2410,10 @@ render();
   db.doc(U()+'/bpcost').onSnapshot(d=>{S.bpcost=(d.exists&&Object.assign({},d.data().cost))||{};render();},fail);
   db.doc(U()+'/fits').onSnapshot(d=>{S.fits=(d.exists&&JSON.parse(JSON.stringify(d.data().fits||{})))||{};render();},fail);
   db.doc(U()+'/stations').onSnapshot(d=>{if(d.exists){const x=d.data();if(x.rx)S.rxSt=x.rx;S.stCfg={tax:Object.assign({},x.tax||{}),bonus:Object.assign({},x.bonus||{})};}render();},fail);
-  db.doc(U()+'/facilities').onSnapshot(d=>{const x=d.exists?d.data():null;S.fac={list:x&&Array.isArray(x.list)?JSON.parse(JSON.stringify(x.list)):[]};
+  db.doc(U()+'/facilities').onSnapshot(d=>{const x=d.exists?d.data():null;
+    if(window.claude&&window.claude.desktop&&(!x||(!x.seeded&&!(x.list||[]).length))){myDoc('facilities').set(Object.assign({},x||{},{seeded:true,list:wqhCopy()})).catch(()=>{});return;}
+    if(x&&Array.isArray(x.list)&&x.list.some(f=>!f.id&&WQH_FAC.some(w=>w.name===f.name))){ /* fill in structure IDs the corp list knows */
+      myDoc('facilities').set(Object.assign({},x,{list:x.list.map(f=>{const w=!f.id&&WQH_FAC.find(w=>w.name===f.name);return w?Object.assign({},f,{id:w.id,sys:f.sys||w.sys}):f;})})).catch(()=>{});return;}S.fac={list:x&&Array.isArray(x.list)?JSON.parse(JSON.stringify(x.list)):[]};
     if(x&&x.sell){if(x.sell.broker!=null)S.mk.broker=+x.sell.broker;if(x.sell.tax!=null)S.mk.tax=+x.sell.tax;}render();},fail);
   db.doc(U()+'/fees').onSnapshot(d=>{S.fees=d.exists?JSON.parse(JSON.stringify(d.data())):null;render();},fail);
   db.doc(U()+'/ship').onSnapshot(d=>{S.ship=Object.assign({m3:0,coll:0,base:0,max:350000},d.exists?d.data():{});render();},fail);
