@@ -1106,7 +1106,7 @@ function crewPlan(p,P,ownersOnly){const CS=S.hangar.charSkills||{},names=Object.
     return react?(1-0.04*c.rxl)*sf:(1-teOf(t)/100)*(1-0.04*c.ind)*(1-0.03*c.aind)*sf;};
   const rows=Object.values(P.rows).filter(r=>r.build&&!r.pi&&r.runs>0);
   const order=rows.slice().sort((a,b)=>b.level-a.level||b.runs*(+(R()[b.t]||{}).time||0)-a.runs*(+(R()[a.t]||{}).time||0));
-  const ready={},plan=[],moves=[],cant=[],byT={},buyMore=[];
+  const ready={},plan=[],moves=[],cant=[],byT={},buyMore=[];/* buyMore is filled by the copy step too */
   /* Stage 0: where you own the original but your copies don't cover the runs, copy the original first and build from the copies.
      One copy job per item, on the owner whose science slot frees first; enough copies to split the build across characters. */
   const CPY={};
@@ -1115,17 +1115,31 @@ function crewPlan(p,P,ownersOnly){const CS=S.hangar.charSkills||{},names=Object.
     for(const [n,x] of Object.entries(by))for(let i=0;i<(+x.bpc||0);i++)copies.push({o:n,runs:Math.max(1,Math.floor((+x.runs||0)/(+x.bpc||1))),free:now});
     const have=copies.reduce((a,c)=>a+c.runs,0),short=r.runs-have;if(short<=0)continue;
     const owners=Object.entries(by).filter(([n,x])=>+x.bpo>0&&chars[n]).map(([n])=>n);if(!owners.length)continue;
-    const one=(+rec.time||0)*1000,maxR=Math.max(1,+cp[1]||1),par=Math.max(1,Math.min(names.length,Math.floor(short*one/(8*3600e3))));
-    const c=Math.min(short,Math.max(Math.ceil(short/maxR),par)),per=Math.ceil(short/c);
-    /* only one blueprint needed: skip the copy and run the job straight from the original */
-    if(c===1){const o=owners.slice().sort((a,b)=>Math.min(...chars[a].mfg)-Math.min(...chars[b].mfg))[0];copies.push({o,runs:short,free:now,bpo:true});
+    /* Copying locks the original, and a copy takes about as long per run as building, so only copy when the
+       copies plus the original (which builds a share once copying ends) finish clearly sooner than building
+       everything straight from the original. Try 1, 2, 3… copies and keep the fastest. */
+    const one=(+rec.time||0)*1000,maxR=Math.max(1,+cp[1]||1);
+    const eligB=names.filter(n=>!skGapFor(CS[n]||{},rec.skills||[]).length);
+    const slotsB=eligB.reduce((a,n)=>a+chars[n].mfg.length,0)||1,fastest=eligB.length?Math.min(...eligB.map(n=>speed(chars[n],r.t,false))):1;
+    const firstFree=o=>Math.min(...chars[o].mfg),o0=owners.slice().sort((a,b)=>firstFree(a)-firstFree(b))[0];
+    const direct=firstFree(o0)+short*one*speed(chars[o0],r.t,false);
+    let best=null;
+    for(let c=1;c<=Math.min(short-1,slotsB-1,12);c++){const per=Math.ceil(short/(c+1));if(per>maxR)continue;
+      for(const o of owners){const ch=chars[o],sl=ch.sci;let si=0;for(let z=1;z<sl.length;z++)if(sl[z]<sl[si])si=z;
+        const f=facFor(p,r.t),sf=f?(1-(+f.roleTime||0)/100):1,dur=(+cp[0]||0)*1000*per*c*(1-0.05*ch.scil)*(1-0.03*ch.aind)*sf,fin=sl[si]+dur,est=fin+per*one*fastest;
+        if(!best||est<best.est)best={o,si,start:sl[si],fin,dur,est,c,per};}}
+    if(!best||best.est>direct-Math.max(3600e3,0.1*(direct-now))){/* build straight from the original */
+      copies.push({o:o0,runs:short,free:now,bpo:true});
       let left=r.runs;for(const x of copies){x.use=Math.min(x.runs,Math.max(0,left));left-=x.use;}
-      CPY[r.t]={t:r.t,r,n:0,noCopy:true,o,pool:copies.filter(x=>x.use>0),short,have,me:+b.me||0,te:+b.te||0};continue;}
-    let best=null;for(const o of owners){const ch=chars[o],sl=ch.sci;let si=0;for(let z=1;z<sl.length;z++)if(sl[z]<sl[si])si=z;
-      const f=facFor(p,r.t),sf=f?(1-(+f.roleTime||0)/100):1,dur=(+cp[0]||0)*1000*per*c*(1-0.05*ch.scil)*(1-0.03*ch.aind)*sf,fin=sl[si]+dur;
-      if(!best||fin<best.fin)best={o,si,start:sl[si],fin,dur};}
+      CPY[r.t]={t:r.t,r,n:0,noCopy:true,slow:!!best,o:o0,pool:copies.filter(x=>x.use>0),short,have,me:+b.me||0,te:+b.te||0};
+      /* more originals (or ready-made copies) would let other characters build parts at the same time */
+      if(best&&eligB.length>1&&!copies.some(x=>!x.bpo)){const k=Math.min(eligB.length,4),save=(direct-now)*(1-1/k)/1000;
+        if(save>=3600)buyMore.push({t:r.t,n:k-1,react:false,noCopy:true,saves:save,to:eligB.filter(n=>n!==o0).slice(0,k-1)});}
+      continue;}
+    const c=best.c,per=best.per;
     chars[best.o].sci[best.si]=best.fin;
     for(let i=0;i<c;i++)copies.push({o:best.o,runs:per,free:best.fin,made:true});
+    copies.push({o:best.o,runs:short-per*c,free:best.fin,bpo:true});
     let left=r.runs;for(const x of copies){x.use=Math.min(x.runs,Math.max(0,left));left-=x.use;}
     CPY[r.t]={t:r.t,r,n:c,per,o:best.o,start:best.start,fin:best.fin,dur:best.dur/1000,pool:copies.filter(x=>x.use>0),short,have,me:+b.me||0,te:+b.te||0};}
   /* jobs already running count as ready when they end */
@@ -1151,16 +1165,16 @@ function crewPlan(p,P,ownersOnly){const CS=S.hangar.charSkills||{},names=Object.
         const job={r,t:r.t,runs:x.runs,n:x.n,start:x.start,fin:x.fin,mv:x.mv,extra:false,own:true,react:false,fromCopy:x.copy,fromBpo:x.bpo};
         chars[x.n].jobs.push(job);plan.push(job);byT[r.t].push(job);end=Math.max(end,x.fin);}
       ready[r.t]=Math.max(ready[r.t]||0,end);continue;}
-    /* Try running it as 1, 2 or 3 equal parts, one per character, and keep the fastest.
+    /* Try running it as 1, 2, 3… equal parts (on different characters, or several job slots of one character), and keep the fastest.
        Each part needs its own blueprint or formula; parts beyond the ones you own are flagged "buy another".
        More parts only count when they finish at least an hour (and 5%) sooner, and each part is at least an hour of work. */
-    const one=base*1000,maxK=Math.max(1,Math.min(r.runs,8,Math.floor(r.runs*one/3600e3),elig.length));
+    const one=base*1000,slots=elig.reduce((a,n)=>a+chars[n][kind].length,0),maxK=Math.max(1,Math.min(r.runs,8,Math.floor(r.runs*one/3600e3),slots));
     const trial=k=>{const sl={};for(const n of elig)sl[n]=chars[n][kind].slice();const pl=pool.map(x=>({o:x.o,free:x.free}));
       while(pl.length<k)pl.push({o:null,free:now,extra:true});
       let left=r.runs;const out=[];
       for(let i=0;i<k;i++){const runs=Math.ceil(left/(k-i));left-=runs;let best=null,bi=0;
         for(let q=0;q<pl.length;q++){const fm=pl[q];if(fm.used)continue;
-          for(const n of elig){if(out.some(o=>o.n===n))continue;const ss=sl[n];let si=0;for(let z=1;z<ss.length;z++)if(ss[z]<ss[si])si=z;
+          for(const n of elig){/* a character can run several parts at once, one per free job slot and blueprint */const ss=sl[n];let si=0;for(let z=1;z<ss.length;z++)if(ss[z]<ss[si])si=z;
             const start=Math.max(ss[si],inReady,fm.free),fin=start+runs*one*speed(chars[n],r.t,react),pen=(fm.o&&fm.o!==n?3600e3:0)+(fm.extra?1:0);
             if(!best||fin+pen<best.score){best={n,si,start,fin,score:fin+pen,runs};bi=q;}}}
         const fm=pl[bi];fm.used=true;sl[best.n][best.si]=best.fin;
@@ -1210,7 +1224,7 @@ function buyMoreView(CW,onlyRx){if(!CW||!CW.buyMore.length)return '';const xs=CW
   return `<section class="stage" style="border:2px solid var(--warn,#c0392b)"><header><h2><span class="pill s-warn" style="font-size:12px;vertical-align:middle">Needs another ${xs.every(x=>x.react)?'formula':'blueprint'}</span> Get these to finish sooner</h2><span class="muted">These jobs are split evenly across characters with free slots, but each part running at the same time needs its own ${xs.every(x=>x.react)?'formula':'blueprint or formula'}</span></header>
     <div class="tbl"><table style="min-width:760px"><thead><tr><th>Item</th><th>Extra needed</th><th style="text-align:left">For</th><th>Saves</th><th style="text-align:left">How</th></tr></thead><tbody>
     ${xs.map(x=>{const r=R()[x.t]||{},bo=bpOwned(x.t)||{};return `<tr><td>${esc(nameOf(x.t))} ${x.react?'Reaction Formula':'Blueprint'}</td><td class="num"><b>${x.n}</b></td><td style="text-align:left">${x.to.map(esc).join(', ')}</td><td class="num"><b class="s-done">${dur(x.saves)}</b></td>
-      <td style="text-align:left;font-size:12px">${x.react?'Buy another formula (market or contract)':bo.bpo?'Copy your original (Isaac’s research structure) or buy a copy':r.invent?'Invent more copies':'Buy another original or a copy'}</td></tr>`;}).join('')}</tbody></table></div>
+      <td style="text-align:left;font-size:12px">${x.react?'Buy another formula (market or contract)':x.noCopy?'Buy another original or ready-made copies: copying your own takes nearly as long as building':bo.bpo?'Copy your original (Isaac’s research structure) or buy a copy':r.invent?'Invent more copies':'Buy another original or a copy'}</td></tr>`;}).join('')}</tbody></table></div>
     <p class="note" style="margin:0 14px 12px">Without them, those jobs still run, just on fewer characters. The plan below already assumes you get them; if you don’t, the split parts run one after another.</p></section>`;}
 /* Blueprint and formula handovers, grouped by giver → receiver */
 function moveList(moves,where){const now=Date.now(),mv={};for(const m of moves){const k=m.from+'→'+m.to;(mv[k]=mv[k]||{from:m.from,to:m.to,list:[]}).list.push(m);}
@@ -1453,7 +1467,7 @@ function copyStageView(p,P){
     if(CP&&!CP.noCopy){k='copy';ord=0;plan=pill('s-run','Copy first');
       det=`${esc(CP.o)} makes ${fmt(CP.n)} cop${CP.n>1?'ies':'y'} × ${fmt(CP.per)} run${CP.per===1?'':'s'} · ${dur(CP.dur)} · ${CP.start<=now+60e3?'start now':'start '+esc(dayFmt(CP.start))} → ${esc(dayFmt(CP.fin))}${CP.have?`<br><span class="muted">your copies already cover ${fmt(CP.have)} run${CP.have===1?'':'s'}</span>`:''}${builds?'<br>Then: '+builds:''}`;}
     else if(!rx&&(js.some(j=>j.fromBpo)||(CP&&CP.noCopy&&CP.pool.some(x=>x.bpo))||(bpo&&!(bpc&&cr>=r.runs)&&(off||!js.length)))){k='bpo';ord=1;plan=pill('s-done','Use the original (BPO)');
-      det=`${CP&&CP.noCopy&&CP.have?`your copies cover ${fmt(CP.have)} run${CP.have===1?'':'s'}, the original runs the rest · `:''}${off&&!(CP&&CP.noCopy)?'copying is turned off for this project · ':'only one blueprint needed, so no copy · '}${builds||esc(who.join(', '))}`;}
+      det=`${CP&&CP.noCopy&&CP.have?`your copies cover ${fmt(CP.have)} run${CP.have===1?'':'s'}, the original runs the rest · `:''}${off&&!(CP&&CP.noCopy)?'copying is turned off for this project · ':CP&&CP.slow?'copying takes nearly as long as building, so building straight from the original is quicker · ':'only one blueprint needed, so no copy · '}${builds||esc(who.join(', '))}`;}
     else if(bpc&&cr>=r.runs){k='bpc';ord=2;plan=pill('s-done',rx?'Use your formula':'Use your copies (BPC)');det=builds||esc(who.join(', '));}
     else if(rx&&bpo){k='bpc';ord=2;plan=pill('s-done','Use your formula');det=builds||esc(who.join(', '));}
     else if(S.bpMan[t]){k='bpo';ord=1;plan=pill('s-done',rx?'Use your formula':'Use the original (BPO)');det=`marked as owned · only one blueprint needed, so no copy${builds?' · '+builds:''}`;}
