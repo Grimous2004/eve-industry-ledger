@@ -507,20 +507,35 @@
     if (pn) { pn.remove(); return; }
     pn = document.createElement('div'); pn.id = 'desk-mk';
     const choices = await marketChoices(), cur = await Promise.all(SLOTS.map(([d]) => getDoc(USER + '/' + d)));
-    pn.innerHTML = `<div class="mk-h"><b>Markets to watch</b><button type="button" data-mk="close" aria-label="Close">×</button></div>
-      <p>Jita 4-4 and Amarr are always included. Pick up to two more markets where you buy and sell, such as your home station or a nullsec market hub. Prices update every hour; for structures, the app also tracks what sells.</p>
-      ${SLOTS.map(([d], i) => `<label>Market ${i + 1}<select data-mk-slot="${d}"><option value="">None</option>${
-        (cur[i] && cur[i].loc && !choices.some((c) => c.id === String(cur[i].loc)) ? [{ id: String(cur[i].loc), name: cur[i].name || 'Location ' + cur[i].loc }] : []).concat(choices)
-          .map((c) => `<option value="${c.id}" ${cur[i] && String(cur[i].loc) === c.id ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select></label>`).join('')}
-      <p class="mk-note">The list shows the corporation’s markets first, then every station and structure where your characters have items or jobs. Structure markets need one of your characters to have docking access there.</p>`;
+    // Each slot is a button that opens a searchable list inside the panel (the system drop-down opened in odd places)
+    const lists = SLOTS.map(([d], i) => (cur[i] && cur[i].loc && !choices.some((c) => c.id === String(cur[i].loc)) ? [{ id: String(cur[i].loc), name: cur[i].name || 'Location ' + cur[i].loc }] : []).concat(choices));
+    const sel = SLOTS.map(([d], i) => (cur[i] && cur[i].loc ? String(cur[i].loc) : ''));
+    let open = -1, q = '';
+    const nameOf = (i, id) => { const c = lists[i].find((x) => x.id === id); return c ? c.name : 'None'; };
+    function draw() {
+      pn.innerHTML = `<div class="mk-h"><b>Markets to watch</b><button type="button" data-mk="close" aria-label="Close">×</button></div>
+        <p>Jita 4-4 and Amarr are always included. Pick up to two more markets where you buy and sell, such as your home station or a nullsec market hub. Prices update every hour; for structures, the app also tracks what sells.</p>
+        ${SLOTS.map(([d], i) => `<div class="mk-slot"><span class="mk-l">Market ${i + 1}</span>
+          <button type="button" class="mk-pick" data-mk-open="${i}" aria-expanded="${open === i}"><span>${esc(nameOf(i, sel[i]))}</span><span aria-hidden="true">${open === i ? '▴' : '▾'}</span></button>
+          ${open === i ? `<input type="text" class="mk-q" placeholder="Filter, e.g. WQH or Jita" value="${esc(q)}" autocomplete="off" spellcheck="false">
+            <div class="mk-list" role="listbox">${[{ id: '', name: 'None' }].concat(lists[i]).filter((c) => !q || c.id === '' || c.name.toLowerCase().includes(q.toLowerCase()))
+              .map((c) => `<button type="button" role="option" data-mk-pick="${c.id}" aria-selected="${sel[i] === c.id}">${esc(c.name)}</button>`).join('') || '<span class="mk-none">No match</span>'}</div>` : ''}</div>`).join('')}
+        <p class="mk-note">The list shows the corporation’s markets first, then every station and structure where your characters have items or jobs. Structure markets need one of your characters to have docking access there.</p>`;
+      const qi = pn.querySelector('.mk-q'); if (qi) { qi.focus(); qi.setSelectionRange(qi.value.length, qi.value.length); }
+    }
+    draw();
     document.body.appendChild(pn);
-    pn.addEventListener('click', (e) => { if (e.target.closest('[data-mk="close"]')) pn.remove(); });
-    pn.addEventListener('change', (e) => {
-      const s = e.target.closest('select[data-mk-slot]'); if (!s) return;
-      const other = [...pn.querySelectorAll('select[data-mk-slot]')].find((x) => x !== s);
-      if (s.value && other && other.value === s.value) { say('That market is already Market ' + (other.dataset.mkSlot === 'market' ? 1 : 2) + '.'); return; }
-      setMarket(s.dataset.mkSlot, s.value, s.options[s.selectedIndex].text);
+    pn.addEventListener('click', (e) => {
+      if (e.target.closest('[data-mk="close"]')) { pn.remove(); return; }
+      const o = e.target.closest('[data-mk-open]'); if (o) { const i = +o.dataset.mkOpen; open = open === i ? -1 : i; q = ''; draw(); return; }
+      const pk = e.target.closest('[data-mk-pick]'); if (!pk || open < 0) return;
+      const i = open, id = pk.dataset.mkPick, other = sel[1 - i];
+      if (id && other === id) { say('That market is already Market ' + (2 - i) + '.'); return; }
+      sel[i] = id; open = -1; q = ''; draw();
+      setMarket(SLOTS[i][0], id, nameOf(i, id));
     });
+    pn.addEventListener('input', (e) => { if (e.target.classList.contains('mk-q')) { q = e.target.value; draw(); } });
+    pn.addEventListener('keydown', (e) => { if (e.key === 'Escape') { if (open >= 0) { open = -1; draw(); } else pn.remove(); } });
   }
 
   /* The ledger page was written for one player and names "HY-RWO" and "UALX-3" in its labels; show your own markets' names instead */
@@ -570,7 +585,12 @@
         '.dk-chip button{border:0!important;padding:0 6px!important}.dk-msg{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}' +
         '#desk-mk{position:fixed;right:12px;bottom:40px;z-index:60;width:min(440px,calc(100vw - 24px));background:var(--panel,#151d24);color:var(--fg,#dbe4ea);border:1px solid var(--line,#2a3743);border-radius:10px;padding:12px 14px;box-shadow:0 12px 32px rgba(0,0,0,.35);font:13px/1.45 system-ui,sans-serif}' +
         '#desk-mk .mk-h{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}#desk-mk .mk-h button{border:0;background:none;color:inherit;font-size:18px;cursor:pointer}' +
-        '#desk-mk p{margin:4px 0 10px;color:var(--muted,#8597a6)}#desk-mk label{display:grid;gap:4px;margin-bottom:10px;font-weight:600}#desk-mk select{padding:6px 8px;border-radius:6px;border:1px solid var(--line,#2a3743);background:var(--panel2,#1b252e);color:inherit;font:inherit;font-weight:400}#desk-mk .mk-note{font-size:12px}';
+        '#desk-mk p{margin:4px 0 10px;color:var(--muted,#8597a6)}#desk-mk label{display:grid;gap:4px;margin-bottom:10px;font-weight:600}#desk-mk .mk-note{font-size:12px}' +
+        '#desk-mk{max-height:calc(100vh - 60px);overflow-y:auto}#desk-mk .mk-slot{display:grid;gap:4px;margin-bottom:10px}#desk-mk .mk-l{font-weight:600}' +
+        '#desk-mk .mk-pick{display:flex;justify-content:space-between;gap:8px;width:100%;text-align:left;padding:6px 8px;border-radius:6px;border:1px solid var(--line,#2a3743);background:var(--panel2,#1b252e);color:inherit;font:inherit;cursor:pointer}#desk-mk .mk-pick span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}' +
+        '#desk-mk .mk-q{width:100%;box-sizing:border-box;padding:6px 8px;border-radius:6px;border:1px solid var(--accent,#5fb4d9);background:var(--bg,#0e1419);color:inherit;font:inherit}' +
+        '#desk-mk .mk-list{max-height:240px;overflow-y:auto;border:1px solid var(--line,#2a3743);border-radius:6px;background:var(--panel2,#1b252e)}#desk-mk .mk-list button{display:block;width:100%;text-align:left;border:0;background:none;color:inherit;font:inherit;padding:6px 10px;cursor:pointer}' +
+        '#desk-mk .mk-list button:hover{background:color-mix(in srgb,var(--accent,#5fb4d9) 18%,transparent)}#desk-mk .mk-list button[aria-selected=true]{color:var(--accent,#5fb4d9);font-weight:600}#desk-mk .mk-none{display:block;padding:8px 10px;color:var(--muted,#8597a6)}';
       document.head.appendChild(st);
       box.addEventListener('click', (e) => {
         const b = e.target.closest('button[data-eve]'); if (!b) return;
