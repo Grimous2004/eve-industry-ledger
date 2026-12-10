@@ -1151,16 +1151,16 @@ function crewPlan(p,P,ownersOnly){const CS=S.hangar.charSkills||{},names=Object.
         const job={r,t:r.t,runs:x.runs,n:x.n,start:x.start,fin:x.fin,mv:x.mv,extra:false,own:true,react:false,fromCopy:x.copy,fromBpo:x.bpo};
         chars[x.n].jobs.push(job);plan.push(job);byT[r.t].push(job);end=Math.max(end,x.fin);}
       ready[r.t]=Math.max(ready[r.t]||0,end);continue;}
-    /* Try running it as 1, 2 or 3 equal parts, one per character, and keep the fastest.
+    /* Try running it as 1, 2, 3… equal parts (on different characters, or several job slots of one character), and keep the fastest.
        Each part needs its own blueprint or formula; parts beyond the ones you own are flagged "buy another".
        More parts only count when they finish at least an hour (and 5%) sooner, and each part is at least an hour of work. */
-    const one=base*1000,maxK=Math.max(1,Math.min(r.runs,8,Math.floor(r.runs*one/3600e3),elig.length));
+    const one=base*1000,slots=elig.reduce((a,n)=>a+chars[n][kind].length,0),maxK=Math.max(1,Math.min(r.runs,8,Math.floor(r.runs*one/3600e3),slots));
     const trial=k=>{const sl={};for(const n of elig)sl[n]=chars[n][kind].slice();const pl=pool.map(x=>({o:x.o,free:x.free}));
       while(pl.length<k)pl.push({o:null,free:now,extra:true});
       let left=r.runs;const out=[];
       for(let i=0;i<k;i++){const runs=Math.ceil(left/(k-i));left-=runs;let best=null,bi=0;
         for(let q=0;q<pl.length;q++){const fm=pl[q];if(fm.used)continue;
-          for(const n of elig){if(out.some(o=>o.n===n))continue;const ss=sl[n];let si=0;for(let z=1;z<ss.length;z++)if(ss[z]<ss[si])si=z;
+          for(const n of elig){/* a character can run several parts at once, one per free job slot and blueprint */const ss=sl[n];let si=0;for(let z=1;z<ss.length;z++)if(ss[z]<ss[si])si=z;
             const start=Math.max(ss[si],inReady,fm.free),fin=start+runs*one*speed(chars[n],r.t,react),pen=(fm.o&&fm.o!==n?3600e3:0)+(fm.extra?1:0);
             if(!best||fin+pen<best.score){best={n,si,start,fin,score:fin+pen,runs};bi=q;}}}
         const fm=pl[bi];fm.used=true;sl[best.n][best.si]=best.fin;
