@@ -7,7 +7,8 @@
   let host = null, btn = null;
   function place() {
     const bar = document.getElementById('desk-bar');
-    if (host) host.style.bottom = (bar ? bar.offsetHeight : 0) + 'px';
+    const perm = document.getElementById('desk-perm');
+    if (host) { host.style.bottom = (bar ? bar.offsetHeight : 0) + 'px'; host.style.top = (perm ? perm.offsetHeight : 0) + 'px'; }
   }
   function toggle(show) {
     if (show == null) show = !(host && !host.hidden);
@@ -33,5 +34,6 @@
   }
   const t = setInterval(() => { if (addButton()) clearInterval(t); }, 400);
   addEventListener('resize', place);
-  window.ledgerIncome = { toggle };
+  setInterval(place, 1500);   // the bottom bar and the permission strip can change height
+  window.ledgerIncome = { toggle, place };
 })();

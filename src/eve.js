@@ -680,10 +680,31 @@
 
   /* ---------- the Characters strip in the bottom bar ---------- */
   function say(t) { state.msg = t; renderPanel(); const m = document.querySelector('#desk-lock .lk-msg'); if (m) m.textContent = t; }
+  /* A bright strip across the top of the window while any character is missing a permission (until "Later") */
+  let permLater = false;
+  function permBanner(names) {
+    let el = document.getElementById('desk-perm');
+    if (!names.length || permLater) { if (el) { el.remove(); document.body.style.paddingTop = ''; } if (window.ledgerIncome) window.ledgerIncome.place(); return; }
+    if (!el) {
+      el = document.createElement('div'); el.id = 'desk-perm'; el.setAttribute('role', 'alert');
+      el.addEventListener('click', (e) => {
+        if (e.target.closest('[data-perm="go"]')) openRelog();
+        else if (e.target.closest('[data-perm="later"]')) { permLater = true; permBanner([]); }
+      });
+      document.body.appendChild(el);
+    }
+    const list = names.length > 3 ? names.slice(0, 3).join(', ') + ' and ' + (names.length - 3) + ' more' : names.join(', ');
+    el.innerHTML = `<span class="pb-ic" aria-hidden="true">⚠</span><span class="pb-t"><b>${names.length === 1 ? '1 character needs' : names.length + ' characters need'} one more permission</b> · ${list.replace(/</g, '&lt;')} ${names.length === 1 ? 'has' : 'have'} to log in again before the Income page can read ${names.length === 1 ? 'its wallet' : 'their wallets'}.</span>` +
+      `<button type="button" data-perm="go">Update permissions</button><button type="button" data-perm="later" class="pb-later">Later</button>`;
+    document.body.style.paddingTop = el.offsetHeight + 'px';
+    if (window.ledgerIncome) window.ledgerIncome.place();
+  }
+
   async function renderPanel() {
     const el = document.getElementById('desk-eve'); if (!el || !db) return;
     const a = await authDoc(), cs = Object.values(a.chars);
     const nRelog = cs.filter(needsRelog).length;
+    permBanner(cs.filter(needsRelog).map((c) => c.name));
     el.innerHTML = (nRelog ? `<button type="button" data-eve="relog" class="dk-relog" title="Some characters need logging in again to allow wallet access">⚠ Update permissions (${nRelog})</button>` : '') +
       (cs.length ? cs.map((c) => `<span class="dk-chip${needsRelog(c) ? ' dk-old' : ''}"${needsRelog(c) ? ' title="Needs logging in again for the new wallet permission"' : ''}>${needsRelog(c) ? '⚠ ' : ''}${c.name.replace(/</g, '&lt;')}<button type="button" data-eve="rm" data-id="${c.id}" title="Remove ${c.name.replace(/"/g, '')}">×</button></span>`).join('') : '') +
       `<button type="button" data-eve="add">+ Add character</button>` +
@@ -707,7 +728,11 @@
         '#desk-relog{position:fixed;left:12px;bottom:40px;z-index:61;width:min(420px,calc(100vw - 24px));background:var(--panel,#151d24);color:var(--fg,#dbe4ea);border:1px solid #e8a33d;border-radius:10px;padding:12px 14px;box-shadow:0 12px 32px rgba(0,0,0,.35);font:13px/1.45 system-ui,sans-serif;display:grid;gap:8px}' +
         '#desk-relog .mk-h{display:flex;justify-content:space-between;align-items:center}#desk-relog .mk-h button{border:0;background:none;color:inherit;font-size:18px;cursor:pointer}#desk-relog p{margin:0;color:var(--muted,#8597a6)}#desk-relog .mk-note{font-size:12px}' +
         '#desk-relog .rl-btn{text-align:left;padding:8px 10px;border-radius:6px;border:1px solid var(--accent,#5fb4d9);background:var(--panel2,#1b252e);color:inherit;font:inherit;cursor:pointer}#desk-relog .rl-btn:disabled{opacity:.5;cursor:wait}#desk-relog .rl-done{padding:4px 10px;color:var(--done,#5cc48a)}' +
-        '.dk-relog{border-color:#e8a33d!important;color:#e8a33d!important;font-weight:600}.dk-chip.dk-old{border-color:#e8a33d;color:#e8a33d}' +
+        '.dk-relog{border-color:#e8a33d!important;background:#e8a33d!important;color:#1a1206!important;font-weight:700;animation:dkPulse 1.6s ease-in-out infinite}.dk-chip.dk-old{border-color:#e8a33d;background:rgba(232,163,61,.15);color:#f0b95a;font-weight:600}' +
+        '@keyframes dkPulse{0%,100%{box-shadow:0 0 0 0 rgba(232,163,61,.7)}50%{box-shadow:0 0 0 6px rgba(232,163,61,0)}}' +
+        '#desk-perm{position:fixed;left:0;right:0;top:0;z-index:70;display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;padding:10px 16px;background:linear-gradient(90deg,#b8741c,#e8a33d);color:#1a1206;font:14px/1.4 system-ui,sans-serif;box-shadow:0 6px 18px rgba(0,0,0,.35)}' +
+        '#desk-perm .pb-ic{font-size:20px}#desk-perm .pb-t{flex:1 1 320px}#desk-perm button{font:600 13px system-ui,sans-serif;padding:6px 14px;border-radius:6px;border:1px solid #1a1206;background:#1a1206;color:#f6d38a;cursor:pointer}#desk-perm .pb-later{background:transparent;color:#1a1206}' +
+        '@media (prefers-reduced-motion:reduce){.dk-relog{animation:none}}' +
         '#desk-mk{max-height:calc(100vh - 60px);overflow-y:auto}#desk-mk .mk-slot{display:grid;gap:4px;margin-bottom:10px}#desk-mk .mk-l{font-weight:600}' +
         '#desk-mk .mk-pick{display:flex;justify-content:space-between;gap:8px;width:100%;text-align:left;padding:6px 8px;border-radius:6px;border:1px solid var(--line,#2a3743);background:var(--panel2,#1b252e);color:inherit;font:inherit;cursor:pointer}#desk-mk .mk-pick span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}' +
         '#desk-mk .mk-q{width:100%;box-sizing:border-box;padding:6px 8px;border-radius:6px;border:1px solid var(--accent,#5fb4d9);background:var(--bg,#0e1419);color:inherit;font:inherit}' +
