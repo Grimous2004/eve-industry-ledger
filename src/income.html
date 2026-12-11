@@ -16,7 +16,7 @@
   --display:"Chakra Petch",ui-sans-serif,system-ui,sans-serif;--body:"IBM Plex Sans",ui-sans-serif,system-ui,sans-serif;--mono:"IBM Plex Mono",ui-monospace,Menlo,monospace}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
-body{margin:0;padding-bottom:40px;background:var(--bg);color:var(--ink);font:16px/1.55 var(--body);overflow-x:clip}
+body{margin:0;padding-bottom:40px;background:var(--bg);position:relative;isolation:isolate;color:var(--ink);font:16px/1.55 var(--body);overflow-x:clip}
 .wrap{max-width:1240px;margin:0 auto;padding:clamp(18px,3vw,40px) max(4vw,16px) 56px;display:grid;gap:22px}
 h1,h2{font-family:var(--display);margin:0;line-height:1.05;text-wrap:balance}
 h1{font-size:clamp(30px,4.4vw,44px);font-weight:700}h2{font-size:22px;font-weight:600}
@@ -77,6 +77,17 @@ form.edit .row{grid-column:1/-1;display:flex;gap:10px;flex-wrap:wrap;align-items
 @media(max-width:820px){.hero{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 14px;padding-inline-start:9em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:8em;margin-inline-start:-8.5em;color:var(--muted)}.ships{grid-template-columns:minmax(0,1fr)}.facts{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(prefers-reduced-motion:reduce){.hull>i{transition:none}}
+/* Market backdrop: the trade-hub art from the Forge look behind a dark wash, with a gold PLEX-style glow and a fine hex grid */
+body::before{content:"";position:fixed;inset:0;z-index:-2;pointer-events:none;
+  background:radial-gradient(ellipse at 80% 8%,rgba(232,184,74,.18),transparent 45%),radial-gradient(ellipse at 10% 90%,rgba(67,198,182,.12),transparent 40%),
+    linear-gradient(180deg,rgba(10,16,22,.45) 0%,rgba(10,16,22,.75) 55%,rgba(10,16,22,.92) 100%),var(--scene) center 30%/cover no-repeat}
+body{--scene:url("skin/market.jpg")}body[data-mode="rat"]{--scene:url("skin/combat.jpg")}
+body::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;opacity:.06;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='56' height='97' viewBox='0 0 56 97'%3E%3Cpath d='M28 0L56 16v32L28 64 0 48V16zM28 64v33' fill='none' stroke='%23e8b84a' stroke-width='1'/%3E%3C/svg%3E")}
+.hero,.card,.omega{background:rgba(36,51,64,.55);backdrop-filter:blur(6px)}
+.hero>div,.omega>*{background:rgba(17,26,34,.82)}
+.card{background:rgba(17,26,34,.84)}
+.status{background:rgba(22,33,43,.85)}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head><body>
@@ -262,6 +273,7 @@ function render() {
   $('shipList').innerHTML = Object.keys(index?.ships || {}).sort().map(n => `<option value="${esc(n)}">`).join('');
   $('sub').textContent = index?.at ? `Bounty ticks and ESS payouts from ${names.length} character${names.length === 1 ? '' : 's'}' wallet journals · synced ${when(Date.parse(index.at) / 1000)}` : "Bounty ticks and ESS payouts from your characters' wallet journals.";
   const isAll = mode === 'all', isRate = mode === 'rate';
+  document.body.dataset.mode = mode;   // ratting shows the pirate sites art, income views the trade hub
   for (const b of $('modes').children) b.setAttribute('aria-pressed', b.dataset.m === mode);
   $('title').textContent = isAll ? 'All income' : isRate ? 'ISK per hour' : 'Ratting income';
   $('hero').hidden = isAll || isRate; $('heroAll').hidden = !isAll; $('heroRate').hidden = !isRate;
