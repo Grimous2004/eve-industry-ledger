@@ -730,7 +730,7 @@ $('refreshBtn').addEventListener('click', async () => {
   b.disabled = true; b.textContent = 'Refreshing…'; rnote('Reading your wallets…');
   try {
     const miss = await eve.syncWallet();
-    rnote(miss.length ? 'Updated. No wallet access for ' + miss.join(', ') + ': log that character in again with + Add character in the bottom bar.' : 'Updated. Wallets as of ' + new Date().toLocaleTimeString([], {hour: 'numeric', minute: '2-digit'}) + '. ESI can lag up to an hour behind the game.');
+    rnote(miss.length ? 'Updated. No wallet access yet for ' + miss.join(', ') + ': click ⚠ Update permissions in the bottom bar and log them in again.' : 'Updated. Wallets as of ' + new Date().toLocaleTimeString([], {hour: 'numeric', minute: '2-digit'}) + '. ESI can lag up to an hour behind the game.');
   } catch (e) { rnote('Couldn’t read the wallets: ' + (e && e.message || e)); }
   b.disabled = false; b.textContent = 'Refresh';
   setTimeout(() => rnote(''), 20000);
@@ -740,7 +740,7 @@ const indexChanged = () => {};
 // ---- data ----
 function setupHelp() {
   $('charWrap').innerHTML = `<div class="empty">Waiting for your first wallet sync. The app reads wallets with Sync everything (and every 30 minutes).<ol>
-    <li>Characters added before wallets were supported need to allow it once: click <b>+ Add character</b> in the bottom bar and log each one in again.</li>
+    <li>Characters added before wallets were supported need to allow it once: <button type="button" class="sm" onclick="parent.ledgerEve && parent.ledgerEve.openRelog()">Update permissions</button> (or ⚠ Update permissions in the bottom bar) and log each one in again.</li>
     <li>Then press <b>Refresh</b> here.</li></ol></div>`;
 }
 (async () => {

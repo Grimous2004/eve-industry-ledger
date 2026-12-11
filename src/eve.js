@@ -57,7 +57,8 @@
     return r.json();
   }
 
-  async function addCharacter() {
+  async function addCharacter(opts) {
+    opts = opts || {};
     const verifier = randomStr(32), challenge = b64url(await sha256(verifier)), st = randomStr(12);
     const url = SSO + '/authorize?' + new URLSearchParams({
       response_type: 'code', redirect_uri: CALLBACK, client_id: CLIENT_ID, scope: SCOPES.join(' '),
@@ -73,13 +74,49 @@
     const p = jwtPayload(tok.access_token), id = String(p.sub).split(':').pop();
     const chk = await checkAccess(id, p.name);
     if (!chk.ok) { say(p.name + ' can’t be added: ' + chk.why); renderLock(); return; }
-    const a = await authDoc();
+    const a = await authDoc(), was = !!a.chars[id];
     a.chars[id] = { id, name: p.name, refresh: tok.refresh_token, scopes: [].concat(p.scp || []), added: new Date().toISOString(), checked: Date.now(), corp: chk.corp };
     await saveAuth(a);
     tokens[id] = { access: tok.access_token, exp: Date.now() + (tok.expires_in - 60) * 1000 };
-    say(p.name + ' added. Syncing…');
     renderLock();
-    await syncAll(true);
+    if (opts.expect && opts.expect !== p.name) say('You logged in as ' + p.name + ', not ' + opts.expect + '. On EVE’s page, pick ' + opts.expect + ' (use “Switch character” if it picks someone else).');
+    else say(p.name + (was ? ' updated.' : ' added.') + (opts.sync === false ? '' : ' Syncing…'));
+    renderRelog();
+    if (opts.sync !== false) await syncAll(true);
+    return p.name;
+  }
+
+  /* Characters added before a new permission (like wallets) existed: show which ones need logging in again,
+     and walk through them one at a time from a small panel */
+  const needsRelog = (c) => SCOPES.some((x) => !(c.scopes || []).includes(x));
+  let relogBusy = false;
+  async function openRelog() {
+    let pn = document.getElementById('desk-relog');
+    if (!pn) { pn = document.createElement('div'); pn.id = 'desk-relog'; document.body.appendChild(pn);
+      pn.addEventListener('click', async (e) => {
+        if (e.target.closest('[data-rl="close"]')) { pn.remove(); return; }
+        const b = e.target.closest('[data-rl-name]'); if (!b || relogBusy) return;
+        relogBusy = true; renderRelog();
+        try { await addCharacter({ expect: b.dataset.rlName, sync: false }); }
+        catch (x) { say('Login failed: ' + (x && x.message || x)); }
+        relogBusy = false; renderRelog();
+        const left = Object.values((await authDoc()).chars).filter(needsRelog);
+        if (!left.length) { say('All characters updated. Syncing…'); pn.remove(); syncAll(true); }
+      });
+    }
+    renderRelog();
+  }
+  async function renderRelog() {
+    renderPanel();
+    const pn = document.getElementById('desk-relog'); if (!pn) return;
+    const bar = document.getElementById('desk-bar'); pn.style.bottom = ((bar ? bar.offsetHeight : 32) + 8) + 'px';
+    const cs = Object.values((await authDoc()).chars), need = cs.filter(needsRelog);
+    pn.innerHTML = `<div class="mk-h"><b>Update permissions</b><button type="button" data-rl="close" aria-label="Close">×</button></div>
+      <p>${need.length ? 'The app can now read wallets for the Income page. EVE asks each character to allow it once: click a name, log in as that character on EVE’s page and press <b>Authorize</b>. Do them one at a time.' : 'All your characters are up to date.'}</p>
+      ${cs.map((c) => needsRelog(c)
+        ? `<button type="button" class="rl-btn" data-rl-name="${c.name.replace(/"/g, '&quot;')}" ${relogBusy ? 'disabled' : ''}>Log in again as <b>${c.name.replace(/</g, '&lt;')}</b></button>`
+        : `<div class="rl-done">✓ ${c.name.replace(/</g, '&lt;')}</div>`).join('')}
+      <p class="mk-note">${relogBusy ? 'Waiting for you to finish on EVE’s page in your browser…' : 'If EVE’s page logs you straight in as the wrong character, click “Switch character” (or log out of the EVE website) and pick the right one.'}</p>`;
   }
 
   /* ---------- access: only your corporation, plus exceptions listed in access.json ---------- */
@@ -521,7 +558,7 @@
     try {
       if (force || Date.now() - lastRun.markets > MARKET_EVERY - 60000) { say('Reading market prices…'); notes.push(...await syncMarkets()); lastRun.markets = Date.now(); }
       say('Reading wallets…');
-      try { const miss = await syncWallet(); notes.push('wallets'); if (miss.length) notes.push('!wallet for ' + miss.join(', ') + ' (log in again with + Add character to allow it)'); } catch (e) { notes.push('!wallets (' + e.message + ')'); }
+      try { const miss = await syncWallet(); notes.push('wallets'); if (miss.length) notes.push('!wallet for ' + miss.join(', ') + ' (click ⚠ Update permissions)'); } catch (e) { notes.push('!wallets (' + e.message + ')'); }
       if (force || Date.now() - lastRun.fees > FEES_EVERY - 60000) { say('Reading job cost indices…'); try { await syncFees(); notes.push('job cost indices'); } catch (e) { notes.push('!job cost indices (' + e.message + ')'); } lastRun.fees = Date.now(); }
     } finally { state.busy = false; }
     if (window.ledgerSheet) window.ledgerSheet.refresh(force).catch(() => {});
@@ -603,6 +640,7 @@
     }
     draw();
     document.body.appendChild(pn);
+    { const bar = document.getElementById('desk-bar'); pn.style.bottom = ((bar ? bar.offsetHeight : 32) + 8) + 'px'; }
     pn.addEventListener('click', (e) => {
       if (e.target.closest('[data-mk="close"]')) { pn.remove(); return; }
       const o = e.target.closest('[data-mk-open]'); if (o) { const i = +o.dataset.mkOpen; open = open === i ? -1 : i; q = ''; draw(); return; }
@@ -645,7 +683,9 @@
   async function renderPanel() {
     const el = document.getElementById('desk-eve'); if (!el || !db) return;
     const a = await authDoc(), cs = Object.values(a.chars);
-    el.innerHTML = (cs.length ? cs.map((c) => `<span class="dk-chip">${c.name.replace(/</g, '&lt;')}<button type="button" data-eve="rm" data-id="${c.id}" title="Remove ${c.name.replace(/"/g, '')}">×</button></span>`).join('') : '') +
+    const nRelog = cs.filter(needsRelog).length;
+    el.innerHTML = (nRelog ? `<button type="button" data-eve="relog" class="dk-relog" title="Some characters need logging in again to allow wallet access">⚠ Update permissions (${nRelog})</button>` : '') +
+      (cs.length ? cs.map((c) => `<span class="dk-chip${needsRelog(c) ? ' dk-old' : ''}"${needsRelog(c) ? ' title="Needs logging in again for the new wallet permission"' : ''}>${needsRelog(c) ? '⚠ ' : ''}${c.name.replace(/</g, '&lt;')}<button type="button" data-eve="rm" data-id="${c.id}" title="Remove ${c.name.replace(/"/g, '')}">×</button></span>`).join('') : '') +
       `<button type="button" data-eve="add">+ Add character</button>` +
       `<button type="button" data-eve="markets" title="Pick the station or structure markets you buy and sell at">Markets…</button>` +
       (cs.length ? `<button type="button" data-eve="sync" ${state.busy ? 'disabled' : ''} title="Stock, jobs, blueprints, skills, market prices and job cost indices, all now">${state.busy ? 'Syncing…' : '↻ Sync everything'}</button>` : '') +
@@ -659,11 +699,15 @@
       const box = document.createElement('div'); box.id = 'desk-eve';
       bar.insertBefore(box, bar.children[1] || null);
       const st = document.createElement('style');
-      st.textContent = '#desk-eve{display:flex;gap:6px;align-items:center;flex:1;min-width:0}.dk-chip{display:inline-flex;align-items:center;gap:2px;border:1px solid var(--line,#25313c);border-radius:999px;padding:1px 2px 1px 8px;color:var(--fg,#dde5ec)}' +
+      st.textContent = '#desk-eve{display:flex;flex-wrap:wrap;gap:6px;align-items:center;flex:1 1 auto;min-width:0}#desk-eve>*{flex-shrink:0;white-space:nowrap}#desk-eve>.dk-msg{flex:1 1 160px;flex-shrink:1}.dk-chip{white-space:nowrap;display:inline-flex;align-items:center;gap:2px;border:1px solid var(--line,#25313c);border-radius:999px;padding:1px 2px 1px 8px;color:var(--fg,#dde5ec)}' +
         '.dk-chip button{border:0!important;padding:0 6px!important}.dk-msg{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}' +
         '#desk-mk{position:fixed;right:12px;bottom:40px;z-index:60;width:min(440px,calc(100vw - 24px));background:var(--panel,#151d24);color:var(--fg,#dbe4ea);border:1px solid var(--line,#2a3743);border-radius:10px;padding:12px 14px;box-shadow:0 12px 32px rgba(0,0,0,.35);font:13px/1.45 system-ui,sans-serif}' +
         '#desk-mk .mk-h{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}#desk-mk .mk-h button{border:0;background:none;color:inherit;font-size:18px;cursor:pointer}' +
         '#desk-mk p{margin:4px 0 10px;color:var(--muted,#8597a6)}#desk-mk label{display:grid;gap:4px;margin-bottom:10px;font-weight:600}#desk-mk .mk-note{font-size:12px}' +
+        '#desk-relog{position:fixed;left:12px;bottom:40px;z-index:61;width:min(420px,calc(100vw - 24px));background:var(--panel,#151d24);color:var(--fg,#dbe4ea);border:1px solid #e8a33d;border-radius:10px;padding:12px 14px;box-shadow:0 12px 32px rgba(0,0,0,.35);font:13px/1.45 system-ui,sans-serif;display:grid;gap:8px}' +
+        '#desk-relog .mk-h{display:flex;justify-content:space-between;align-items:center}#desk-relog .mk-h button{border:0;background:none;color:inherit;font-size:18px;cursor:pointer}#desk-relog p{margin:0;color:var(--muted,#8597a6)}#desk-relog .mk-note{font-size:12px}' +
+        '#desk-relog .rl-btn{text-align:left;padding:8px 10px;border-radius:6px;border:1px solid var(--accent,#5fb4d9);background:var(--panel2,#1b252e);color:inherit;font:inherit;cursor:pointer}#desk-relog .rl-btn:disabled{opacity:.5;cursor:wait}#desk-relog .rl-done{padding:4px 10px;color:var(--done,#5cc48a)}' +
+        '.dk-relog{border-color:#e8a33d!important;color:#e8a33d!important;font-weight:600}.dk-chip.dk-old{border-color:#e8a33d;color:#e8a33d}' +
         '#desk-mk{max-height:calc(100vh - 60px);overflow-y:auto}#desk-mk .mk-slot{display:grid;gap:4px;margin-bottom:10px}#desk-mk .mk-l{font-weight:600}' +
         '#desk-mk .mk-pick{display:flex;justify-content:space-between;gap:8px;width:100%;text-align:left;padding:6px 8px;border-radius:6px;border:1px solid var(--line,#2a3743);background:var(--panel2,#1b252e);color:inherit;font:inherit;cursor:pointer}#desk-mk .mk-pick span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}' +
         '#desk-mk .mk-q{width:100%;box-sizing:border-box;padding:6px 8px;border-radius:6px;border:1px solid var(--accent,#5fb4d9);background:var(--bg,#0e1419);color:inherit;font:inherit}' +
@@ -676,6 +720,7 @@
         else if (b.dataset.eve === 'sync') syncAll(true);
         else if (b.dataset.eve === 'rm') removeCharacter(b.dataset.id);
         else if (b.dataset.eve === 'markets') openMarkets();
+        else if (b.dataset.eve === 'relog') openRelog();
       });
     }
     renderPanel();
@@ -700,6 +745,6 @@
     setInterval(checkUpdate, UPDATE_EVERY);
   }
 
-  window.ledgerEve = { addCharacter, sync, syncAll, syncWallet, syncMarkets, syncFees, checkUpdate, removeCharacter, buildHangar };
+  window.ledgerEve = { addCharacter, openRelog, sync, syncAll, syncWallet, syncMarkets, syncFees, checkUpdate, removeCharacter, buildHangar };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => setTimeout(start, 300)); else setTimeout(start, 300);
 })();
