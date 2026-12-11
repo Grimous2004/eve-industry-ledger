@@ -14,7 +14,9 @@
   const SCOPES = [
     'esi-assets.read_assets.v1', 'esi-industry.read_character_jobs.v1', 'esi-characters.read_blueprints.v1',
     'esi-skills.read_skills.v1', 'esi-universe.read_structures.v1', 'esi-markets.structure_markets.v1',
+    'esi-wallet.read_character_wallet.v1',
   ];
+  const WALLET_SCOPE = 'esi-wallet.read_character_wallet.v1';
   const ESI = 'https://esi.evetech.net/latest';
   const SSO = 'https://login.eveonline.com/v2/oauth';
   const UA = 'EVE Industry Ledger (github.com/Grimous2004/eve-industry-ledger)';
@@ -434,6 +436,80 @@
     await db.doc(USER + '/fees').set({ at, systems, sysInfo, idx, adjAt: at, adj });
   }
 
+  /* ---------- wallets: bounty ticks, ESS and every other journal entry, for the Income page ----------
+     ESI only gives the last 30 days of each wallet journal, so the app keeps what it has seen (up to 120 days)
+     in desktop/journal_<id> and rebuilds the Income page's documents from that:
+       wallet       {at, chars:{name:{id, doc, rows, first, last}}, ships:{name: Jita sell}, pricesAt}
+       c_<id>       {name, id, h:[[hour, bounty, ess, ticks]], d:[[day, …]]}     (ratting)
+       allinc       {at, chars:{name:{doc, bal}}, plex:{sell, buy, avg30, at}}
+       a_<id>       {r:[ref types], h:[[hour, ref, in, out, n]], d:[]}             (every entry; own transfers are "_own") */
+  const KEEP_DAYS = 120;
+  const SHIP_GROUP = /frigate|destroyer|cruiser|battleship|marauder|command ship|recon|logistics|interdictor|heavy assault|strategic|pirate|navy|triglavian|edencom|covert|stealth|bomber|carrier|dreadnought|titan|supercarrier|force auxiliary/i;
+  let plexAt = 0;
+  async function syncWallet() {
+    const a = await authDoc(), chars = Object.values(a.chars), ownIds = new Set(chars.map((c) => +c.id));
+    const missing = [], now = Date.now() / 1000, cut = now - KEEP_DAYS * 86400;
+    const wallet = { at: new Date().toISOString(), chars: {}, ships: {}, pricesAt: null };
+    const allinc = { at: wallet.at, chars: {}, plex: ((await getDoc(USER + '/allinc')) || {}).plex || null };
+    for (const c of chars) {
+      let tok;
+      try { tok = await accessToken(c); } catch (e) { missing.push(c.name); continue; }
+      const scp = [].concat(jwtPayload(tok).scp || []);
+      if (!scp.includes(WALLET_SCOPE)) { missing.push(c.name); continue; }
+      const store = (await getDoc('desktop/journal_' + c.id)) || { rows: {} };
+      try {
+        say('Reading ' + c.name + '’s wallet…');
+        for (const j of await esiAll('/characters/' + c.id + '/wallet/journal/', tok))
+          store.rows[j.id] = [Math.floor(Date.parse(j.date) / 1000), +j.amount || 0, j.ref_type || 'unknown', +j.first_party_id || 0, +j.second_party_id || 0];
+        store.bal = +(await esi('/characters/' + c.id + '/wallet/', tok)).data || 0;
+      } catch (e) { missing.push(c.name + ' (' + e.message + ')'); if (!Object.keys(store.rows).length) continue; }
+      for (const k of Object.keys(store.rows)) if (store.rows[k][0] < cut) delete store.rows[k];
+      store.at = wallet.at; store.name = c.name;
+      await db.doc('desktop/journal_' + c.id).set(store);
+      const rows = Object.values(store.rows);
+      // ratting: bounty ticks and ESS payouts per hour
+      const rat = {}, all = {}, refs = [], refIx = {};
+      for (const [t, amt, ref, fp, sp] of rows) {
+        const h = Math.floor(t / 3600);
+        if (ref === 'bounty_prizes' || ref === 'bounty_prize' || ref === 'ess_escrow_transfer') {
+          const b = rat[h] || (rat[h] = [0, 0, 0]);
+          if (ref === 'ess_escrow_transfer') b[1] += amt; else { b[0] += amt; b[2] += 1; }
+        }
+        const r = fp && sp && fp !== sp && ownIds.has(fp) && ownIds.has(sp) ? '_own' : ref;
+        if (!(r in refIx)) { refIx[r] = refs.length; refs.push(r); }
+        const k = h + ':' + refIx[r], x = all[k] || (all[k] = [h, refIx[r], 0, 0, 0]);
+        if (amt > 0) x[2] += amt; else x[3] += amt; x[4] += 1;
+      }
+      const ticks = rows.filter((r) => r[2] === 'bounty_prizes' || r[2] === 'bounty_prize' || r[2] === 'ess_escrow_transfer').map((r) => r[0]);
+      const cdoc = { name: c.name, id: +c.id, d: [],
+        h: Object.entries(rat).map(([h, v]) => [+h, Math.round(v[0]), Math.round(v[1]), v[2]]).sort((x, y) => x[0] - y[0]) };
+      await db.doc(USER + '/c_' + c.id).set(cdoc);
+      if (ticks.length) wallet.chars[c.name] = { id: +c.id, doc: 'c_' + c.id, rows: ticks.length, first: Math.min(...ticks), last: Math.max(...ticks) };
+      await db.doc(USER + '/a_' + c.id).set({ r: refs, d: [],
+        h: Object.values(all).map((x) => [x[0], x[1], Math.round(x[2]), Math.round(x[3]), x[4]]).sort((x, y) => x[0] - y[0]) });
+      allinc.chars[c.name] = { doc: 'a_' + c.id, bal: store.bal || 0 };
+    }
+    // Jita hull prices for the ship payback form
+    const L = (await getDoc('library/main')) || {}, items = L.items || {};
+    for (const [t, r] of Object.entries(L.recipes || {})) { const it = items[t] || {}; if (SHIP_GROUP.test(r.group || '') && +it.sell > 0) wallet.ships[r.name || it.name] = Math.round(+it.sell); }
+    wallet.pricesAt = (L.prices || {}).updated || null;
+    // PLEX on the global market, hourly
+    if (Date.now() - plexAt > MARKET_EVERY - 60000) {
+      try {
+        const orders = await esiAll('/markets/19000001/orders/?order_type=all&type_id=44992');
+        const sells = orders.filter((o) => !o.is_buy_order).map((o) => o.price), buys = orders.filter((o) => o.is_buy_order).map((o) => o.price);
+        const hist = (await esi('/markets/19000001/history/?type_id=44992')).data.slice(-30);
+        allinc.plex = { sell: sells.length ? Math.min(...sells) : 0, buy: buys.length ? Math.max(...buys) : 0,
+          avg30: hist.length ? hist.reduce((s, h) => s + h.average, 0) / hist.length : 0, at: new Date().toISOString() };
+        plexAt = Date.now();
+      } catch (e) { /* keep the last price */ }
+    }
+    await db.doc(USER + '/wallet').set(wallet);
+    await db.doc(USER + '/allinc').set(allinc);
+    await db.doc('desktop/walletinfo').set({ at: wallet.at, missing });
+    return missing;
+  }
+
   /* ---------- everything, on a timer or from the Sync everything button ---------- */
   const lastRun = { markets: 0, fees: 0 };
   async function syncAll(force) {
@@ -444,6 +520,8 @@
     const notes = [];
     try {
       if (force || Date.now() - lastRun.markets > MARKET_EVERY - 60000) { say('Reading market prices…'); notes.push(...await syncMarkets()); lastRun.markets = Date.now(); }
+      say('Reading wallets…');
+      try { const miss = await syncWallet(); notes.push('wallets'); if (miss.length) notes.push('!wallet for ' + miss.join(', ') + ' (log in again with + Add character to allow it)'); } catch (e) { notes.push('!wallets (' + e.message + ')'); }
       if (force || Date.now() - lastRun.fees > FEES_EVERY - 60000) { say('Reading job cost indices…'); try { await syncFees(); notes.push('job cost indices'); } catch (e) { notes.push('!job cost indices (' + e.message + ')'); } lastRun.fees = Date.now(); }
     } finally { state.busy = false; }
     if (window.ledgerSheet) window.ledgerSheet.refresh(force).catch(() => {});
@@ -559,7 +637,7 @@
       else if (n.title && /HY-RWO|UALX-3/.test(n.title)) n.title = relabelText(n.title);
     }
   }
-  new MutationObserver((ms) => { if (!LBL.length) return; for (const m of ms) for (const n of m.addedNodes) if (n.nodeType === 1 && !['desk-bar', 'desk-mk', 'desk-lock', 'tour', 'desk-skin'].includes(n.id) && !(n.closest && n.closest('#desk-mk,#desk-bar'))) relabel(n); else if (n.nodeType === 3 && /HY-RWO|UALX-3/.test(n.nodeValue)) n.nodeValue = relabelText(n.nodeValue); })
+  new MutationObserver((ms) => { if (!LBL.length) return; for (const m of ms) for (const n of m.addedNodes) if (n.nodeType === 1 && !['desk-bar', 'desk-mk', 'desk-lock', 'tour', 'desk-skin', 'desk-income'].includes(n.id) && !(n.closest && n.closest('#desk-mk,#desk-bar'))) relabel(n); else if (n.nodeType === 3 && /HY-RWO|UALX-3/.test(n.nodeValue)) n.nodeValue = relabelText(n.nodeValue); })
     .observe(document.documentElement, { childList: true, subtree: true });
 
   /* ---------- the Characters strip in the bottom bar ---------- */
@@ -622,6 +700,6 @@
     setInterval(checkUpdate, UPDATE_EVERY);
   }
 
-  window.ledgerEve = { addCharacter, sync, syncAll, syncMarkets, syncFees, checkUpdate, removeCharacter, buildHangar };
+  window.ledgerEve = { addCharacter, sync, syncAll, syncWallet, syncMarkets, syncFees, checkUpdate, removeCharacter, buildHangar };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => setTimeout(start, 300)); else setTimeout(start, 300);
 })();
