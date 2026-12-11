@@ -14,7 +14,9 @@
   const SCOPES = [
     'esi-assets.read_assets.v1', 'esi-industry.read_character_jobs.v1', 'esi-characters.read_blueprints.v1',
     'esi-skills.read_skills.v1', 'esi-universe.read_structures.v1', 'esi-markets.structure_markets.v1',
+    'esi-wallet.read_character_wallet.v1',
   ];
+  const WALLET_SCOPE = 'esi-wallet.read_character_wallet.v1';
   const ESI = 'https://esi.evetech.net/latest';
   const SSO = 'https://login.eveonline.com/v2/oauth';
   const UA = 'EVE Industry Ledger (github.com/Grimous2004/eve-industry-ledger)';
@@ -55,7 +57,8 @@
     return r.json();
   }
 
-  async function addCharacter() {
+  async function addCharacter(opts) {
+    opts = opts || {};
     const verifier = randomStr(32), challenge = b64url(await sha256(verifier)), st = randomStr(12);
     const url = SSO + '/authorize?' + new URLSearchParams({
       response_type: 'code', redirect_uri: CALLBACK, client_id: CLIENT_ID, scope: SCOPES.join(' '),
@@ -71,13 +74,49 @@
     const p = jwtPayload(tok.access_token), id = String(p.sub).split(':').pop();
     const chk = await checkAccess(id, p.name);
     if (!chk.ok) { say(p.name + ' can’t be added: ' + chk.why); renderLock(); return; }
-    const a = await authDoc();
+    const a = await authDoc(), was = !!a.chars[id];
     a.chars[id] = { id, name: p.name, refresh: tok.refresh_token, scopes: [].concat(p.scp || []), added: new Date().toISOString(), checked: Date.now(), corp: chk.corp };
     await saveAuth(a);
     tokens[id] = { access: tok.access_token, exp: Date.now() + (tok.expires_in - 60) * 1000 };
-    say(p.name + ' added. Syncing…');
     renderLock();
-    await syncAll(true);
+    if (opts.expect && opts.expect !== p.name) say('You logged in as ' + p.name + ', not ' + opts.expect + '. On EVE’s page, pick ' + opts.expect + ' (use “Switch character” if it picks someone else).');
+    else say(p.name + (was ? ' updated.' : ' added.') + (opts.sync === false ? '' : ' Syncing…'));
+    renderRelog();
+    if (opts.sync !== false) await syncAll(true);
+    return p.name;
+  }
+
+  /* Characters added before a new permission (like wallets) existed: show which ones need logging in again,
+     and walk through them one at a time from a small panel */
+  const needsRelog = (c) => SCOPES.some((x) => !(c.scopes || []).includes(x));
+  let relogBusy = false;
+  async function openRelog() {
+    let pn = document.getElementById('desk-relog');
+    if (!pn) { pn = document.createElement('div'); pn.id = 'desk-relog'; document.body.appendChild(pn);
+      pn.addEventListener('click', async (e) => {
+        if (e.target.closest('[data-rl="close"]')) { pn.remove(); return; }
+        const b = e.target.closest('[data-rl-name]'); if (!b || relogBusy) return;
+        relogBusy = true; renderRelog();
+        try { await addCharacter({ expect: b.dataset.rlName, sync: false }); }
+        catch (x) { say('Login failed: ' + (x && x.message || x)); }
+        relogBusy = false; renderRelog();
+        const left = Object.values((await authDoc()).chars).filter(needsRelog);
+        if (!left.length) { say('All characters updated. Syncing…'); pn.remove(); syncAll(true); }
+      });
+    }
+    renderRelog();
+  }
+  async function renderRelog() {
+    renderPanel();
+    const pn = document.getElementById('desk-relog'); if (!pn) return;
+    const bar = document.getElementById('desk-bar'); pn.style.bottom = ((bar ? bar.offsetHeight : 32) + 8) + 'px';
+    const cs = Object.values((await authDoc()).chars), need = cs.filter(needsRelog);
+    pn.innerHTML = `<div class="mk-h"><b>Update permissions</b><button type="button" data-rl="close" aria-label="Close">×</button></div>
+      <p>${need.length ? 'The app can now read wallets for the Income page. EVE asks each character to allow it once: click a name, log in as that character on EVE’s page and press <b>Authorize</b>. Do them one at a time.' : 'All your characters are up to date.'}</p>
+      ${cs.map((c) => needsRelog(c)
+        ? `<button type="button" class="rl-btn" data-rl-name="${c.name.replace(/"/g, '&quot;')}" ${relogBusy ? 'disabled' : ''}>Log in again as <b>${c.name.replace(/</g, '&lt;')}</b></button>`
+        : `<div class="rl-done">✓ ${c.name.replace(/</g, '&lt;')}</div>`).join('')}
+      <p class="mk-note">${relogBusy ? 'Waiting for you to finish on EVE’s page in your browser…' : 'If EVE’s page logs you straight in as the wrong character, click “Switch character” (or log out of the EVE website) and pick the right one.'}</p>`;
   }
 
   /* ---------- access: only your corporation, plus exceptions listed in access.json ---------- */
@@ -434,6 +473,80 @@
     await db.doc(USER + '/fees').set({ at, systems, sysInfo, idx, adjAt: at, adj });
   }
 
+  /* ---------- wallets: bounty ticks, ESS and every other journal entry, for the Income page ----------
+     ESI only gives the last 30 days of each wallet journal, so the app keeps what it has seen (up to 120 days)
+     in desktop/journal_<id> and rebuilds the Income page's documents from that:
+       wallet       {at, chars:{name:{id, doc, rows, first, last}}, ships:{name: Jita sell}, pricesAt}
+       c_<id>       {name, id, h:[[hour, bounty, ess, ticks]], d:[[day, …]]}     (ratting)
+       allinc       {at, chars:{name:{doc, bal}}, plex:{sell, buy, avg30, at}}
+       a_<id>       {r:[ref types], h:[[hour, ref, in, out, n]], d:[]}             (every entry; own transfers are "_own") */
+  const KEEP_DAYS = 120;
+  const SHIP_GROUP = /frigate|destroyer|cruiser|battleship|marauder|command ship|recon|logistics|interdictor|heavy assault|strategic|pirate|navy|triglavian|edencom|covert|stealth|bomber|carrier|dreadnought|titan|supercarrier|force auxiliary/i;
+  let plexAt = 0;
+  async function syncWallet() {
+    const a = await authDoc(), chars = Object.values(a.chars), ownIds = new Set(chars.map((c) => +c.id));
+    const missing = [], now = Date.now() / 1000, cut = now - KEEP_DAYS * 86400;
+    const wallet = { at: new Date().toISOString(), chars: {}, ships: {}, pricesAt: null };
+    const allinc = { at: wallet.at, chars: {}, plex: ((await getDoc(USER + '/allinc')) || {}).plex || null };
+    for (const c of chars) {
+      let tok;
+      try { tok = await accessToken(c); } catch (e) { missing.push(c.name); continue; }
+      const scp = [].concat(jwtPayload(tok).scp || []);
+      if (!scp.includes(WALLET_SCOPE)) { missing.push(c.name); continue; }
+      const store = (await getDoc('desktop/journal_' + c.id)) || { rows: {} };
+      try {
+        say('Reading ' + c.name + '’s wallet…');
+        for (const j of await esiAll('/characters/' + c.id + '/wallet/journal/', tok))
+          store.rows[j.id] = [Math.floor(Date.parse(j.date) / 1000), +j.amount || 0, j.ref_type || 'unknown', +j.first_party_id || 0, +j.second_party_id || 0];
+        store.bal = +(await esi('/characters/' + c.id + '/wallet/', tok)).data || 0;
+      } catch (e) { missing.push(c.name + ' (' + e.message + ')'); if (!Object.keys(store.rows).length) continue; }
+      for (const k of Object.keys(store.rows)) if (store.rows[k][0] < cut) delete store.rows[k];
+      store.at = wallet.at; store.name = c.name;
+      await db.doc('desktop/journal_' + c.id).set(store);
+      const rows = Object.values(store.rows);
+      // ratting: bounty ticks and ESS payouts per hour
+      const rat = {}, all = {}, refs = [], refIx = {};
+      for (const [t, amt, ref, fp, sp] of rows) {
+        const h = Math.floor(t / 3600);
+        if (ref === 'bounty_prizes' || ref === 'bounty_prize' || ref === 'ess_escrow_transfer') {
+          const b = rat[h] || (rat[h] = [0, 0, 0]);
+          if (ref === 'ess_escrow_transfer') b[1] += amt; else { b[0] += amt; b[2] += 1; }
+        }
+        const r = fp && sp && fp !== sp && ownIds.has(fp) && ownIds.has(sp) ? '_own' : ref;
+        if (!(r in refIx)) { refIx[r] = refs.length; refs.push(r); }
+        const k = h + ':' + refIx[r], x = all[k] || (all[k] = [h, refIx[r], 0, 0, 0]);
+        if (amt > 0) x[2] += amt; else x[3] += amt; x[4] += 1;
+      }
+      const ticks = rows.filter((r) => r[2] === 'bounty_prizes' || r[2] === 'bounty_prize' || r[2] === 'ess_escrow_transfer').map((r) => r[0]);
+      const cdoc = { name: c.name, id: +c.id, d: [],
+        h: Object.entries(rat).map(([h, v]) => [+h, Math.round(v[0]), Math.round(v[1]), v[2]]).sort((x, y) => x[0] - y[0]) };
+      await db.doc(USER + '/c_' + c.id).set(cdoc);
+      if (ticks.length) wallet.chars[c.name] = { id: +c.id, doc: 'c_' + c.id, rows: ticks.length, first: Math.min(...ticks), last: Math.max(...ticks) };
+      await db.doc(USER + '/a_' + c.id).set({ r: refs, d: [],
+        h: Object.values(all).map((x) => [x[0], x[1], Math.round(x[2]), Math.round(x[3]), x[4]]).sort((x, y) => x[0] - y[0]) });
+      allinc.chars[c.name] = { doc: 'a_' + c.id, bal: store.bal || 0 };
+    }
+    // Jita hull prices for the ship payback form
+    const L = (await getDoc('library/main')) || {}, items = L.items || {};
+    for (const [t, r] of Object.entries(L.recipes || {})) { const it = items[t] || {}; if (SHIP_GROUP.test(r.group || '') && +it.sell > 0) wallet.ships[r.name || it.name] = Math.round(+it.sell); }
+    wallet.pricesAt = (L.prices || {}).updated || null;
+    // PLEX on the global market, hourly
+    if (Date.now() - plexAt > MARKET_EVERY - 60000) {
+      try {
+        const orders = await esiAll('/markets/19000001/orders/?order_type=all&type_id=44992');
+        const sells = orders.filter((o) => !o.is_buy_order).map((o) => o.price), buys = orders.filter((o) => o.is_buy_order).map((o) => o.price);
+        const hist = (await esi('/markets/19000001/history/?type_id=44992')).data.slice(-30);
+        allinc.plex = { sell: sells.length ? Math.min(...sells) : 0, buy: buys.length ? Math.max(...buys) : 0,
+          avg30: hist.length ? hist.reduce((s, h) => s + h.average, 0) / hist.length : 0, at: new Date().toISOString() };
+        plexAt = Date.now();
+      } catch (e) { /* keep the last price */ }
+    }
+    await db.doc(USER + '/wallet').set(wallet);
+    await db.doc(USER + '/allinc').set(allinc);
+    await db.doc('desktop/walletinfo').set({ at: wallet.at, missing });
+    return missing;
+  }
+
   /* ---------- everything, on a timer or from the Sync everything button ---------- */
   const lastRun = { markets: 0, fees: 0 };
   async function syncAll(force) {
@@ -444,6 +557,8 @@
     const notes = [];
     try {
       if (force || Date.now() - lastRun.markets > MARKET_EVERY - 60000) { say('Reading market prices…'); notes.push(...await syncMarkets()); lastRun.markets = Date.now(); }
+      say('Reading wallets…');
+      try { const miss = await syncWallet(); notes.push('wallets'); if (miss.length) notes.push('!wallet for ' + miss.join(', ') + ' (click ⚠ Update permissions)'); } catch (e) { notes.push('!wallets (' + e.message + ')'); }
       if (force || Date.now() - lastRun.fees > FEES_EVERY - 60000) { say('Reading job cost indices…'); try { await syncFees(); notes.push('job cost indices'); } catch (e) { notes.push('!job cost indices (' + e.message + ')'); } lastRun.fees = Date.now(); }
     } finally { state.busy = false; }
     if (window.ledgerSheet) window.ledgerSheet.refresh(force).catch(() => {});
@@ -525,6 +640,7 @@
     }
     draw();
     document.body.appendChild(pn);
+    { const bar = document.getElementById('desk-bar'); pn.style.bottom = ((bar ? bar.offsetHeight : 32) + 8) + 'px'; }
     pn.addEventListener('click', (e) => {
       if (e.target.closest('[data-mk="close"]')) { pn.remove(); return; }
       const o = e.target.closest('[data-mk-open]'); if (o) { const i = +o.dataset.mkOpen; open = open === i ? -1 : i; q = ''; draw(); return; }
@@ -559,15 +675,38 @@
       else if (n.title && /HY-RWO|UALX-3/.test(n.title)) n.title = relabelText(n.title);
     }
   }
-  new MutationObserver((ms) => { if (!LBL.length) return; for (const m of ms) for (const n of m.addedNodes) if (n.nodeType === 1 && !['desk-bar', 'desk-mk', 'desk-lock', 'tour', 'desk-skin'].includes(n.id) && !(n.closest && n.closest('#desk-mk,#desk-bar'))) relabel(n); else if (n.nodeType === 3 && /HY-RWO|UALX-3/.test(n.nodeValue)) n.nodeValue = relabelText(n.nodeValue); })
+  new MutationObserver((ms) => { if (!LBL.length) return; for (const m of ms) for (const n of m.addedNodes) if (n.nodeType === 1 && !['desk-bar', 'desk-mk', 'desk-lock', 'tour', 'desk-skin', 'desk-income'].includes(n.id) && !(n.closest && n.closest('#desk-mk,#desk-bar'))) relabel(n); else if (n.nodeType === 3 && /HY-RWO|UALX-3/.test(n.nodeValue)) n.nodeValue = relabelText(n.nodeValue); })
     .observe(document.documentElement, { childList: true, subtree: true });
 
   /* ---------- the Characters strip in the bottom bar ---------- */
   function say(t) { state.msg = t; renderPanel(); const m = document.querySelector('#desk-lock .lk-msg'); if (m) m.textContent = t; }
+  /* A bright strip across the top of the window while any character is missing a permission (until "Later") */
+  let permLater = false;
+  function permBanner(names) {
+    let el = document.getElementById('desk-perm');
+    if (!names.length || permLater) { if (el) { el.remove(); document.body.style.paddingTop = ''; } if (window.ledgerIncome) window.ledgerIncome.place(); return; }
+    if (!el) {
+      el = document.createElement('div'); el.id = 'desk-perm'; el.setAttribute('role', 'alert');
+      el.addEventListener('click', (e) => {
+        if (e.target.closest('[data-perm="go"]')) openRelog();
+        else if (e.target.closest('[data-perm="later"]')) { permLater = true; permBanner([]); }
+      });
+      document.body.appendChild(el);
+    }
+    const list = names.length > 3 ? names.slice(0, 3).join(', ') + ' and ' + (names.length - 3) + ' more' : names.join(', ');
+    el.innerHTML = `<span class="pb-ic" aria-hidden="true">⚠</span><span class="pb-t"><b>${names.length === 1 ? '1 character needs' : names.length + ' characters need'} one more permission</b> · ${list.replace(/</g, '&lt;')} ${names.length === 1 ? 'has' : 'have'} to log in again before the Income page can read ${names.length === 1 ? 'its wallet' : 'their wallets'}.</span>` +
+      `<button type="button" data-perm="go">Update permissions</button><button type="button" data-perm="later" class="pb-later">Later</button>`;
+    document.body.style.paddingTop = el.offsetHeight + 'px';
+    if (window.ledgerIncome) window.ledgerIncome.place();
+  }
+
   async function renderPanel() {
     const el = document.getElementById('desk-eve'); if (!el || !db) return;
     const a = await authDoc(), cs = Object.values(a.chars);
-    el.innerHTML = (cs.length ? cs.map((c) => `<span class="dk-chip">${c.name.replace(/</g, '&lt;')}<button type="button" data-eve="rm" data-id="${c.id}" title="Remove ${c.name.replace(/"/g, '')}">×</button></span>`).join('') : '') +
+    const nRelog = cs.filter(needsRelog).length;
+    permBanner(cs.filter(needsRelog).map((c) => c.name));
+    el.innerHTML = (nRelog ? `<button type="button" data-eve="relog" class="dk-relog" title="Some characters need logging in again to allow wallet access">⚠ Update permissions (${nRelog})</button>` : '') +
+      (cs.length ? cs.map((c) => `<span class="dk-chip${needsRelog(c) ? ' dk-old' : ''}"${needsRelog(c) ? ' title="Needs logging in again for the new wallet permission"' : ''}>${needsRelog(c) ? '⚠ ' : ''}${c.name.replace(/</g, '&lt;')}<button type="button" data-eve="rm" data-id="${c.id}" title="Remove ${c.name.replace(/"/g, '')}">×</button></span>`).join('') : '') +
       `<button type="button" data-eve="add">+ Add character</button>` +
       `<button type="button" data-eve="markets" title="Pick the station or structure markets you buy and sell at">Markets…</button>` +
       (cs.length ? `<button type="button" data-eve="sync" ${state.busy ? 'disabled' : ''} title="Stock, jobs, blueprints, skills, market prices and job cost indices, all now">${state.busy ? 'Syncing…' : '↻ Sync everything'}</button>` : '') +
@@ -581,11 +720,19 @@
       const box = document.createElement('div'); box.id = 'desk-eve';
       bar.insertBefore(box, bar.children[1] || null);
       const st = document.createElement('style');
-      st.textContent = '#desk-eve{display:flex;gap:6px;align-items:center;flex:1;min-width:0}.dk-chip{display:inline-flex;align-items:center;gap:2px;border:1px solid var(--line,#25313c);border-radius:999px;padding:1px 2px 1px 8px;color:var(--fg,#dde5ec)}' +
+      st.textContent = '#desk-eve{display:flex;flex-wrap:wrap;gap:6px;align-items:center;flex:1 1 auto;min-width:0}#desk-eve>*{flex-shrink:0;white-space:nowrap}#desk-eve>.dk-msg{flex:1 1 160px;flex-shrink:1}.dk-chip{white-space:nowrap;display:inline-flex;align-items:center;gap:2px;border:1px solid var(--line,#25313c);border-radius:999px;padding:1px 2px 1px 8px;color:var(--fg,#dde5ec)}' +
         '.dk-chip button{border:0!important;padding:0 6px!important}.dk-msg{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}' +
         '#desk-mk{position:fixed;right:12px;bottom:40px;z-index:60;width:min(440px,calc(100vw - 24px));background:var(--panel,#151d24);color:var(--fg,#dbe4ea);border:1px solid var(--line,#2a3743);border-radius:10px;padding:12px 14px;box-shadow:0 12px 32px rgba(0,0,0,.35);font:13px/1.45 system-ui,sans-serif}' +
         '#desk-mk .mk-h{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}#desk-mk .mk-h button{border:0;background:none;color:inherit;font-size:18px;cursor:pointer}' +
         '#desk-mk p{margin:4px 0 10px;color:var(--muted,#8597a6)}#desk-mk label{display:grid;gap:4px;margin-bottom:10px;font-weight:600}#desk-mk .mk-note{font-size:12px}' +
+        '#desk-relog{position:fixed;left:12px;bottom:40px;z-index:61;width:min(420px,calc(100vw - 24px));background:var(--panel,#151d24);color:var(--fg,#dbe4ea);border:1px solid #e8a33d;border-radius:10px;padding:12px 14px;box-shadow:0 12px 32px rgba(0,0,0,.35);font:13px/1.45 system-ui,sans-serif;display:grid;gap:8px}' +
+        '#desk-relog .mk-h{display:flex;justify-content:space-between;align-items:center}#desk-relog .mk-h button{border:0;background:none;color:inherit;font-size:18px;cursor:pointer}#desk-relog p{margin:0;color:var(--muted,#8597a6)}#desk-relog .mk-note{font-size:12px}' +
+        '#desk-relog .rl-btn{text-align:left;padding:8px 10px;border-radius:6px;border:1px solid var(--accent,#5fb4d9);background:var(--panel2,#1b252e);color:inherit;font:inherit;cursor:pointer}#desk-relog .rl-btn:disabled{opacity:.5;cursor:wait}#desk-relog .rl-done{padding:4px 10px;color:var(--done,#5cc48a)}' +
+        '.dk-relog{border-color:#e8a33d!important;background:#e8a33d!important;color:#1a1206!important;font-weight:700;animation:dkPulse 1.6s ease-in-out infinite}.dk-chip.dk-old{border-color:#e8a33d;background:rgba(232,163,61,.15);color:#f0b95a;font-weight:600}' +
+        '@keyframes dkPulse{0%,100%{box-shadow:0 0 0 0 rgba(232,163,61,.7)}50%{box-shadow:0 0 0 6px rgba(232,163,61,0)}}' +
+        '#desk-perm{position:fixed;left:0;right:0;top:0;z-index:70;display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;padding:10px 16px;background:linear-gradient(90deg,#b8741c,#e8a33d);color:#1a1206;font:14px/1.4 system-ui,sans-serif;box-shadow:0 6px 18px rgba(0,0,0,.35)}' +
+        '#desk-perm .pb-ic{font-size:20px}#desk-perm .pb-t{flex:1 1 320px}#desk-perm button{font:600 13px system-ui,sans-serif;padding:6px 14px;border-radius:6px;border:1px solid #1a1206;background:#1a1206;color:#f6d38a;cursor:pointer}#desk-perm .pb-later{background:transparent;color:#1a1206}' +
+        '@media (prefers-reduced-motion:reduce){.dk-relog{animation:none}}' +
         '#desk-mk{max-height:calc(100vh - 60px);overflow-y:auto}#desk-mk .mk-slot{display:grid;gap:4px;margin-bottom:10px}#desk-mk .mk-l{font-weight:600}' +
         '#desk-mk .mk-pick{display:flex;justify-content:space-between;gap:8px;width:100%;text-align:left;padding:6px 8px;border-radius:6px;border:1px solid var(--line,#2a3743);background:var(--panel2,#1b252e);color:inherit;font:inherit;cursor:pointer}#desk-mk .mk-pick span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}' +
         '#desk-mk .mk-q{width:100%;box-sizing:border-box;padding:6px 8px;border-radius:6px;border:1px solid var(--accent,#5fb4d9);background:var(--bg,#0e1419);color:inherit;font:inherit}' +
@@ -598,6 +745,7 @@
         else if (b.dataset.eve === 'sync') syncAll(true);
         else if (b.dataset.eve === 'rm') removeCharacter(b.dataset.id);
         else if (b.dataset.eve === 'markets') openMarkets();
+        else if (b.dataset.eve === 'relog') openRelog();
       });
     }
     renderPanel();
@@ -622,6 +770,6 @@
     setInterval(checkUpdate, UPDATE_EVERY);
   }
 
-  window.ledgerEve = { addCharacter, sync, syncAll, syncMarkets, syncFees, checkUpdate, removeCharacter, buildHangar };
+  window.ledgerEve = { addCharacter, openRelog, sync, syncAll, syncWallet, syncMarkets, syncFees, checkUpdate, removeCharacter, buildHangar };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => setTimeout(start, 300)); else setTimeout(start, 300);
 })();

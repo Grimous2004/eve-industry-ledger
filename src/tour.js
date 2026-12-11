@@ -13,7 +13,7 @@
     { title: 'Welcome to EVE Industry Ledger',
       body: 'This takes about two minutes. It shows you where everything is and what to set up first. You can reopen it any time from <b>Guide</b> in the bottom bar.' },
     { target: '[data-eve="add"]', title: '1. Add your characters',
-      body: 'Click <b>+ Add character</b> and log in on EVE’s own page, once for each character you build with (alts too). The app only <i>reads</i> your hangars, jobs, blueprints, skills and structure markets; it never sees your password. Each character shows up as a chip here; × removes it.' },
+      body: 'Click <b>+ Add character</b> and log in on EVE’s own page, once for each character you build with (alts too). The app only <i>reads</i> your hangars, jobs, blueprints, skills, wallets and structure markets; it never sees your password. Each character shows up as a chip here; × removes it.' },
     { target: '[data-eve="sync"]', fallback: '[data-eve="add"]', title: '2. Syncing',
       body: 'Everything syncs by itself every 30 minutes: stock, running jobs, blueprints, skills, market prices and job cost indices. Press <b>Sync everything</b> when you want it now, for example right after you move stock or finish jobs. Items fitted to ships are never counted as stock.' },
     { target: '[data-eve="markets"]', title: '3. Your markets',
@@ -40,12 +40,23 @@
       body: 'What sells on the alliance contracts, so you know what’s worth building. If your Google account can view the alliance contract sheet, click <b>Connect Google</b> here to load it.' },
     { target: '[data-act="tab"][data-k="make"]', before: tab('make'), title: '14. What can I make',
       body: 'Everything your characters can build right now from the blueprints and skills they have, with the profit on each. <b>Take a look</b> opens one as Just looking.' },
-    { target: '[data-d="export"]', title: '15. Backups',
+    { target: '[data-income]', title: '15. Income',
+      body: '<b>◈ Income</b> opens your income page: ISK per hour of ratting, bounties and ESS, every other income source, ship payback and the PLEX Omega planner. It reads your characters’ wallets with every sync; <b>⚒ Industry</b> brings you back here. Characters added before wallets were supported show a ⚠: click <b>⚠ Update permissions</b> to log them in again.' },
+    { target: '[data-d="export"]', title: '16. Backups',
       body: 'Your projects and settings are saved on this PC only. <b>Export backup</b> saves them to a file you can keep or move to another computer; <b>Import backup</b> loads one back.' },
     { title: 'You’re set',
       body: 'Add your characters, set up your structures, then search for something to build. The app updates itself. Questions or ideas? Ask Grimous.', last: true },
   ];
 
+  // shown once to people who already went through the guide, when something new arrives
+  const NEWS_KEY = 'ledger-tour-news', NEWS_ID = 'income';
+  const NEWS = [
+    { target: '[data-income]', title: 'New: Income',
+      body: '<b>◈ Income</b> opens your income page: ISK per hour of ratting, bounties and ESS, every other income source, ship payback and the PLEX Omega planner. <b>⚒ Industry</b> brings you back.' },
+    { target: '[data-eve="relog"]', fallback: '[data-eve="add"]', title: 'Let the app read your wallets', last: true,
+      body: 'The Income page needs one more permission. Click <b>⚠ Update permissions</b>: it lists the characters that need it, and you log each one in again with a click. Characters with the ⚠ mark are the ones still to do.' },
+  ];
+  let LIST = STEPS;
   let i = 0, open = false, el, ring, card, timer, homeTab = null;
 
   function style() {
@@ -64,7 +75,7 @@
   }
 
   function visible(s) { const e = s && $(s); if (!e) return null; const r = e.getBoundingClientRect(); return r.width || r.height ? e : null; }
-  function steps() { return STEPS.filter((s) => !s.need || $(s.need)); }
+  function steps() { return LIST.filter((s) => !s.need || $(s.need)); }
 
   function place() {
     if (!open) return;
@@ -90,7 +101,7 @@
     const list = steps(); i = Math.max(0, Math.min(i, list.length - 1)); const s = list[i];
     if (s.before) try { s.before(); } catch (e) { /* the tab may not exist yet */ }
     const t = visible(s.target); if (t && t.scrollIntoView) t.scrollIntoView({ block: 'nearest' });
-    card.innerHTML = `<button type="button" class="tr-x" data-tr="close" aria-label="Close the guide">×</button><h3>${s.title}</h3><p>${s.body}</p>` +
+    card.innerHTML = `<button type="button" class="tr-x" data-tr="close" aria-label="Close the guide">×</button><h3>${s.title.replace(/^\d+\. /, "")}</h3><p>${s.body}</p>` +
       `<div class="tr-f"><span class="tr-n">${i + 1} of ${list.length}</span>` +
       (i ? '<button type="button" data-tr="back">Back</button>' : '<button type="button" data-tr="close">Skip</button>') +
       `<button type="button" class="pri" data-tr="${s.last ? 'close' : 'next'}">${s.last ? 'Finish' : i ? 'Next' : 'Start'}</button></div>`;
@@ -98,8 +109,9 @@
     const f = card.querySelector('.pri'); if (f) f.focus({ preventScroll: true });
   }
 
-  function start() {
+  function start(list) {
     if (open) return;
+    LIST = Array.isArray(list) ? list : STEPS;
     if (!el) {
       el = document.createElement('div'); el.id = 'tour'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'Getting started guide');
       ring = document.createElement('div'); card = document.createElement('div'); card.className = 'tr-card';
@@ -118,7 +130,7 @@
     open = false; clearInterval(timer); removeEventListener('resize', place); removeEventListener('scroll', place, true);
     if (el) el.remove();
     if (homeTab) tab(homeTab)();   // back to the tab you were on
-    try { localStorage.setItem(KEY, '1'); } catch (e) { /* private window */ }
+    try { localStorage.setItem(KEY, '1'); localStorage.setItem(NEWS_KEY, NEWS_ID); } catch (e) { /* private window */ }
   }
   addEventListener('keydown', (e) => {
     if (!open) return;
@@ -132,7 +144,7 @@
     if (!bar) return false;
     if (!bar.querySelector('[data-tour]')) {
       const b = document.createElement('button'); b.type = 'button'; b.dataset.tour = '1'; b.textContent = '? Guide'; b.title = 'A quick walk through setting up and using the app';
-      b.addEventListener('click', start);
+      b.addEventListener('click', () => start());
       bar.insertBefore(b, bar.querySelector('[data-d="import"]'));
     }
     return true;
@@ -142,11 +154,11 @@
     style();
     const wait = setInterval(() => {
       if (!addButton()) return;
-      let done = false; try { done = localStorage.getItem(KEY) === '1'; } catch (e) { done = true; }
-      if (done) { clearInterval(wait); return; }
+      let done = false, news = NEWS_ID; try { done = localStorage.getItem(KEY) === '1'; news = localStorage.getItem(NEWS_KEY); } catch (e) { done = true; }
+      if (done && news === NEWS_ID) { clearInterval(wait); return; }
       // wait until the app has loaded and isn't locked behind the corporation check
-      const locked = visible('#desk-lock'), ready = $('[data-eve="add"]') && $('.tabs');
-      if (!locked && ready) { clearInterval(wait); setTimeout(start, 600); }
+      const locked = visible('#desk-lock'), ready = $('[data-eve="add"]') && $('.tabs') && $('[data-income]');
+      if (!locked && ready) { clearInterval(wait); setTimeout(() => start(done ? NEWS : STEPS), 600); }
     }, 700);
   }
   window.ledgerTour = { start };

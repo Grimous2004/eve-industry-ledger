@@ -33,6 +33,7 @@
   const snap = (path, obj) => ({
     id: path.split('/').pop(),
     exists: obj != null,
+    metadata: { fromCache: false },
     data: () => clone(obj == null ? undefined : obj),
   });
 
