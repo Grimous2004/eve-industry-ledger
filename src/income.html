@@ -81,7 +81,7 @@ form.edit .row{grid-column:1/-1;display:flex;gap:10px;flex-wrap:wrap;align-items
 body::before{content:"";position:fixed;inset:0;z-index:-2;pointer-events:none;
   background:radial-gradient(ellipse at 80% 8%,rgba(232,184,74,.18),transparent 45%),radial-gradient(ellipse at 10% 90%,rgba(67,198,182,.12),transparent 40%),
     linear-gradient(180deg,rgba(10,16,22,.45) 0%,rgba(10,16,22,.75) 55%,rgba(10,16,22,.92) 100%),var(--scene) center 30%/cover no-repeat}
-body{--scene:url("skin/market.jpg")}body[data-mode="rat"]{--scene:url("skin/combat.jpg")}
+body{--scene:url("skin/market.jpg")}body[data-mode="rat"]{--scene:url("skin/combat.jpg")}body[data-mode="mine"]{--scene:url("skin/materials.jpg")}
 body::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;opacity:.06;
   background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='56' height='97' viewBox='0 0 56 97'%3E%3Cpath d='M28 0L56 16v32L28 64 0 48V16zM28 64v33' fill='none' stroke='%23e8b84a' stroke-width='1'/%3E%3C/svg%3E")}
 .hero,.card,.omega{background:rgba(36,51,64,.55);backdrop-filter:blur(6px)}
@@ -95,7 +95,7 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;opa
   <div class="top">
     <div><h1 id="title">Ratting income</h1><p class="muted" id="sub">Bounty ticks and ESS payouts from your characters' wallet journals.</p></div>
     <div class="ctl">
-      <div class="seg" id="modes" role="group" aria-label="Income shown"><button type="button" data-m="rat">Ratting</button><button type="button" data-m="all">All income</button><button type="button" data-m="rate">ISK/hour</button></div>
+      <div class="seg" id="modes" role="group" aria-label="Income shown"><button type="button" data-m="rat">Ratting</button><button type="button" data-m="all">All income</button><button type="button" data-m="rate">ISK/hour</button><button type="button" data-m="mine">Mining</button></div>
       <div class="seg" id="ranges" role="group" aria-label="Time range"></div>
       <select id="who" aria-label="Character"><option value="">All characters</option></select>
       <button type="button" id="refreshBtn" class="pri">Refresh</button>
@@ -164,6 +164,32 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;opa
       <div class="fig"><svg id="rchart" role="img" aria-label="ISK per hour over time"></svg></div>
     </div>
   </section>
+
+  <section class="hero" id="heroMine" aria-label="Mining summary" hidden>
+    <div>
+      <div class="lab">Ore mined, at average market price</div>
+      <div class="big num" id="mValue">–</div>
+      <div class="lab" id="mNote">&nbsp;</div>
+      <div class="kpis">
+        <div><span class="lab">Volume mined</span><b id="mM3">–</b></div>
+        <div><span class="lab">Units</span><b id="mUnits">–</b></div>
+        <div><span class="lab">Days with mining</span><b id="mDays">–</b></div>
+        <div><span class="lab">Per mining day</span><b id="mPerDay">–</b></div>
+        <div style="grid-column:1/-1"><span class="lab">Top ore</span><b id="mTop">–</b></div>
+      </div>
+    </div>
+    <div>
+      <div class="legend"><span id="mLegend" style="display:contents"></span><span>value per day</span></div>
+      <div class="fig"><svg id="mchart" role="img" aria-label="Mining value per day"></svg></div>
+    </div>
+  </section>
+  <section class="card" id="mineSec" aria-labelledby="hMine" hidden>
+    <header><h2 id="hMine">Mined by character and ore</h2><span class="lab" id="mineRange"></span></header>
+    <div id="mineChars"></div>
+    <div id="mineOres" style="border-top:1px solid var(--line)"></div>
+    <div id="mineSys" style="border-top:1px solid var(--line)"></div>
+  </section>
+  <p class="note" id="noteMine" hidden>From each character's personal mining ledger: ore, moon ore, ice and gas, counted per day and system as EVE records it. EVE shares the last 30 days; the app keeps what it has read for up to 120 days. Values use EVE's average market price for the raw ore (not compressed or reprocessed), so treat them as a guide. Fleet mining by others and corp moon totals aren't included.</p>
 
   <section class="card" id="omegaSec" aria-labelledby="hOmega">
     <header><div><h2 id="hOmega">Omega with PLEX</h2><div class="lab" id="oSub"></div></div></header>
@@ -237,7 +263,7 @@ const when = t => new Date(t * 1000).toLocaleString(undefined, {month:'short', d
 const parseIsk = s => { const m = String(s).trim().toLowerCase().replace(/,/g, '').match(/^(\d+(?:\.\d+)?)\s*([kmb]?)/); if (!m) return NaN; return +m[1] * ({k:1e3, m:1e6, b:1e9}[m[2]] || 1); };
 const RANGES = [['Today', -1], ['24h', 86400], ['7d', 7*86400], ['30d', 30*86400], ['90d', 90*86400], ['All', Infinity]];
 let range = '7d', who = '', mode = 'rat', hBasis = 'active', allIndex = null, allDocs = {}, index = null, charDocs = {}, ships = [], uid = null, db = null, editing = null, confirmDel = null;
-try { const s = JSON.parse(localStorage.getItem('ri-view') || '{}'); if (s.range) range = s.range; if (s.who != null) who = s.who; if (['all', 'rat', 'rate'].includes(s.mode)) mode = s.mode; if (['active', 'rat', 'clock'].includes(s.hBasis)) hBasis = s.hBasis; } catch (e) {}
+try { const s = JSON.parse(localStorage.getItem('ri-view') || '{}'); if (s.range) range = s.range; if (s.who != null) who = s.who; if (['all', 'rat', 'rate', 'mine'].includes(s.mode)) mode = s.mode; if (['active', 'rat', 'clock'].includes(s.hBasis)) hBasis = s.hBasis; } catch (e) {}
 const saveView = () => { try { localStorage.setItem('ri-view', JSON.stringify({range, who, mode, hBasis})); } catch (e) {} };
 
 $('ranges').innerHTML = RANGES.map(([k]) => `<button type="button" data-r="${k}" aria-pressed="${k === range}">${k}</button>`).join('');
@@ -272,15 +298,17 @@ function render() {
   $('fChar').innerHTML = names.map(n => `<option>${esc(n)}</option>`).join('');
   $('shipList').innerHTML = Object.keys(index?.ships || {}).sort().map(n => `<option value="${esc(n)}">`).join('');
   $('sub').textContent = index?.at ? `Bounty ticks and ESS payouts from ${names.length} character${names.length === 1 ? '' : 's'}' wallet journals · synced ${when(Date.parse(index.at) / 1000)}` : "Bounty ticks and ESS payouts from your characters' wallet journals.";
-  const isAll = mode === 'all', isRate = mode === 'rate';
+  const isAll = mode === 'all', isRate = mode === 'rate', isMine = mode === 'mine';
   document.body.dataset.mode = mode;   // ratting shows the pirate sites art, income views the trade hub
   for (const b of $('modes').children) b.setAttribute('aria-pressed', b.dataset.m === mode);
-  $('title').textContent = isAll ? 'All income' : isRate ? 'ISK per hour' : 'Ratting income';
-  $('hero').hidden = isAll || isRate; $('heroAll').hidden = !isAll; $('heroRate').hidden = !isRate;
-  $('shipSec').hidden = isAll || isRate; $('srcSec').hidden = !isAll; $('rSrcSec').hidden = !isRate;
-  $('noteRat').hidden = isAll || isRate; $('noteAll').hidden = !(isAll || isRate);
-  renderOmega();
+  $('title').textContent = isAll ? 'All income' : isRate ? 'ISK per hour' : isMine ? 'Mining' : 'Ratting income';
+  $('hero').hidden = isAll || isRate || isMine; $('heroAll').hidden = !isAll; $('heroRate').hidden = !isRate; $('heroMine').hidden = !isMine; $('mineSec').hidden = !isMine;
+  $('shipSec').hidden = isAll || isRate || isMine; $('srcSec').hidden = !isAll; $('rSrcSec').hidden = !isRate;
+  $('noteRat').hidden = isAll || isRate || isMine; $('noteAll').hidden = !(isAll || isRate); $('noteMine').hidden = !isMine;
+  $('omegaSec').hidden = isMine;
+  if (!isMine) renderOmega();
   if (isAll) { renderAll(); return; }
+  if (isMine) { renderMine(); return; }
   if (isRate) { renderRate(); return; }
 
   const now = Date.now() / 1000, span = spanOf(now);
@@ -597,6 +625,70 @@ function hoursFor(names, rows, from, now, first) {
   if (hBasis === 'rat') return [...ratHours(names, from, t => 0).values()].reduce((a, b) => a + b, 0);
   return Math.max(0, now - Math.max(from, first)) / 3600;
 }
+// ---- Mining: each character's mining ledger ----
+let mining = null, mineChart = null;
+const m3 = v => (v >= 1e6 ? (v / 1e6).toFixed(2) + 'M' : v >= 1e4 ? (v / 1e3).toFixed(1) + 'k' : Math.round(v).toLocaleString()) + ' m³';
+function renderMine() {
+  const names = Object.keys(mining?.chars || {}).sort(), all = charNames();
+  const opts = '<option value="">All characters</option>' + [...new Set([...all, ...names])].sort().map(n => `<option${n === who ? ' selected' : ''}>${esc(n)}</option>`).join('');
+  if ($('who').innerHTML !== opts) $('who').innerHTML = opts;
+  $('sub').textContent = mining?.at ? `Personal mining ledgers of ${names.length} character${names.length === 1 ? '' : 's'} · synced ${when(Date.parse(mining.at) / 1000)}` : "Ore, ice and gas from your characters' mining ledgers.";
+  const now = Date.now() / 1000, span = spanOf(now), T = mining?.types || {}, S = mining?.systems || {};
+  const sel = who ? [who] : names, rows = [];
+  for (const n of sel) for (const r of (mining?.chars?.[n] || [])) rows.push({c: n, day: r[0], t: r[0] * 86400, sys: r[1], type: r[2], q: r[3]});
+  const first = rows.length ? Math.min(...rows.map(x => x.t)) : now, from = span === Infinity ? first : now - span;
+  const inR = rows.filter(x => x.t + 86400 > from);
+  const val = x => x.q * ((T[x.type] || {}).p || 0), vol = x => x.q * ((T[x.type] || {}).v || 0);
+  const tot = inR.reduce((a, x) => (a.v += val(x), a.m += vol(x), a.u += x.q, a), {v: 0, m: 0, u: 0});
+  const days = new Set(inR.map(x => x.day)).size;
+  const by = (k) => { const o = {}; for (const x of inR) { const key = k(x), e = o[key] || (o[key] = {v: 0, m: 0, u: 0, ores: {}}); e.v += val(x); e.m += vol(x); e.u += x.q; e.ores[x.type] = (e.ores[x.type] || 0) + val(x); } return Object.entries(o).sort((a, b) => b[1].v - a[1].v); };
+  const ores = by(x => x.type), chars = by(x => x.c), systems = by(x => x.sys);
+  const miss = (mining?.missing || []);
+  $('mValue').innerHTML = rows.length ? `${esc(isk(tot.v))}<small>ISK</small>` : '–';
+  $('mNote').textContent = !mining ? 'Waiting for the first mining sync.' : !names.length ? (miss.length ? 'No mining access yet for ' + miss.join(', ') + ': click ⚠ Update permissions in the bottom bar.' : 'No mining in the last 30 days.') : `${who || 'All characters'}, ${rangeText()}`;
+  $('mM3').textContent = m3(tot.m); $('mUnits').textContent = Math.round(tot.u).toLocaleString();
+  $('mDays').textContent = days; $('mPerDay').textContent = days ? isk(tot.v / days) : '–';
+  $('mTop').textContent = ores.length ? `${(T[ores[0][0]] || {}).n || ores[0][0]} · ${isk(ores[0][1].v)} · ${m3(ores[0][1].m)}` : '–';
+  // chart: value per day, stacked by character
+  const cols = ['#e8b84a', '#43c6b6', '#5fb4d9', '#b48ee0', '#e07a9a', '#8fb86a'], cc = {};
+  names.forEach((n, i) => cc[n] = cols[i % cols.length]);
+  const d0 = Math.floor(Math.max(from, now - 120 * 86400) / 86400), d1 = Math.floor(now / 86400), bins = [];
+  for (let d = d0; d <= d1; d++) bins.push({d, c: {}});
+  for (const x of inR) { const b = bins[x.day - d0]; if (b) b.c[x.c] = (b.c[x.c] || 0) + val(x); }
+  mineChart = {bins, cc, order: sel};
+  $('mLegend').innerHTML = sel.filter(n => cc[n]).map(n => `<span><i style="background:${cc[n]}"></i>${esc(n)}</span>`).join('');
+  drawMine();
+  $('mineRange').textContent = rangeText(true);
+  const table = (title, head, list, first) => !list.length ? '' : `<table class="stack"><thead><tr><th>${title}</th>${head.map(h => `<th>${h}</th>`).join('')}</tr></thead><tbody>${list.map(first).join('')}</tbody></table>`;
+  $('mineChars').innerHTML = !rows.length ? `<div class="empty">${!mining ? 'Waiting for the first mining sync. Press Refresh.' : miss.length ? 'Characters added before mining was supported need to allow it once: <button type="button" class="sm" onclick="parent.ledgerEve && parent.ledgerEve.openRelog()">Update permissions</button>' : 'No mining recorded for these characters in the last 30 days.'}</div>` :
+    table('Character', ['Value', 'Volume', 'Units', 'Top ore'], chars, ([n, e]) => { const top = Object.entries(e.ores).sort((a, b) => b[1] - a[1])[0]; return `<tr><td><span class="sw" style="background:${cc[n] || '#6c7d8c'}"></span>${esc(n)}</td><td class="num">${esc(isk(e.v))}</td><td class="num">${esc(m3(e.m))}</td><td class="num">${Math.round(e.u).toLocaleString()}</td><td>${esc(top ? (T[top[0]] || {}).n || top[0] : '')}</td></tr>`; });
+  $('mineOres').innerHTML = table('Ore', ['Units', 'Volume', 'Price each', 'Value', 'Share'], ores, ([t, e]) => `<tr><td>${esc((T[t] || {}).n || t)}</td><td class="num">${Math.round(e.u).toLocaleString()}</td><td class="num">${esc(m3(e.m))}</td><td class="num">${(T[t] || {}).p ? esc(isk((T[t] || {}).p)) : '–'}</td><td class="num">${esc(isk(e.v))}</td><td class="num">${tot.v ? (100 * e.v / tot.v).toFixed(1) + '%' : ''}</td></tr>`);
+  $('mineSys').innerHTML = table('System', ['Value', 'Volume', 'Top ore'], systems.slice(0, 15), ([id, e]) => { const top = Object.entries(e.ores).sort((a, b) => b[1] - a[1])[0]; return `<tr><td>${esc(S[id] || id)}</td><td class="num">${esc(isk(e.v))}</td><td class="num">${esc(m3(e.m))}</td><td>${esc(top ? (T[top[0]] || {}).n || top[0] : '')}</td></tr>`; });
+  $('charRange').textContent = rangeText(true);
+  $('charWrap').innerHTML = '';
+}
+const msvg = $('mchart');
+function drawMine() {
+  if (!mineChart) return;
+  const {bins, cc, order} = mineChart, W = msvg.clientWidth, H = msvg.clientHeight; if (!W || !H) return;
+  const L = W < 520 ? 44 : 60, B = 26, T = 10, max = Math.max(1, ...bins.map(b => Object.values(b.c).reduce((a, v) => a + v, 0)));
+  const nice = (() => { const p = 10 ** Math.floor(Math.log10(max)), m = max / p; return (m <= 2 ? 2 : m <= 5 ? 5 : 10) * p; })();
+  const y = v => H - B - (H - B - T) * v / nice, bw = (W - L) / bins.length, g = Math.max(0, Math.min(3, bw * .2));
+  let o = '';
+  for (let i = 0; i <= 4; i++) { const v = nice * i / 4; o += `<line x1="${L}" x2="${W}" y1="${y(v)}" y2="${y(v)}" stroke="#243340"/><text x="${L - 6}" y="${y(v) + 4}" text-anchor="end" fill="#8a9cab" font-size="11" font-family="IBM Plex Mono">${isk(v, 1)}</text>`; }
+  const lab = d => new Date(d * 864e5).toLocaleDateString(undefined, {month: 'short', day: 'numeric', timeZone: 'UTC'});
+  const every = Math.ceil(bins.length / Math.max(2, Math.floor((W - L) / (W < 520 ? 70 : 90))));
+  bins.forEach((b, i) => {
+    const x = L + i * bw + g / 2, w = Math.max(1, bw - g); let acc = 0;
+    const tip = esc(lab(b.d) + order.filter(n => b.c[n]).map(n => `\n${n} ${isk(b.c[n])}`).join(''));
+    for (const n of order) { const v = b.c[n]; if (!v) continue; o += `<rect x="${x}" y="${y(acc + v)}" width="${w}" height="${Math.max(0, y(acc) - y(acc + v))}" fill="${cc[n] || '#6c7d8c'}"><title>${tip}</title></rect>`; acc += v; }
+    if (i % every === 0) o += `<text x="${x + w / 2}" y="${H - 8}" text-anchor="middle" fill="#8a9cab" font-size="11">${esc(lab(b.d))}</text>`;
+  });
+  if (!bins.some(b => Object.keys(b.c).length)) o += `<text x="${(W + L) / 2}" y="${H / 2}" text-anchor="middle" fill="#8a9cab" font-size="14">No mining in this range</text>`;
+  msvg.innerHTML = o;
+}
+new ResizeObserver(drawMine).observe(msvg);
+
 function renderRate() {
   const names = charNames(), now = Date.now() / 1000, span = spanOf(now), sel = who ? [who] : names;
   $('rBasisNote').textContent = BASIS_NOTE[hBasis];
@@ -741,6 +833,7 @@ $('refreshBtn').addEventListener('click', async () => {
   if (!eve || !eve.syncWallet) { rnote('Refresh works inside EVE Industry Ledger.'); return; }
   b.disabled = true; b.textContent = 'Refreshing…'; rnote('Reading your wallets…');
   try {
+    if (eve.syncMining) await eve.syncMining().catch(() => []);
     const miss = await eve.syncWallet();
     rnote(miss.length ? 'Updated. No wallet access yet for ' + miss.join(', ') + ': click ⚠ Update permissions in the bottom bar and log them in again.' : 'Updated. Wallets as of ' + new Date().toLocaleTimeString([], {hour: 'numeric', minute: '2-digit'}) + '. ESI can lag up to an hour behind the game.');
   } catch (e) { rnote('Couldn’t read the wallets: ' + (e && e.message || e)); }
@@ -776,6 +869,7 @@ function setupHelp() {
     render();
   }, e => { clearTimeout(timer); status('Your ratting data could not load: ' + e.message); });
   const asubs = {};
+  col.doc('mining').onSnapshot(s => { mining = s.exists ? s.data() : null; if (mode === 'mine') render(); }, () => {});
   col.doc('allinc').onSnapshot(s => {
     if (!s.exists) return;
     allIndex = s.data();
