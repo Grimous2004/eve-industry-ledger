@@ -14,8 +14,9 @@
   const SCOPES = [
     'esi-assets.read_assets.v1', 'esi-industry.read_character_jobs.v1', 'esi-characters.read_blueprints.v1',
     'esi-skills.read_skills.v1', 'esi-universe.read_structures.v1', 'esi-markets.structure_markets.v1',
-    'esi-wallet.read_character_wallet.v1',
+    'esi-wallet.read_character_wallet.v1', 'esi-industry.read_character_mining.v1',
   ];
+  const MINING_SCOPE = 'esi-industry.read_character_mining.v1';
   const WALLET_SCOPE = 'esi-wallet.read_character_wallet.v1';
   const ESI = 'https://esi.evetech.net/latest';
   const SSO = 'https://login.eveonline.com/v2/oauth';
@@ -112,7 +113,7 @@
     const bar = document.getElementById('desk-bar'); pn.style.bottom = ((bar ? bar.offsetHeight : 32) + 8) + 'px';
     const cs = Object.values((await authDoc()).chars), need = cs.filter(needsRelog);
     pn.innerHTML = `<div class="mk-h"><b>Update permissions</b><button type="button" data-rl="close" aria-label="Close">×</button></div>
-      <p>${need.length ? 'The app can now read wallets for the Income page. EVE asks each character to allow it once: click a name, log in as that character on EVE’s page and press <b>Authorize</b>. Do them one at a time.' : 'All your characters are up to date.'}</p>
+      <p>${need.length ? 'The app can now read wallets and mining ledgers for the Income page. EVE asks each character to allow it once: click a name, log in as that character on EVE’s page and press <b>Authorize</b>. Do them one at a time.' : 'All your characters are up to date.'}</p>
       ${cs.map((c) => needsRelog(c)
         ? `<button type="button" class="rl-btn" data-rl-name="${c.name.replace(/"/g, '&quot;')}" ${relogBusy ? 'disabled' : ''}>Log in again as <b>${c.name.replace(/</g, '&lt;')}</b></button>`
         : `<div class="rl-done">✓ ${c.name.replace(/</g, '&lt;')}</div>`).join('')}
@@ -547,6 +548,56 @@
     return missing;
   }
 
+  /* ---------- mining ledger: ore, ice, gas and moon ore each character mined, per day and system ----------
+     ESI keeps 30 days; the app keeps up to 120 days in desktop/mining_<id>. The Income page's Mining view reads
+       mining  {at, chars:{name:[[day, system, type, quantity]]}, types:{type:{n, v, p}}, systems:{id: name}}
+     where v is m³ per unit and p the average market price per unit. */
+  let pricesCache = { at: 0, p: {} };
+  async function syncMining() {
+    const a = await authDoc(), chars = Object.values(a.chars), missing = [], cut = Math.floor(Date.now() / 864e5) - KEEP_DAYS;
+    const out = { at: new Date().toISOString(), chars: {}, types: {}, systems: {} };
+    const info = (await getDoc('desktop/typeinfo')) || {};
+    for (const c of chars) {
+      let tok;
+      try { tok = await accessToken(c); } catch (e) { missing.push(c.name); continue; }
+      if (![].concat(jwtPayload(tok).scp || []).includes(MINING_SCOPE)) { missing.push(c.name); continue; }
+      const store = (await getDoc('desktop/mining_' + c.id)) || { rows: {} };
+      try {
+        for (const m of await esiAll('/characters/' + c.id + '/mining/', tok)) {
+          const day = Math.floor(Date.parse(m.date + 'T00:00:00Z') / 864e5);
+          store.rows[day + ':' + m.solar_system_id + ':' + m.type_id] = [day, +m.solar_system_id, +m.type_id, +m.quantity || 0];
+        }
+      } catch (e) { missing.push(c.name + ' (' + e.message + ')'); }
+      for (const k of Object.keys(store.rows)) if (store.rows[k][0] < cut) delete store.rows[k];
+      store.at = out.at; store.name = c.name;
+      await db.doc('desktop/mining_' + c.id).set(store);
+      const rows = Object.values(store.rows).sort((x, y) => x[0] - y[0]);
+      if (rows.length) out.chars[c.name] = rows;
+    }
+    // names, volumes and prices for every type and system mined
+    const types = [...new Set(Object.values(out.chars).flat().map((r) => r[2]))], sys = [...new Set(Object.values(out.chars).flat().map((r) => r[1]))];
+    const unknown = types.filter((t) => !info[t]);
+    for (const t of unknown) { try { const d = (await esi('/universe/types/' + t + '/')).data; info[t] = { n: d.name, v: +(d.packaged_volume || d.volume) || 0 }; } catch (e) { /* try again next sync */ } }
+    if (unknown.length) await db.doc('desktop/typeinfo').set(info);
+    if (Date.now() - pricesCache.at > MARKET_EVERY) {
+      try { const p = {}; for (const x of (await esi('/markets/prices/')).data) p[x.type_id] = +x.average_price || +x.adjusted_price || 0; pricesCache = { at: Date.now(), p }; } catch (e) { /* keep the last */ }
+    }
+    for (const t of types) out.types[t] = { n: (info[t] || {}).n || 'Type ' + t, v: (info[t] || {}).v || 0, p: pricesCache.p[t] || 0 };
+    const names = await systemNames(sys);
+    for (const id of sys) out.systems[id] = names[id] || 'System ' + id;
+    out.missing = missing;
+    await db.doc(USER + '/mining').set(out);
+    return missing;
+  }
+  async function systemNames(ids) {
+    const cache = (await getDoc('desktop/sysnames')) || {}, need = ids.filter((i) => !cache[i]);
+    if (need.length) {
+      try { const r = await httpFetch(ESI + '/universe/names/', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(need) });
+        if (r.ok) { for (const x of await r.json()) cache[x.id] = x.name; await db.doc('desktop/sysnames').set(cache); } } catch (e) { /* names later */ }
+    }
+    return cache;
+  }
+
   /* ---------- everything, on a timer or from the Sync everything button ---------- */
   const lastRun = { markets: 0, fees: 0 };
   async function syncAll(force) {
@@ -558,6 +609,7 @@
     try {
       if (force || Date.now() - lastRun.markets > MARKET_EVERY - 60000) { say('Reading market prices…'); notes.push(...await syncMarkets()); lastRun.markets = Date.now(); }
       say('Reading wallets…');
+      try { await syncMining(); notes.push('mining'); } catch (e) { notes.push('!mining (' + e.message + ')'); }
       try { const miss = await syncWallet(); notes.push('wallets'); if (miss.length) notes.push('!wallet for ' + miss.join(', ') + ' (click ⚠ Update permissions)'); } catch (e) { notes.push('!wallets (' + e.message + ')'); }
       if (force || Date.now() - lastRun.fees > FEES_EVERY - 60000) { say('Reading job cost indices…'); try { await syncFees(); notes.push('job cost indices'); } catch (e) { notes.push('!job cost indices (' + e.message + ')'); } lastRun.fees = Date.now(); }
     } finally { state.busy = false; }
@@ -694,7 +746,7 @@
       document.body.appendChild(el);
     }
     const list = names.length > 3 ? names.slice(0, 3).join(', ') + ' and ' + (names.length - 3) + ' more' : names.join(', ');
-    el.innerHTML = `<span class="pb-ic" aria-hidden="true">⚠</span><span class="pb-t"><b>${names.length === 1 ? '1 character needs' : names.length + ' characters need'} one more permission</b> · ${list.replace(/</g, '&lt;')} ${names.length === 1 ? 'has' : 'have'} to log in again before the Income page can read ${names.length === 1 ? 'its wallet' : 'their wallets'}.</span>` +
+    el.innerHTML = `<span class="pb-ic" aria-hidden="true">⚠</span><span class="pb-t"><b>${names.length === 1 ? '1 character needs' : names.length + ' characters need'} one more permission</b> · ${list.replace(/</g, '&lt;')} ${names.length === 1 ? 'has' : 'have'} to log in again so the Income page can read ${names.length === 1 ? 'its wallet and mining ledger' : 'their wallets and mining ledgers'}.</span>` +
       `<button type="button" data-perm="go">Update permissions</button><button type="button" data-perm="later" class="pb-later">Later</button>`;
     document.body.style.paddingTop = el.offsetHeight + 'px';
     if (window.ledgerIncome) window.ledgerIncome.place();
@@ -770,6 +822,6 @@
     setInterval(checkUpdate, UPDATE_EVERY);
   }
 
-  window.ledgerEve = { addCharacter, openRelog, sync, syncAll, syncWallet, syncMarkets, syncFees, checkUpdate, removeCharacter, buildHangar };
+  window.ledgerEve = { addCharacter, openRelog, sync, syncAll, syncWallet, syncMining, syncMarkets, syncFees, checkUpdate, removeCharacter, buildHangar };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => setTimeout(start, 300)); else setTimeout(start, 300);
 })();
