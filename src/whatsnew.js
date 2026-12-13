@@ -5,6 +5,9 @@
 (function () {
   'use strict';
   const NOTES = [
+    { v: '0.5.29', items: [
+      '<b>Tighter Build steps.</b> On wide windows the Blueprints and Stage tables keep their columns close together instead of spreading them across the screen.',
+    ] },
     { v: '0.5.28', items: [
       '<b>New menu on the left.</b> Ledger, Income and Ores, plus Sync, Markets and Add character, are all in one place now. The bottom bar keeps your characters, backups and the look.',
       '<b>Projects sit beside the menu</b> and the page uses the full width of the window.',
