@@ -99,6 +99,8 @@ tr.pricier>td:first-child{box-shadow:inset 3px 0 0 var(--warn)}
 .bbp .win{color:var(--done);font-weight:600}
 .stage table td:first-child{min-width:270px}
 /* columns keep a set width and stay next to each other; one column (Details, or the item in later stages) takes any spare room */
+.steps-v{display:grid;gap:16px}
+@media (min-width:1400px){.steps-v>.stage,.steps-v>section.stage{width:80%}}
 .cw-s{width:110px}.cw-m{width:180px}.cw-l{width:240px}.cw-xl{width:290px}
 .stage .name+div{max-width:340px}
 .inputs{display:flex;flex-wrap:wrap;gap:6px 8px}
@@ -638,7 +640,7 @@ function mainView(p,ids){
   const tabs=[['mvb','Make or buy'],['shop','Shopping list'],['rx','Reactions'],['steps','Build steps'],['tree','Breakdown tree'],['fits','Fits'],['picks','Alliance Stock'],['make','What can I make'],['fac','Structures'],['sync','Hangar sync']];
   if(S.tab==='loc')S.tab='steps';
   let body='';
-  if(S.tab==='mvb')body=mvbView(p,P);else if(S.tab==='steps')body=stepsView(p,P);else if(S.tab==='tree')body=treeView(p,P);else if(S.tab==='shop')body=shopView(p,P);else if(S.tab==='loc')body=locView(p,P);else if(S.tab==='rx')body=rxView(p,P);else if(S.tab==='fits')body=fitsTab();else if(S.tab==='picks')body=picksView();else if(S.tab==='make')body=makeView();else if(S.tab==='fac')body=facView();else body=syncView();
+  if(S.tab==='mvb')body=mvbView(p,P);else if(S.tab==='steps')body=`<div class="steps-v">${stepsView(p,P)}</div>`;else if(S.tab==='tree')body=treeView(p,P);else if(S.tab==='shop')body=shopView(p,P);else if(S.tab==='loc')body=locView(p,P);else if(S.tab==='rx')body=rxView(p,P);else if(S.tab==='fits')body=fitsTab();else if(S.tab==='picks')body=picksView();else if(S.tab==='make')body=makeView();else if(S.tab==='fac')body=facView();else body=syncView();
   return head+summaryView(p,P)+pasteHint()+tabBar(tabs)+body;
 }
 
