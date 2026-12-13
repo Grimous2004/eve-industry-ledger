@@ -98,7 +98,7 @@ tr.pricier>td:first-child{box-shadow:inset 3px 0 0 var(--warn)}
 .bbp{display:grid;gap:1px;font:12px var(--mono);color:var(--muted);white-space:nowrap}
 .bbp .win{color:var(--done);font-weight:600}
 .stage table td:first-child{min-width:270px}
-/* the item column takes any spare room, so the other columns keep a set width and stay next to each other */
+/* columns keep a set width and stay next to each other; one column (Details, or the item in later stages) takes any spare room */
 .cw-s{width:110px}.cw-m{width:180px}.cw-l{width:240px}.cw-xl{width:290px}
 .stage .name+div{max-width:340px}
 .inputs{display:flex;flex-wrap:wrap;gap:6px 8px}
@@ -1482,7 +1482,7 @@ function copyStageView(p,P){
   L.sort((a,b)=>a.ord-b.ord||(a.rx-b.rx)||nameOf(a.t).localeCompare(nameOf(b.t)));
   const cnt=k=>L.filter(x=>x.k===k).length,nc=cnt('copy'),sum=[nc?plural(nc,'copy job'):'',cnt('bpo')?cnt('bpo')+' from originals':'',cnt('bpc')?cnt('bpc')+' from copies or formulas you have':'',cnt('need')?cnt('need')+' still needed':''].filter(Boolean).join(' · ');
   return `<section class="stage"><header><h2>Stage 0 · Blueprints</h2><span class="muted">${sum}${nc&&CW?` · copies done ${esc(dayFmt(Math.max(...L.filter(x=>x.k==='copy').map(x=>CW.cpy[x.t].fin))))}`:''}</span></header>
-    <div class="tbl"><table style="min-width:860px"><thead><tr><th style="text-align:left">Blueprint</th><th class="cw-m" style="text-align:left">You have</th><th class="cw-s">Runs needed</th><th class="cw-l" style="text-align:left">Plan</th><th class="cw-l" style="text-align:left">Details</th></tr></thead><tbody>
+    <div class="tbl"><table style="min-width:860px"><thead><tr><th class="cw-xl" style="text-align:left">Blueprint</th><th class="cw-m" style="text-align:left">You have</th><th class="cw-s">Runs needed</th><th class="cw-m" style="text-align:left">Plan</th><th style="text-align:left">Details</th></tr></thead><tbody>
     ${L.map(x=>`<tr><td style="text-align:left"><b>${esc(nameOf(x.t))}</b> <span class="muted" style="font-size:11px">${x.rx?'formula':'blueprint'}</span></td><td style="text-align:left;font-size:12px">${x.have}</td><td class="num">${fmt(x.r.runs)}</td><td style="text-align:left">${x.plan}</td><td style="text-align:left;font-size:12px">${x.det}</td></tr>`).join('')}
     </tbody></table></div>
     <p class="note" style="margin:6px 14px 12px">A copy is only made when a build is split across characters or needs more runs than one copy holds; otherwise the job runs from the original. Copies keep the original’s ME and TE, so the materials don’t change.${L.some(x=>x.k==='copy'||x.k==='bpo')?(off?` <button type="button" class="small ghost" data-act="copybpo" data-v="1">Copy originals when needed</button>`:` <button type="button" class="small ghost" data-act="copybpo" data-v="0">Always build from originals</button>`):''}</p></section>`;}

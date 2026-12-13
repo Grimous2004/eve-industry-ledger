@@ -5,8 +5,8 @@
 (function () {
   'use strict';
   const NOTES = [
-    { v: '0.5.29', items: [
-      '<b>Tighter Build steps.</b> On wide windows the Blueprints and Stage tables keep their columns close together instead of spreading them across the screen.',
+    { v: '0.5.30', items: [
+      '<b>Tighter Build steps.</b> On wide windows the Blueprints and Stage tables keep their columns close together instead of spreading them across the screen. In Stage 0 the Details column gets the spare room, so who builds what fits on one line.',
     ] },
     { v: '0.5.28', items: [
       '<b>New menu on the left.</b> Ledger, Income and Ores, plus Sync, Markets and Add character, are all in one place now. The bottom bar keeps your characters, backups and the look.',
