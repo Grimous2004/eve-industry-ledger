@@ -100,7 +100,8 @@ tr.pricier>td:first-child{box-shadow:inset 3px 0 0 var(--warn)}
 .stage table td:first-child{min-width:270px}
 /* columns keep a set width and stay next to each other; one column (Details, or the item in later stages) takes any spare room */
 .steps-v{display:grid;gap:16px}
-@media (min-width:1400px){.steps-v>.stage,.steps-v>section.stage{width:75%;justify-self:center}}
+/* on wide windows everything beside the project list sits in a centred column 75% wide */
+@media (min-width:1400px){.mainc>*{width:75%;justify-self:center}}
 .cw-s{width:110px}.cw-m{width:180px}.cw-l{width:240px}.cw-xl{width:290px}
 .stage .name+div{max-width:340px}
 .inputs{display:flex;flex-wrap:wrap;gap:6px 8px}
@@ -771,7 +772,7 @@ function fitOnlyNote(p){if(!p||!p.fitOnly)return '';const F=fitExtras(p);
 function headView(p,ids){
   const calcBtn=`<a class="btn" href="${CALC_URL}" target="_blank" rel="noopener">Cost calculator ↗</a>`;
   if(!p)return `<div class="head"><div class="title"><span class="eyebrow">Industry projects</span><h1>Capital Build Ledger</h1></div><div class="controls">${finderView(null)}${calcBtn}</div></div>`;
-  const look=isDraft(S.cur)?`<div class="drop" style="border-color:var(--run);width:100%"><b>Just looking</b><span class="note" style="margin:0;flex:1">This isn’t a project yet: nothing you change here is saved, and it’s not in your project list.</span><button class="primary small" data-act="draft-save">Save as project</button><button class="small ghost" data-act="draft-close">Close</button></div>`:'';
+  const look=isDraft(S.cur)?`<div class="drop" style="border-color:var(--run)"><b>Just looking</b><span class="note" style="margin:0;flex:1">This isn’t a project yet: nothing you change here is saved, and it’s not in your project list.</span><button class="primary small" data-act="draft-save">Save as project</button><button class="small ghost" data-act="draft-close">Close</button></div>`:'';
   const del=isDraft(S.cur)?'':S.confirm==='del'?`<span class="confirm">Delete this project? <button class="small" data-act="del-yes">Delete</button><button class="small ghost" data-act="confirm-no">Keep</button></span>`:`<button class="ghost small" data-act="del">Delete project</button>`;
   return look+`<div class="head">
     <div class="title"><span class="eyebrow">${isDraft(S.cur)?'Just looking':'Industry project'}${p.fitOnly?' · fit only':''}</span><h1>${esc(projTitle(p))}</h1>${fitOnlyNote(p)}${(()=>{if(!p.sawJob&&newJobs(p).length&&S.cur){setTimeout(()=>{if(!S.projects[S.cur].sawJob)updProject({sawJob:true});},0);}

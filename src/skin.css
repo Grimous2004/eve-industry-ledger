@@ -134,6 +134,6 @@ html.skin-on .mainc > .head, html.skin-on .wrap > .head { position: relative; z-
 html.skin-on .stage, html.skin-on .card, html.skin-on .tree, html.skin-on .summary, html.skin-on .drop { position: relative; }
 html.skin-on .stage:focus-within, html.skin-on .card:focus-within, html.skin-on .tree:focus-within, html.skin-on .summary:focus-within, html.skin-on .drop:focus-within,
 html.skin-on .side:focus-within, html.skin-on .head:focus-within, html.skin-on :has(> .combo-list:not([hidden])) { z-index: 30; }
-/* Build steps boxes: about 20% more see-through than other panels, so more of the scene shows through */
-html.skin-on .steps-v > .stage { background: rgb(var(--f-panel) / .69); }
-html.skin-on .steps-v > .stage th { background: rgb(var(--f-surface) / .8); }
+/* boxes on the ledger: about 20% more see-through, so more of the scene shows through */
+html.skin-on .stage, html.skin-on .card, html.skin-on .tree { background: rgb(var(--f-panel) / .69); }
+html.skin-on .stage th, html.skin-on .card th { background: rgb(var(--f-surface) / .8); }

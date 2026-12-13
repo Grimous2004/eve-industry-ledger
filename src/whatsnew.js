@@ -5,8 +5,9 @@
 (function () {
   'use strict';
   const NOTES = [
-    { v: '0.5.33', items: [
-      '<b>Tighter Build steps.</b> On wide windows the Blueprints and Stage tables keep their columns close together instead of spreading them across the screen. In Stage 0 the Details column gets the spare room, so who builds what fits on one line, and the Build steps boxes are narrower and centred on wide screens, and more see-through.',
+    { v: '0.5.34', items: [
+      '<b>Centred, see-through boxes.</b> On wide windows the ledger sits in a centred column, and its boxes are about 20% more see-through so more of the art shows.',
+      '<b>Tighter Build steps.</b> On wide windows the Blueprints and Stage tables keep their columns close together instead of spreading them across the screen. In Stage 0 the Details column gets the spare room, so who builds what fits on one line.',
     ] },
     { v: '0.5.28', items: [
       '<b>New menu on the left.</b> Ledger, Income and Ores, plus Sync, Markets and Add character, are all in one place now. The bottom bar keeps your characters, backups and the look.',
