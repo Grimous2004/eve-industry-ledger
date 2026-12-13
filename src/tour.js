@@ -13,9 +13,9 @@
     { title: 'Welcome to EVE Industry Ledger',
       body: 'This takes about two minutes. It shows you where everything is and what to set up first. You can reopen it any time from <b>Guide</b> in the bottom bar.' },
     { target: '[data-eve="add"]', title: '1. Add your characters',
-      body: 'Click <b>+ Add character</b> and log in on EVE’s own page, once for each character you build with (alts too). The app only <i>reads</i> your hangars, jobs, blueprints, skills, wallets and structure markets; it never sees your password. Each character shows up as a chip here; × removes it.' },
+      body: 'Click <b>+ Add character</b> in the menu and log in on EVE’s own page, once for each character you build with (alts too). The app only <i>reads</i> your hangars, jobs, blueprints, skills, wallets and structure markets; it never sees your password. Each character shows up as a chip in the bottom bar; × removes it.' },
     { target: '[data-eve="sync"]', fallback: '[data-eve="add"]', title: '2. Syncing',
-      body: 'Everything syncs by itself every 30 minutes: stock, running jobs, blueprints, skills, market prices and job cost indices. Press <b>Sync everything</b> when you want it now, for example right after you move stock or finish jobs. Items fitted to ships are never counted as stock.' },
+      body: 'Everything syncs by itself every 30 minutes: stock, running jobs, blueprints, skills, market prices and job cost indices. Press <b>Sync</b> in the menu when you want it now, for example right after you move stock or finish jobs. Items fitted to ships are never counted as stock.' },
     { target: '[data-eve="markets"]', title: '3. Your markets',
       body: 'Pick the station or structure markets you buy and sell at. The corp markets are already in the list. Shopping lists then compare these with Jita and Amarr, freight included.' },
     { target: '[data-act="tab"][data-k="fac"]', before: tab('fac'), title: '4. Your structures',
@@ -23,7 +23,7 @@
     { target: '#bpSearch', title: '5. Look at something to build',
       body: 'Type a ship, module or component here (shorthand like <i>hac</i>, <i>dread</i> or <i>logi</i> works). It opens as <b>Just looking</b>, so you can see costs, skills and blueprints without saving anything. Click <b>Save as project</b> when you decide to build it.' },
     { target: '.side', need: '.side', title: '6. Your projects',
-      body: 'Saved projects live here. Click one to switch. Use the filter box when the list gets long, or <b>‹ Hide</b> to make room.' },
+      body: 'Saved projects live here, right beside the menu. Click one to switch. Below them, <b>Take a look</b> holds what you’re only looking at, and <b>+ Look at something…</b> starts a new look. Use the filter box when the list gets long, or <b>‹ Hide</b> to make room.' },
     { target: '#p-qty', need: '#p-qty', title: '7. Project settings',
       body: 'Set how many to build, add other items to build in the same run (<b>Also build</b>), choose whether ships come fitted, how deep the build chain goes (buy reaction materials or react them yourself) and which prices to use.' },
     { target: '[data-act="tab"][data-k="mvb"]', need: '#p-qty', before: tab('mvb'), title: '8. Make or buy',
@@ -41,9 +41,9 @@
     { target: '[data-act="tab"][data-k="make"]', before: tab('make'), title: '14. What can I make',
       body: 'Everything your characters can build right now from the blueprints and skills they have, with the profit on each. <b>Take a look</b> opens one as Just looking.' },
     { target: '[data-income]', title: '15. Income',
-      body: '<b>◈ Income</b> opens your income page: ISK per hour of ratting, bounties and ESS, every other income source, ship payback and the PLEX Omega planner. It reads your characters’ wallets with every sync; <b>⚒ Industry</b> brings you back here. Characters added before wallets were supported show a ⚠: click <b>⚠ Update permissions</b> to log them in again.' },
+      body: '<b>◈ Income</b> in the menu opens your income page: ISK per hour of ratting, bounties and ESS, every other income source, ship payback and the PLEX Omega planner. It reads your characters’ wallets with every sync; <b>⚒ Ledger</b> brings you back here. Characters added before wallets were supported show a ⚠: click <b>⚠ Update permissions</b> to log them in again.' },
     { target: '[data-page="ore"]', title: '16. Ores',
-      body: '<b>⛏ Ores</b> shows what every asteroid ore is worth: refined into minerals at your refining yield, sold as raw ore, or sold compressed, with live Jita or Amarr prices that refresh every hour. Click a mineral column to find the best ore for it.' },
+      body: '<b>⛏ Ores</b> in the menu shows what every asteroid ore is worth: refined into minerals at your refining yield, sold as raw ore, or sold compressed, with live Jita or Amarr prices that refresh every hour. Click a mineral column to find the best ore for it.' },
     { target: '[data-d="export"]', title: '17. Backups',
       body: 'Your projects and settings are saved on this PC only. <b>Export backup</b> saves them to a file you can keep or move to another computer; <b>Import backup</b> loads one back.' },
     { title: 'You’re set',
@@ -51,10 +51,14 @@
   ];
 
   // shown once to people who already went through the guide, when something new arrives
-  const NEWS_KEY = 'ledger-tour-news', NEWS_ID = 'ores';
+  const NEWS_KEY = 'ledger-tour-news', NEWS_ID = 'menu';
   const NEWS = [
+    { target: '#desk-nav', title: 'New: the menu on the left',
+      body: 'Everything you open or do often is here now: <b>Ledger</b>, <b>Income</b> and <b>Ores</b>, plus <b>Sync</b>, <b>Markets</b> and <b>Add character</b>. Your characters, backups and the look stay in the bottom bar.' },
+    { target: '.side', need: '.side', title: 'Projects and Take a look',
+      body: 'Your projects sit right beside the menu. Under <b>Take a look</b> is anything you’re only looking at; <b>+ Look at something…</b> starts a new look without making a project.' },
     { target: '[data-page="ore"]', title: 'New: Ores', last: true,
-      body: '<b>⛏ Ores</b> shows what every asteroid ore is worth: refined at your refining yield, sold raw, or sold compressed, with live Jita or Amarr prices. Click a mineral column to rank ores by it; <b>⚒ Industry</b> brings you back.' },
+      body: '<b>⛏ Ores</b> shows what every asteroid ore is worth: refined at your refining yield, sold raw, or sold compressed, with live Jita or Amarr prices. Click a mineral column to rank ores by it.' },
   ];
   let LIST = STEPS;
   let i = 0, open = false, el, ring, card, timer, homeTab = null;
@@ -155,12 +159,12 @@
     const wait = setInterval(() => {
       if (!addButton()) return;
       let done = false, news = NEWS_ID; try { done = localStorage.getItem(KEY) === '1'; news = localStorage.getItem(NEWS_KEY); } catch (e) { done = true; }
-      if (done && news === NEWS_ID) { clearInterval(wait); return; }
+      if (done) { clearInterval(wait); return; }   // after the first run, the "What's new" window offers the news instead
       // wait until the app has loaded and isn't locked behind the corporation check
       const locked = visible('#desk-lock'), ready = $('[data-eve="add"]') && $('.tabs') && $('[data-income]');
       if (!locked && ready) { clearInterval(wait); setTimeout(() => start(done ? NEWS : STEPS), 600); }
     }, 700);
   }
-  window.ledgerTour = { start };
+  window.ledgerTour = { start, news: () => start(NEWS) };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
 })();

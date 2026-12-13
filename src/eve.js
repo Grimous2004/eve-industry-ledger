@@ -791,11 +791,9 @@
     const a = await authDoc(), cs = Object.values(a.chars);
     const nRelog = cs.filter(needsRelog).length;
     permBanner(cs.filter(needsRelog).map((c) => c.name));
+    if (window.ledgerNav) window.ledgerNav.update({ busy: state.busy, chars: cs.length });   // Add character, Markets and Sync live in the menu on the left
     el.innerHTML = (nRelog ? `<button type="button" data-eve="relog" class="dk-relog" title="Some characters need logging in again to allow wallet access">⚠ Update permissions (${nRelog})</button>` : '') +
       (cs.length ? cs.map((c) => `<span class="dk-chip${needsRelog(c) ? ' dk-old' : ''}"${needsRelog(c) ? ' title="Needs logging in again for the new wallet permission"' : ''}>${needsRelog(c) ? '⚠ ' : ''}${c.name.replace(/</g, '&lt;')}<button type="button" data-eve="rm" data-id="${c.id}" title="Remove ${c.name.replace(/"/g, '')}">×</button></span>`).join('') : '') +
-      `<button type="button" data-eve="add">+ Add character</button>` +
-      `<button type="button" data-eve="markets" title="Pick the station or structure markets you buy and sell at">Markets…</button>` +
-      (cs.length ? `<button type="button" data-eve="sync" ${state.busy ? 'disabled' : ''} title="Stock, jobs, blueprints, skills, market prices and job cost indices, all now">${state.busy ? 'Syncing…' : '↻ Sync everything'}</button>` : '') +
       `<span class="dk-msg" title="${(state.msg || '').replace(/"/g, '')}">${(state.msg || (state.last ? 'Last sync ' + new Date(state.last).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : '')).replace(/</g, '&lt;')}</span>`;
   }
 
@@ -811,7 +809,7 @@
         '#desk-mk{position:fixed;right:12px;bottom:40px;z-index:60;width:min(440px,calc(100vw - 24px));background:var(--panel,#151d24);color:var(--fg,#dbe4ea);border:1px solid var(--line,#2a3743);border-radius:10px;padding:12px 14px;box-shadow:0 12px 32px rgba(0,0,0,.35);font:13px/1.45 system-ui,sans-serif}' +
         '#desk-mk .mk-h{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}#desk-mk .mk-h button{border:0;background:none;color:inherit;font-size:18px;cursor:pointer}' +
         '#desk-mk p{margin:4px 0 10px;color:var(--muted,#8597a6)}#desk-mk label{display:grid;gap:4px;margin-bottom:10px;font-weight:600}#desk-mk .mk-note{font-size:12px}' +
-        '#desk-relog{position:fixed;left:12px;bottom:40px;z-index:61;width:min(420px,calc(100vw - 24px));background:var(--panel,#151d24);color:var(--fg,#dbe4ea);border:1px solid #e8a33d;border-radius:10px;padding:12px 14px;box-shadow:0 12px 32px rgba(0,0,0,.35);font:13px/1.45 system-ui,sans-serif;display:grid;gap:8px}' +
+        '#desk-relog{position:fixed;left:calc(var(--nav-w,0px) + 12px);bottom:40px;z-index:61;width:min(420px,calc(100vw - 24px));background:var(--panel,#151d24);color:var(--fg,#dbe4ea);border:1px solid #e8a33d;border-radius:10px;padding:12px 14px;box-shadow:0 12px 32px rgba(0,0,0,.35);font:13px/1.45 system-ui,sans-serif;display:grid;gap:8px}' +
         '#desk-relog .mk-h{display:flex;justify-content:space-between;align-items:center}#desk-relog .mk-h button{border:0;background:none;color:inherit;font-size:18px;cursor:pointer}#desk-relog p{margin:0;color:var(--muted,#8597a6)}#desk-relog .mk-note{font-size:12px}' +
         '#desk-relog .rl-btn{text-align:left;padding:8px 10px;border-radius:6px;border:1px solid var(--accent,#5fb4d9);background:var(--panel2,#1b252e);color:inherit;font:inherit;cursor:pointer}#desk-relog .rl-btn:disabled{opacity:.5;cursor:wait}#desk-relog .rl-done{padding:4px 10px;color:var(--done,#5cc48a)}' +
         '.dk-relog{border-color:#e8a33d!important;background:#e8a33d!important;color:#1a1206!important;font-weight:700;animation:dkPulse 1.6s ease-in-out infinite}.dk-chip.dk-old{border-color:#e8a33d;background:rgba(232,163,61,.15);color:#f0b95a;font-weight:600}' +
@@ -856,6 +854,6 @@
     setInterval(checkUpdate, UPDATE_EVERY);
   }
 
-  window.ledgerEve = { orePrices, addCharacter, openRelog, sync, syncAll, syncWallet, syncMining, syncMarkets, syncFees, checkUpdate, removeCharacter, buildHangar };
+  window.ledgerEve = { orePrices, openMarkets, isBusy: () => state.busy, addCharacter, openRelog, sync, syncAll, syncWallet, syncMining, syncMarkets, syncFees, checkUpdate, removeCharacter, buildHangar };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => setTimeout(start, 300)); else setTimeout(start, 300);
 })();

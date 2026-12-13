@@ -1,0 +1,77 @@
+/* "What's new": after the app updates itself, a window lists what changed since the version you last ran.
+ * Shown once per update. First-time users get the getting-started guide instead.
+ * Add an entry to NOTES for every version that goes out (newest first).
+ */
+(function () {
+  'use strict';
+  const NOTES = [
+    { v: '0.5.28', items: [
+      '<b>New menu on the left.</b> Ledger, Income and Ores, plus Sync, Markets and Add character, are all in one place now. The bottom bar keeps your characters, backups and the look.',
+      '<b>Projects sit beside the menu</b> and the page uses the full width of the window.',
+      '<b>Take a look</b> has its own spot under your projects, with <b>+ Look at something…</b> to look at a build without making it a project.',
+      '<b>What’s new</b>: this window, shown once after each update.',
+    ] },
+    { v: '0.5.27', items: [
+      '<b>⛏ Ores</b>: every asteroid ore with what it’s worth refined at your refining yield, sold raw or sold compressed, using live Jita or Amarr prices that refresh every hour. Gold marks the best way to sell each one; click a mineral column to find the best ore for it.',
+    ] },
+  ];
+  const KEY = 'ledger-seen-version', BEFORE = '0.5.26';   // the last version without this window
+
+  const cmp = (a, b) => { const x = String(a).split('.').map(Number), y = String(b).split('.').map(Number); for (let i = 0; i < 3; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) - (y[i] || 0); return 0; };
+  const get = (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } };
+  const set = (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* private window */ } };
+
+  async function version() {
+    try { const T = window.__TAURI__; if (T && T.app && T.app.getVersion) return await T.app.getVersion(); } catch (e) { /* not in the app */ }
+    const el = document.getElementById('desk-ver'); return el ? el.textContent.replace(/^v/, '') : null;
+  }
+
+  function css() {
+    const s = document.createElement('style');
+    s.textContent = '#whatsnew{position:fixed;inset:0;z-index:95;display:grid;place-items:center;background:rgba(0,0,0,.55);padding:16px}' +
+      '#whatsnew .wn{width:min(520px,100%);max-height:calc(100vh - 32px);overflow-y:auto;background:var(--panel,#151d24);color:var(--fg,#dbe4ea);border:1px solid var(--accent,#5fb4d9);border-radius:12px;padding:20px 22px;box-shadow:0 18px 50px rgba(0,0,0,.5);font:14px/1.55 var(--body,system-ui,sans-serif)}' +
+      '#whatsnew .wn-e{font:600 11px var(--display,system-ui);letter-spacing:.14em;text-transform:uppercase;color:var(--accent,#5fb4d9)}' +
+      '#whatsnew h2{margin:4px 0 12px;font:700 22px var(--display,system-ui)}#whatsnew h3{margin:14px 0 4px;font:600 13px var(--mono,monospace);color:var(--muted,#8597a6)}' +
+      '#whatsnew ul{margin:0;padding-left:20px;display:grid;gap:6px}#whatsnew .wn-f{display:flex;justify-content:flex-end;gap:8px;margin-top:18px}' +
+      '#whatsnew button{font:600 14px var(--body,system-ui);padding:7px 16px;border-radius:8px;border:1px solid var(--line,#2a3743);background:var(--panel2,#1b252e);color:inherit;cursor:pointer}' +
+      '#whatsnew button.pri{background:var(--accent,#5fb4d9);border-color:var(--accent,#5fb4d9);color:var(--accent-ink,#06141c)}';
+    document.head.appendChild(s);
+  }
+
+  function show(v, list) {
+    css();
+    const el = document.createElement('div'); el.id = 'whatsnew'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-labelledby', 'wn-h');
+    el.innerHTML = `<div class="wn"><div class="wn-e">Updated to v${v}</div><h2 id="wn-h">What’s new</h2>` +
+      list.map((n) => (list.length > 1 ? `<h3>v${n.v}</h3>` : '') + `<ul>${n.items.map((t) => `<li>${t}</li>`).join('')}</ul>`).join('') +
+      `<div class="wn-f">${window.ledgerTour && window.ledgerTour.news ? '<button type="button" data-wn="tour">Show me around</button>' : ''}<button type="button" class="pri" data-wn="ok">Got it</button></div></div>`;
+    const close = () => { el.remove(); removeEventListener('keydown', esc); set(KEY, v); };
+    const esc = (e) => { if (e.key === 'Escape') close(); };
+    el.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-wn]');
+      if (!b) { if (e.target === el) close(); return; }
+      close();
+      if (b.dataset.wn === 'tour') setTimeout(() => window.ledgerTour.news(), 300);
+    });
+    addEventListener('keydown', esc);
+    document.body.appendChild(el);
+    el.querySelector('.pri').focus();
+  }
+
+  async function boot() {
+    const v = await version(); if (!v) return;
+    const seen = get(KEY);
+    if (!seen && get('ledger-tour-done') !== '1') { set(KEY, v); return; }   // first run: the guide covers everything
+    const since = seen || BEFORE;
+    if (cmp(v, since) <= 0) { if (!seen) set(KEY, v); return; }
+    const list = NOTES.filter((n) => cmp(n.v, since) > 0 && cmp(n.v, v) <= 0);
+    if (!list.length) { set(KEY, v); return; }
+    // wait until the app is loaded and not behind the corporation check
+    const t = setInterval(() => {
+      const lock = document.getElementById('desk-lock'), locked = lock && lock.offsetParent !== null;
+      if (locked || !document.querySelector('.tabs') || document.getElementById('tour')) return;
+      clearInterval(t); show(v, list);
+    }, 800);
+  }
+  window.ledgerWhatsNew = { show: async () => { const v = await version(); show(v || '', NOTES.slice(0, 1)); } };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => setTimeout(boot, 1500)); else setTimeout(boot, 1500);
+})();
