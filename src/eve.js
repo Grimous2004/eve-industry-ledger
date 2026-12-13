@@ -598,6 +598,40 @@
     return cache;
   }
 
+  /* ---------- Ore prices for the Ores page: minerals, raw and compressed ore, live from Jita and Amarr ----------
+     Names are turned into type IDs once through ESI (kept in desktop/oreids); prices come from Fuzzwork's
+     station aggregates and are kept for an hour in desktop/oreprices so opening the page is instant. */
+  async function orePrices(list, force) {
+    const want = [...new Set(list || [])];
+    const ids = (await getDoc('desktop/oreids')) || {};
+    const need = want.filter((n) => !(n in ids));
+    for (let i = 0; i < need.length; i += 400) {
+      const part = need.slice(i, i + 400);
+      try {
+        const r = await httpFetch(ESI + '/universe/ids/', { method: 'POST', headers: { 'User-Agent': UA, 'Content-Type': 'application/json' }, body: JSON.stringify(part) });
+        if (!r.ok) continue;
+        const j = await r.json(), got = {};
+        for (const x of j.inventory_types || []) got[x.name.toLowerCase()] = x.id;
+        for (const n of part) ids[n] = got[n.toLowerCase()] || 0;   // 0 = no such item, don't ask again
+      } catch (e) { /* try again next time */ }
+    }
+    if (need.length) await db.doc('desktop/oreids').set(ids);
+    const prev = (await getDoc('desktop/oreprices')) || {};
+    const tids = want.map((n) => ids[n]).filter(Boolean).map(String);
+    const fresh = prev.at && Date.now() - Date.parse(prev.at) < MARKET_EVERY && tids.every((t) => prev.jita && t in prev.jita);
+    if (fresh && !force) return { ids, ...prev };
+    const pack = (agg) => { const o = {}; for (const [t, v] of Object.entries(agg)) o[t] = [+v.sell.min || 0, +v.buy.max || 0, Math.round(+v.sell.volume || 0), Math.round(+v.buy.volume || 0)]; return o; };
+    try {
+      const [J, A] = await Promise.all([fuzz(60003760, tids), fuzz(60008494, tids)]);
+      const out = { at: new Date().toISOString(), jita: pack(J), amarr: pack(A) };
+      await db.doc('desktop/oreprices').set(out);
+      return { ids, ...out };
+    } catch (e) {
+      if (prev.at) return { ids, ...prev, error: e.message };
+      throw e;
+    }
+  }
+
   /* ---------- everything, on a timer or from the Sync everything button ---------- */
   const lastRun = { markets: 0, fees: 0 };
   async function syncAll(force) {
@@ -727,7 +761,7 @@
       else if (n.title && /HY-RWO|UALX-3/.test(n.title)) n.title = relabelText(n.title);
     }
   }
-  new MutationObserver((ms) => { if (!LBL.length) return; for (const m of ms) for (const n of m.addedNodes) if (n.nodeType === 1 && !['desk-bar', 'desk-mk', 'desk-lock', 'tour', 'desk-skin', 'desk-income'].includes(n.id) && !(n.closest && n.closest('#desk-mk,#desk-bar'))) relabel(n); else if (n.nodeType === 3 && /HY-RWO|UALX-3/.test(n.nodeValue)) n.nodeValue = relabelText(n.nodeValue); })
+  new MutationObserver((ms) => { if (!LBL.length) return; for (const m of ms) for (const n of m.addedNodes) if (n.nodeType === 1 && !['desk-bar', 'desk-mk', 'desk-lock', 'tour', 'desk-skin', 'desk-income', 'desk-ore'].includes(n.id) && !(n.closest && n.closest('#desk-mk,#desk-bar'))) relabel(n); else if (n.nodeType === 3 && /HY-RWO|UALX-3/.test(n.nodeValue)) n.nodeValue = relabelText(n.nodeValue); })
     .observe(document.documentElement, { childList: true, subtree: true });
 
   /* ---------- the Characters strip in the bottom bar ---------- */
@@ -822,6 +856,6 @@
     setInterval(checkUpdate, UPDATE_EVERY);
   }
 
-  window.ledgerEve = { addCharacter, openRelog, sync, syncAll, syncWallet, syncMining, syncMarkets, syncFees, checkUpdate, removeCharacter, buildHangar };
+  window.ledgerEve = { orePrices, addCharacter, openRelog, sync, syncAll, syncWallet, syncMining, syncMarkets, syncFees, checkUpdate, removeCharacter, buildHangar };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => setTimeout(start, 300)); else setTimeout(start, 300);
 })();

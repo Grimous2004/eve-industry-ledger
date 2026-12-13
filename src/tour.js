@@ -42,19 +42,19 @@
       body: 'Everything your characters can build right now from the blueprints and skills they have, with the profit on each. <b>Take a look</b> opens one as Just looking.' },
     { target: '[data-income]', title: '15. Income',
       body: '<b>◈ Income</b> opens your income page: ISK per hour of ratting, bounties and ESS, every other income source, ship payback and the PLEX Omega planner. It reads your characters’ wallets with every sync; <b>⚒ Industry</b> brings you back here. Characters added before wallets were supported show a ⚠: click <b>⚠ Update permissions</b> to log them in again.' },
-    { target: '[data-d="export"]', title: '16. Backups',
+    { target: '[data-page="ore"]', title: '16. Ores',
+      body: '<b>⛏ Ores</b> shows what every asteroid ore is worth: refined into minerals at your refining yield, sold as raw ore, or sold compressed, with live Jita or Amarr prices that refresh every hour. Click a mineral column to find the best ore for it.' },
+    { target: '[data-d="export"]', title: '17. Backups',
       body: 'Your projects and settings are saved on this PC only. <b>Export backup</b> saves them to a file you can keep or move to another computer; <b>Import backup</b> loads one back.' },
     { title: 'You’re set',
       body: 'Add your characters, set up your structures, then search for something to build. The app updates itself. Questions or ideas? Ask Grimous.', last: true },
   ];
 
   // shown once to people who already went through the guide, when something new arrives
-  const NEWS_KEY = 'ledger-tour-news', NEWS_ID = 'income';
+  const NEWS_KEY = 'ledger-tour-news', NEWS_ID = 'ores';
   const NEWS = [
-    { target: '[data-income]', title: 'New: Income',
-      body: '<b>◈ Income</b> opens your income page: ISK per hour of ratting, bounties and ESS, every other income source, ship payback and the PLEX Omega planner. <b>⚒ Industry</b> brings you back.' },
-    { target: '[data-eve="relog"]', fallback: '[data-eve="add"]', title: 'Let the app read your wallets', last: true,
-      body: 'The Income page needs one more permission. Click <b>⚠ Update permissions</b>: it lists the characters that need it, and you log each one in again with a click. Characters with the ⚠ mark are the ones still to do.' },
+    { target: '[data-page="ore"]', title: 'New: Ores', last: true,
+      body: '<b>⛏ Ores</b> shows what every asteroid ore is worth: refined at your refining yield, sold raw, or sold compressed, with live Jita or Amarr prices. Click a mineral column to rank ores by it; <b>⚒ Industry</b> brings you back.' },
   ];
   let LIST = STEPS;
   let i = 0, open = false, el, ring, card, timer, homeTab = null;

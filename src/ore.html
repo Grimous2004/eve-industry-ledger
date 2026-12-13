@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ores</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* The Ores page of the ledger: every asteroid ore with what it's worth refined, sold raw or sold compressed,
+   at live Jita or Amarr prices. Same deep-space HUD as the Income page, with the reprocessing art behind it. */
+:root{color-scheme:dark;--bg:#0a1016;--pn:#111a22;--pn2:#16212b;--ink:#dde6ec;--mut:#8a9cab;--ln:#243340;--ac:#5cc48a;--gold:#e8b84a;--cy:#5fb4d9;
+  --display:"Chakra Petch",ui-sans-serif,system-ui,sans-serif;--body:"IBM Plex Sans",ui-sans-serif,system-ui,sans-serif;--mono:"IBM Plex Mono",ui-monospace,Menlo,monospace}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 var(--body);overflow-x:clip;position:relative;isolation:isolate}
+body::before{content:"";position:fixed;inset:0;z-index:-2;pointer-events:none;
+  background:radial-gradient(ellipse at 85% 6%,rgba(232,184,74,.14),transparent 45%),linear-gradient(180deg,rgba(10,16,22,.5) 0%,rgba(10,16,22,.8) 50%,rgba(10,16,22,.94) 100%),url("skin/reprocessing.jpg") center 30%/cover no-repeat}
+h1,h2{font-family:var(--display);line-height:1.05;margin:0}
+.wrap{max-width:1500px;margin:0 auto;padding:0 max(2vw,16px)}
+input,select,button{font:inherit;font-size:15px;color:var(--ink)}
+.scroll{overflow:auto;max-height:calc(100vh - 120px)}
+.num{font-family:var(--mono);font-variant-numeric:tabular-nums}
+.seg{display:inline-flex;border:1px solid var(--ln);border-radius:8px;overflow:hidden}
+.seg button{border:0;border-right:1px solid var(--ln);background:var(--pn);color:var(--mut);padding:0 14px;min-height:40px;font:600 14px var(--display);cursor:pointer}
+.seg button:last-child{border-right:0}.seg button[aria-pressed=true]{background:var(--cy);color:#04121a}
+button.btn{background:var(--pn2);border:1px solid var(--ln);border-radius:8px;padding:0 14px;min-height:40px;cursor:pointer;font-weight:600}
+button.btn:hover{border-color:var(--cy)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{padding:24px 0 16px}
+header h1{font-size:clamp(30px,4.4vw,44px);font-weight:700}
+header p{margin:6px 0 0;color:var(--mut);max-width:75ch}
+.top{display:flex;flex-wrap:wrap;gap:14px 24px;align-items:flex-end;justify-content:space-between}
+.mk{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+#status{margin-top:10px}#status.err{color:#e07a5f}
+#best{margin-top:14px;font-size:17px}
+#best b{color:var(--ac)}
+</style>
+<header class="wrap">
+<div class="top">
+<div><h1>Ores</h1>
+<p>Every asteroid ore in New Eden: minerals per m³ of uncompressed ore, and what that ore is worth refined, sold raw or sold compressed.</p></div>
+<div class="mk">
+  <div class="seg" id="mkt"><button type="button" data-v="jita" aria-pressed="true">Jita</button><button type="button" data-v="amarr" aria-pressed="false">Amarr</button></div>
+  <div class="seg" id="side"><button type="button" data-v="0" aria-pressed="true" title="What it costs to buy now (lowest sell order)">Sell price</button><button type="button" data-v="1" aria-pressed="false" title="What you get selling now (highest buy order)">Buy price</button></div>
+  <button type="button" class="btn" id="refresh">Refresh prices</button>
+</div>
+</div>
+<p id="status" class="small"></p>
+<div id="best"></div>
+</header>
+
+<style>
+.ctl{backdrop-filter:blur(6px);display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:14px;background:var(--pn);border:1px solid var(--ln);border-radius:10px;padding:16px;margin-bottom:16px}
+.ctl label{display:block;font-size:13px;color:var(--mut);margin-bottom:4px;font-weight:600}
+.ctl input[type=text],.ctl input[type=number],.ctl select{width:100%;min-height:44px;padding:8px 10px;border:1px solid var(--ln);border-radius:6px;background:var(--pn2)}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{min-height:36px;padding:4px 12px;border-radius:18px;border:1px solid var(--ln);background:var(--pn2);cursor:pointer;font-size:14px}
+.chip[aria-pressed=true]{background:var(--ac);border-color:var(--ac);color:#07130a;font-weight:600}
+.tog{display:flex;align-items:center;gap:8px;min-height:36px;cursor:pointer;font-size:14px}
+.tog input{width:20px;height:20px;accent-color:var(--ac)}
+.prices{display:grid;grid-template-columns:repeat(auto-fit,minmax(118px,1fr));gap:8px}
+.prices input{min-height:40px!important}
+details summary{cursor:pointer;font-weight:600;min-height:36px;display:flex;align-items:center}
+.small{font-size:13px;color:var(--mut)}
+button.lnk{background:none;border:0;color:var(--ac);cursor:pointer;padding:6px 0;font-size:14px;font-weight:600}
+:focus-visible{outline:2px solid var(--ac);outline-offset:2px}
+</style>
+<section class="wrap">
+<div class="ctl">
+  <div><label for="amt">Amount (m³)</label><input id="amt" type="number" min="0" step="any" value="1"></div>
+  <div><label for="yld">Refining yield (%)</label><input id="yld" type="number" min="0" max="100" step="any" value="100"></div>
+  <div><label for="q">Search ore</label><input id="q" type="text" placeholder="e.g. Ueganite"></div>
+  <div><label for="sort">Sort by</label><select id="sort"><option value="v">Refined value (high first)</option><option value="d">Default grouping</option><option value="n">Name</option><option value="m0">Most Tritanium</option><option value="m1">Most Pyerite</option><option value="m2">Most Mexallon</option><option value="m3">Most Isogen</option><option value="m4">Most Nocxium</option><option value="m5">Most Zydrine</option><option value="m6">Most Megacyte</option><option value="m7">Most Morphite</option></select></div>
+  <div style="grid-column:1/-1"><label>Show ores found in</label><div class="chips" id="chips"></div></div>
+  <div style="grid-column:1/-1;display:flex;flex-wrap:wrap;gap:4px 22px">
+    <label class="tog"><input type="checkbox" id="grades" checked> Show improved grades</label>
+    <label class="tog"><input type="checkbox" id="pm"> Show ISK/m³ of each mineral instead of units</label>
+  </div>
+  <details style="grid-column:1/-1">
+    <summary>Mineral prices (ISK per unit)</summary>
+    <div class="prices" id="prices"></div>
+    <p class="small" style="margin:8px 0 0">Live prices fill in on their own. Type a price to use your own instead (marked ✎); it stays until you click <button class="lnk" id="reset">Use live prices</button>. Crystalline items with no market price count as 0.</p>
+  </details>
+</div>
+</section>
+
+<style>
+.tw{background:rgba(17,26,34,.92);border:1px solid var(--ln);border-radius:10px;margin-bottom:24px}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
+th,td{padding:5px 10px;border-bottom:1px solid var(--ln);text-align:center;white-space:nowrap}
+thead th{position:sticky;top:0;background:var(--pn2);z-index:2;font-size:14px;vertical-align:bottom}
+thead th small{display:block;font-weight:400;color:var(--mut);font-size:12px}
+th:first-child,td:first-child{text-align:left;position:sticky;left:0;background:var(--pn);z-index:1}
+thead th:first-child{z-index:3;background:var(--pn2)}
+td.nm b{font-size:15px}
+td.nm small{color:var(--mut);font-size:12px;margin-left:4px}
+.ln{display:block;line-height:1.45}
+.g{color:var(--mut);font-size:13px}
+td.v{font-weight:600;text-align:right}
+td.loc{font-size:13px;color:var(--mut);white-space:normal;min-width:150px;text-align:left}
+.tag{display:inline-block;padding:1px 7px;border-radius:4px;font-size:12px;font-weight:600;margin:1px 2px 1px 0;background:var(--pn2);border:1px solid var(--ln);color:var(--ink)}
+tr.grp td{background:var(--pn2);font-family:var(--display);font-weight:700;font-size:15px;color:var(--mut);padding:8px 10px}
+.dash{color:var(--mut)}
+thead th button{all:unset;cursor:pointer;display:block;padding:4px 6px;border-radius:6px;min-height:36px}
+thead th button:hover{background:var(--ln)}
+thead th button:focus-visible{outline:2px solid var(--ac)}
+thead th.on button{background:var(--ac);color:#07130a}
+thead th.on small{color:inherit;opacity:.85}
+td.v.best{color:var(--gold);box-shadow:inset 0 -2px 0 var(--gold)}
+td.on{box-shadow:inset 2px 0 0 var(--ac),inset -2px 0 0 var(--ac)}
+</style>
+<section class="wrap">
+<div class="tw scroll"><table id="t"><thead></thead><tbody></tbody></table></div>
+<p class="small" style="margin:-12px 0 32px">Green cells mark the best source of each mineral among the ores shown; darker means closer to the best. In the three value columns, gold marks the best way to sell each ore. Raw and compressed values are for the plain ore (1 compressed unit = 1 ore unit) and leave out the refining yield. Yields are base reprocessing per 100 units (EVE Ref / EVE University). Prismaticite isn't listed because its normal refine output is random. Locations are a rough guide.</p>
+</section>
+
+<script>
+{
+const M=[["Tritanium",3.93],["Pyerite",15.44],["Mexallon",60.08],["Isogen",202.60],["Nocxium",799.90],["Zydrine",958.90],["Megacyte",1975.0],["Morphite",18200]];
+const C=[["Cr. Raspite",0],["Cr. Polycrase",0],["Cr. Moissanite",0],["Cr. Kangite",0]];  // shown short; looked up by their full names
+const G4=[5,10,15],G3=[5,10],G0=[];
+// name, m3/unit, yield per 100 units [T,P,Mx,I,N,Z,Mg,Mo], grades, group, locations, crystalline index
+const O=[
+["Veldspar",.1,[400],G4,"Standard",["High","Low","WH"]],
+["Scordite",.15,[150,110],G4,"Standard",["High","Low"]],
+["Pyroxeres",.3,[0,90,30],G4,"Standard",["High","Low","Null","WH"]],
+["Plagioclase",.35,[175,0,70],G4,"Standard",["High","Low"]],
+["Omber",.6,[0,90,0,75],G4,"Standard",["High","Low","WH"]],
+["Kernite",1.2,[0,0,60,120],G4,"Standard",["High","Low","Null","WH"]],
+["Jaspet",2,[0,0,150,0,50],G4,"Standard",["Low","Null","WH"]],
+["Hemorphite",3,[0,0,0,240,90],G4,"Standard",["Low","Null","WH"]],
+["Hedbergite",3,[0,450,0,0,120],G4,"Standard",["Low","Null","WH"]],
+["Gneiss",5,[0,2000,1500,800],G4,"Standard",["Low","Null","WH"]],
+["Dark Ochre",8,[0,0,1360,1200,320],G4,"Standard",["Low","Null"]],
+["Crokite",16,[0,800,2000,0,800],G4,"Standard",["Low","Null"]],
+["Spodumain",16,[48000,0,0,1000,160,80,40],G4,"Standard",["Null","WH"]],
+["Bistot",16,[0,3200,1200,0,0,160],G4,"Standard",["Null","WH"]],
+["Arkonor",16,[0,3200,1200,0,0,0,120],G4,"Standard",["Null","WH"]],
+["Mercoxit",40,[0,0,0,0,0,0,0,140],G3,"Standard",["Null"]],
+["Kylixium",1.2,[300,200,550],G4,"Equinox (Sov-Hub)",["Sov-Hub"]],
+["Griemeer",.8,[250,0,0,80],G4,"Equinox (Sov-Hub)",["Sov-Hub"]],
+["Nocxite",4,[900,150,0,0,105],G4,"Equinox (Sov-Hub)",["Sov-Hub"]],
+["Hezorime",5,[2000,0,0,120,0,60],G4,"Equinox (Sov-Hub)",["Sov-Hub"]],
+["Ueganite",5,[800,0,0,0,0,0,40],G4,"Equinox (Sov-Hub)",["Sov-Hub"]],
+["Mordunium",.1,[0,97],G4,"A0-star rare ores",["A0"]],
+["Ytirium",.6,[0,0,0,240],G4,"A0-star rare ores",["A0"]],
+["Eifyrium",16,[0,0,0,0,0,266],G4,"A0-star rare ores",["A0"]],
+["Ducinium",16,[0,0,0,0,0,0,170],G4,"A0-star rare ores",["A0"]],
+["Bezdnacine",16,[40000,0,0,4800,0,0,128],G3,"Triglavian",["Pochven"]],
+["Rakovene",16,[40000,0,0,3200,0,200],G3,"Triglavian",["Pochven"]],
+["Talassonite",16,[40000,0,0,0,960,0,32],G3,"Triglavian",["Pochven"]],
+["Raspite X-Grade",1,[1000,750],G0,"Empire ores (Cradle of War)",["Bulwark"],0],
+["Polycrase X-Grade",1,[1000,750],G0,"Empire ores (Cradle of War)",["Bulwark"],1],
+["Moissanite X-Grade",1,[1000,750],G0,"Empire ores (Cradle of War)",["Bulwark"],2],
+["Kangite X-Grade",1,[1000,750],G0,"Empire ores (Cradle of War)",["Bulwark"],3]];
+const LOC=[["High","High-sec"],["Low","Low-sec"],["Null","Null-sec"],["WH","Wormhole"],["Sov-Hub","Sov-Hub"],["A0","A0 stars"],["Pochven","Pochven"],["Bulwark","Bulwark (HS)"]];
+const GN=["II-Grade","III-Grade","IV-Grade"];
+const CRN=["Crystalline Raspite","Crystalline Polycrase","Crystalline Moissanite","Crystalline Kangite"];
+const $=s=>document.querySelector(s);
+// settings stay on this PC; prices you type are kept as overrides on top of the live ones
+const S={mk:"jita",side:0,amt:1,yld:100,own:{},loc:LOC.map(l=>l[0])};
+try{const s=JSON.parse(localStorage.getItem("oreLedger")||"null");if(s)Object.assign(S,s)}catch(e){}
+const save=()=>{try{localStorage.setItem("oreLedger",JSON.stringify(S))}catch(e){}};
+let LIVE=null; // {ids:{name:id}, at, jita:{id:[sell,buy,sv,bv]}, amarr:{...}}
+const f=(n,d)=>n.toLocaleString("en-US",{minimumFractionDigits:d,maximumFractionDigits:d});
+const fv=n=>n>=1e9?f(n/1e9,2)+"b":n>=1e6?f(n/1e6,2)+"m":n>=1e3?f(n/1e3,2)+"k":f(n,2);
+const live=n=>{if(!LIVE)return null;const id=LIVE.ids&&LIVE.ids[n];const r=id&&LIVE[S.mk]&&LIVE[S.mk][id];return r&&r[S.side]>0?r[S.side]:null};
+const key=(k,i)=>k+i;
+const price=(k,i)=>{const o=S.own[key(k,i)];if(o!=null)return o;const n=k==="p"?M[i][0]:CRN[i];const v=live(n);return v!=null?v:(k==="p"?M[i][1]:C[i][1])};
+const oreP=n=>live(n);
+
+// price inputs
+$("#prices").innerHTML=M.map((m,i)=>`<div><label for="p${i}">${m[0]} <span id="pm${i}"></span></label><input type="number" step="any" min="0" id="p${i}" data-k="p" data-i="${i}"></div>`).join("")+C.map((c,i)=>`<div><label for="c${i}">${c[0]} <span id="cm${i}"></span></label><input type="number" step="any" min="0" id="c${i}" data-k="c" data-i="${i}"></div>`).join("");
+function fillPrices(){M.forEach((_,i)=>{const e=$("#p"+i);if(document.activeElement!==e)e.value=+price("p",i).toFixed(2);$("#pm"+i).textContent=S.own["p"+i]!=null?"✎":""});C.forEach((_,i)=>{const e=$("#c"+i);if(document.activeElement!==e)e.value=+price("c",i).toFixed(2);$("#cm"+i).textContent=S.own["c"+i]!=null?"✎":""})}
+$("#prices").addEventListener("input",e=>{const t=e.target;if(!t.dataset.k)return;const v=parseFloat(t.value);if(isNaN(v))delete S.own[t.dataset.k+t.dataset.i];else S.own[t.dataset.k+t.dataset.i]=v;save();fillPrices();draw()});
+$("#reset").onclick=()=>{S.own={};save();fillPrices();draw()};
+
+// market and price side
+function segs(){for(const b of document.querySelectorAll("#mkt button"))b.setAttribute("aria-pressed",b.dataset.v===S.mk);for(const b of document.querySelectorAll("#side button"))b.setAttribute("aria-pressed",+b.dataset.v===S.side)}
+$("#mkt").onclick=e=>{const b=e.target.closest("button");if(!b)return;S.mk=b.dataset.v;save();segs();fillPrices();status();draw()};
+$("#side").onclick=e=>{const b=e.target.closest("button");if(!b)return;S.side=+b.dataset.v;save();segs();fillPrices();status();draw()};
+
+// chips
+const chips=$("#chips");
+chips.innerHTML=LOC.map(l=>`<button type="button" class="chip" data-l="${l[0]}" aria-pressed="${S.loc.includes(l[0])}">${l[1]}</button>`).join("");
+chips.onclick=e=>{const b=e.target.closest(".chip");if(!b)return;const l=b.dataset.l;S.loc=S.loc.includes(l)?S.loc.filter(x=>x!==l):[...S.loc,l];b.setAttribute("aria-pressed",S.loc.includes(l));save();draw()};
+$("#amt").value=S.amt;$("#yld").value=S.yld;
+["#amt","#yld"].forEach(id=>$(id).addEventListener("input",()=>{S.amt=parseFloat($("#amt").value)||0;S.yld=parseFloat($("#yld").value)||0;save();draw()}));
+["#q","#sort","#grades","#pm"].forEach(id=>$(id).addEventListener("input",draw));
+$("#sort").insertAdjacentHTML("beforeend",'<option value="r">Sell raw (high first)</option><option value="c">Sell compressed (high first)</option><option value="b">Best way to sell (high first)</option>');
+
+// header
+$("#t thead").innerHTML="<tr><th>Ore</th>"+M.map((m,i)=>`<th id="th${i}"><button type="button" data-m="${i}" title="Show ores richest in ${m[0]}">${m[0]}<small id="h${i}"></small></button></th>`).join("")+`<th>Refined value<small id="hy"></small></th><th>Sell raw<small>ore price</small></th><th>Sell compressed<small>compressed price</small></th><th>Found in</th></tr>`;
+$("#t thead").addEventListener("click",e=>{const b=e.target.closest("button[data-m]");if(!b)return;const v="m"+b.dataset.m;$("#sort").value=$("#sort").value===v?"v":v;draw()});
+
+function status(msg,err){
+  const el=$("#status");el.classList.toggle("err",!!err);
+  if(msg){el.textContent=msg;return}
+  if(!LIVE){el.textContent="Live prices aren't loaded: the values use the prices below.";return}
+  const mins=Math.max(0,Math.round((Date.now()-Date.parse(LIVE.at))/6e4));
+  el.textContent=`Live ${S.mk==="jita"?"Jita 4-4":"Amarr VIII"} ${S.side?"buy order":"sell order"} prices from market.fuzzwork.co.uk, ${mins<1?"just now":mins<90?mins+" min ago":Math.round(mins/60)+" h ago"}. They refresh every hour.`+(LIVE.error?" (Last refresh failed: "+LIVE.error+")":"");
+}
+const NAMES=()=>[...M.map(m=>m[0]),...CRN,...O.flatMap(o=>[o[0],"Compressed "+o[0]])];
+async function load(force){
+  const eve=parent!==window&&parent.ledgerEve;
+  if(!eve||!eve.orePrices){status();return}
+  const b=$("#refresh");b.disabled=true;if(!LIVE)status("Loading live prices…");
+  try{LIVE=await eve.orePrices(NAMES(),force);status()}catch(e){status("Couldn't load live prices: "+(e.message||e)+". The values use the prices below.",true)}
+  b.disabled=false;fillPrices();draw();
+}
+$("#refresh").onclick=()=>load(true);
+
+function draw(){
+  const amt=Math.max(0,S.amt),y=Math.max(0,S.yld)/100;
+  const q=$("#q").value.trim().toLowerCase(),sg=$("#grades").checked,pm=$("#pm").checked,sort=$("#sort").value;
+  const P=M.map((_,i)=>price("p",i)),CR=C.map((_,i)=>price("c",i));
+  M.forEach((m,i)=>$("#h"+i).textContent=f(P[i],2)+" ISK");
+  $("#hy").textContent=f(S.yld,S.yld%1?1:0)+"% yield";
+  let rows=O.map((o,k)=>{
+    const per=M.map((_,i)=>(o[2][i]||0)/100/o[1]*amt*y);
+    let val=per.reduce((s,u,i)=>s+u*P[i],0);
+    if(o[6]!=null)val+=10/100/o[1]*amt*y*CR[o[6]];
+    const rp=oreP(o[0]),cp=oreP("Compressed "+o[0]);
+    const raw=rp!=null?rp/o[1]*amt:null,cmp=cp!=null?cp/o[1]*amt:null;
+    const best=Math.max(val,raw||0,cmp||0);
+    return {o,k,per,val,raw,cmp,best};
+  }).filter(r=>r.o[5].some(l=>S.loc.includes(l))&&(!q||r.o[0].toLowerCase().includes(q)));
+  const mi=sort[0]==="m"?+sort.slice(1):-1;
+  M.forEach((_,i)=>$("#th"+i).classList.toggle("on",i===mi));
+  if(mi>=0)rows=rows.filter(r=>r.per[mi]>0).sort((a,b)=>b.per[mi]-a.per[mi]);
+  else if(sort==="v")rows.sort((a,b)=>b.val-a.val);else if(sort==="n")rows.sort((a,b)=>a.o[0].localeCompare(b.o[0]));
+  else if(sort==="r")rows.sort((a,b)=>(b.raw||0)-(a.raw||0));else if(sort==="c")rows.sort((a,b)=>(b.cmp||0)-(a.cmp||0));else if(sort==="b")rows.sort((a,b)=>b.best-a.best);
+  const mx=M.map((_,i)=>Math.max(0,...rows.map(r=>r.per[i]))),mv=Math.max(0,...rows.map(r=>r.val));
+  const shade=(x,m)=>{if(!m||!x)return"";const a=.12+.55*(x/m)**1.5;return` style="background:rgba(98,190,90,${a.toFixed(2)})"`};
+  const mul=g=>[1,...(sg?g.map(p=>1+p/100):[])];
+  let last="",h="";
+  for(const r of rows){
+    const o=r.o;
+    if(sort==="d"&&o[4]!==last){last=o[4];h+=`<tr class="grp"><td colspan="13">${o[4]}</td></tr>`}
+    const ms=mul(o[3]);
+    const nm=`<b>${o[0]}</b><small>${o[1]} m³</small>`+(sg?o[3].map((p,j)=>`<span class="ln g">${GN[j]} +${p}%</span>`).join(""):"");
+    const won=(r.raw||0)>r.val||(r.cmp||0)>r.val?((r.cmp||0)>=(r.raw||0)?"c":"r"):"v";
+    const sell=(x,w)=>x==null?`<td class="dash" title="No ${S.mk==="jita"?"Jita":"Amarr"} price">-</td>`:`<td class="v${won===w?" best":""}"><span class="ln"><b>${fv(x)} ISK</b></span></td>`;
+    h+=`<tr><td class="nm">${nm}</td>`+M.map((_,i)=>{const u=r.per[i];if(!u)return`<td class="dash">-</td>`;
+      return`<td${i===mi?' class="on"':""}${shade(u,mx[i])}>`+ms.map((k,j)=>{const x=u*k;const s=pm?fv(x*P[i]):(x<10?f(x,3):f(x,1));return j?`<span class="ln g">${s}</span>`:`<span class="ln"><b>${s}</b></span>`}).join("")+"</td>"}).join("")
+      +`<td class="v${won==="v"&&(r.raw!=null||r.cmp!=null)?" best":""}"${shade(r.val,mv)}>`+ms.map((k,j)=>`<span class="ln${j?" g":""}">${j?"":"<b>"}${fv(r.val*k)} ISK${j?"":"</b>"}</span>`).join("")+"</td>"
+      +sell(r.raw,"r")+sell(r.cmp,"c")
+      +`<td class="loc">${o[5].map(l=>`<span class="tag">${LOC.find(x=>x[0]===l)[1]}</span>`).join("")}${o[6]!=null?'<span class="ln">+10 Crystalline per 100</span>':""}</td></tr>`;
+  }
+  $("#t tbody").innerHTML=h||`<tr><td colspan="13" class="dash" style="padding:20px">No ores match these filters.</td></tr>`;
+  const b=mi>=0?rows[0]:[...rows].sort((a,b)=>b.best-a.best)[0],per=`per ${f(amt,amt%1?2:0)} m³`;
+  const how=b&&(b.best===b.val?"refined":b.best===b.cmp?"sold compressed":"sold raw");
+  $("#best").innerHTML=b?(mi>=0?`Richest ${M[mi][0]} source shown: <b></b> at <b></b> ${per}. Click the column again to clear.`:`Best ore by value right now: <b></b> at <b></b> ${per}, ${how}. Click a mineral column to rank ores by it.`):"";
+  if(b){const bs=$("#best").querySelectorAll("b");bs[0].textContent=b.o[0];bs[1].textContent=mi>=0?f(b.per[mi],3)+" "+M[mi][0]:fv(b.best)+" ISK"}
+}
+segs();fillPrices();status();
+draw();load(false);
+setInterval(()=>{status();if(LIVE&&Date.now()-Date.parse(LIVE.at)>3600e3)load(false)},60e3);
+}
+</script>
+</body>
+</html>
