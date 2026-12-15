@@ -1,0 +1,102 @@
+/* "What's new": after the app updates itself, a window lists what changed since the version you last ran.
+ * Shown once per update. First-time users get the getting-started guide instead.
+ * Add an entry to NOTES for every version that goes out (newest first).
+ */
+(function () {
+  'use strict';
+  const NOTES = [
+    { v: '0.5.41', items: [
+      '<b>Tabs stand out.</b> The project tabs and the What can I make tabs are now a bar of clear buttons, with the open one filled in your look’s colour.',
+    ] },
+    { v: '0.5.40', items: [
+      '<b>What can I make has tabs</b>, like a project: What sells at HY-RWO, Ships nobody sells, Modules nobody sells, Ammo &amp; charges, and Ready to start. The page remembers the one you were on.',
+      '<b>Ammo &amp; charges no longer looks empty.</b> It now shows every blueprint by default, and when a filter hides everything it says which one and offers <b>Show them all</b>.',
+    ] },
+    { v: '0.5.38', items: [
+      '<b>More in the left menu.</b> What can I make, Fits, Alliance Stock, Structures and Hangar sync moved out of the project tabs into the menu, next to Ledger, Income and Ores. They open as their own pages; the project tabs keep Make or buy, Shopping list, Reactions, Build steps and Breakdown tree.',
+    ] },
+    { v: '0.5.37', items: [
+      '<b>Ammo &amp; charges</b> on What can I make: ammo, missiles, crystals, cap boosters, scripts, command burst charges, mining crystals and probes at HY-RWO or UALX-3, marked <b>Out of stock</b>, <b>Running low</b> (under two weeks left) or <b>Not sold there</b>, with build cost, profit and a Plan button sized to two weeks of sales.',
+      '<b>Blueprint filter</b> on the Ships, Modules and Ammo &amp; charges sections: show what you have the blueprint for, what you don’t, or both, plus a “Blueprint I have first” sort.',
+    ] },
+    { v: '0.5.36', items: [
+      '<b>Several projects for the same ship.</b> Picking a ship always starts a new look, so you can save 10 Ravens with one fit and another batch with a different fit. Projects show their fit in the name (Raven · SG HD), and the search lists your saved projects under the ships.',
+      '<b>New items in fits are added for you.</b> When a fit names something newer than the game data, the ledger looks it up in EVE’s item list and adds it with its Jita price. Fits you saved before get the same check when the app starts.',
+    ] },
+    { v: '0.5.35', items: [
+      '<b>Several fits per ship.</b> Paste a fit with a new name on the Fits tab and it’s saved next to the others instead of replacing them. Projects, Also build and Alliance Stock let you pick which fit to build, and <b>Make main fit</b> sets the one used for fit costs.',
+    ] },
+    { v: '0.5.34', items: [
+      '<b>Centred, see-through boxes.</b> On wide windows the ledger sits in a centred column, and its boxes are about 20% more see-through so more of the art shows.',
+      '<b>Tighter Build steps.</b> On wide windows the Blueprints and Stage tables keep their columns close together instead of spreading them across the screen. In Stage 0 the Details column gets the spare room, so who builds what fits on one line.',
+    ] },
+    { v: '0.5.28', items: [
+      '<b>New menu on the left.</b> Ledger, Income and Ores, plus Sync, Markets and Add character, are all in one place now. The bottom bar keeps your characters, backups and the look.',
+      '<b>Projects sit beside the menu</b> and the page uses the full width of the window.',
+      '<b>Take a look</b> has its own spot under your projects, with <b>+ Look at something…</b> to look at a build without making it a project.',
+      '<b>What’s new</b>: this window, shown once after each update.',
+    ] },
+    { v: '0.5.27', items: [
+      '<b>⛏ Ores</b>: every asteroid ore with what it’s worth refined at your refining yield, sold raw or sold compressed, using live Jita or Amarr prices that refresh every hour. Gold marks the best way to sell each one; click a mineral column to find the best ore for it.',
+    ] },
+  ];
+  const KEY = 'ledger-seen-version', BEFORE = '0.5.26';   // the last version without this window
+
+  const cmp = (a, b) => { const x = String(a).split('.').map(Number), y = String(b).split('.').map(Number); for (let i = 0; i < 3; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) - (y[i] || 0); return 0; };
+  const get = (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } };
+  const set = (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* private window */ } };
+
+  async function version() {
+    try { const T = window.__TAURI__; if (T && T.app && T.app.getVersion) return await T.app.getVersion(); } catch (e) { /* not in the app */ }
+    const el = document.getElementById('desk-ver'); return el ? el.textContent.replace(/^v/, '') : null;
+  }
+
+  function css() {
+    const s = document.createElement('style');
+    s.textContent = '#whatsnew{position:fixed;inset:0;z-index:95;display:grid;place-items:center;background:rgba(0,0,0,.55);padding:16px}' +
+      '#whatsnew .wn{width:min(520px,100%);max-height:calc(100vh - 32px);overflow-y:auto;background:var(--panel,#151d24);color:var(--fg,#dbe4ea);border:1px solid var(--accent,#5fb4d9);border-radius:12px;padding:20px 22px;box-shadow:0 18px 50px rgba(0,0,0,.5);font:14px/1.55 var(--body,system-ui,sans-serif)}' +
+      '#whatsnew .wn-e{font:600 11px var(--display,system-ui);letter-spacing:.14em;text-transform:uppercase;color:var(--accent,#5fb4d9)}' +
+      '#whatsnew h2{margin:4px 0 12px;font:700 22px var(--display,system-ui)}#whatsnew h3{margin:14px 0 4px;font:600 13px var(--mono,monospace);color:var(--muted,#8597a6)}' +
+      '#whatsnew ul{margin:0;padding-left:20px;display:grid;gap:6px}#whatsnew .wn-f{display:flex;justify-content:flex-end;gap:8px;margin-top:18px}' +
+      '#whatsnew button{font:600 14px var(--body,system-ui);padding:7px 16px;border-radius:8px;border:1px solid var(--line,#2a3743);background:var(--panel2,#1b252e);color:inherit;cursor:pointer}' +
+      '#whatsnew button.pri{background:var(--accent,#5fb4d9);border-color:var(--accent,#5fb4d9);color:var(--accent-ink,#06141c)}';
+    document.head.appendChild(s);
+  }
+
+  function show(v, list) {
+    css();
+    const el = document.createElement('div'); el.id = 'whatsnew'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-labelledby', 'wn-h');
+    el.innerHTML = `<div class="wn"><div class="wn-e">Updated to v${v}</div><h2 id="wn-h">What’s new</h2>` +
+      list.map((n) => (list.length > 1 ? `<h3>v${n.v}</h3>` : '') + `<ul>${n.items.map((t) => `<li>${t}</li>`).join('')}</ul>`).join('') +
+      `<div class="wn-f">${window.ledgerTour && window.ledgerTour.news ? '<button type="button" data-wn="tour">Show me around</button>' : ''}<button type="button" class="pri" data-wn="ok">Got it</button></div></div>`;
+    const close = () => { el.remove(); removeEventListener('keydown', esc); set(KEY, v); };
+    const esc = (e) => { if (e.key === 'Escape') close(); };
+    el.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-wn]');
+      if (!b) { if (e.target === el) close(); return; }
+      close();
+      if (b.dataset.wn === 'tour') setTimeout(() => window.ledgerTour.news(), 300);
+    });
+    addEventListener('keydown', esc);
+    document.body.appendChild(el);
+    el.querySelector('.pri').focus();
+  }
+
+  async function boot() {
+    const v = await version(); if (!v) return;
+    const seen = get(KEY);
+    if (!seen && get('ledger-tour-done') !== '1') { set(KEY, v); return; }   // first run: the guide covers everything
+    const since = seen || BEFORE;
+    if (cmp(v, since) <= 0) { if (!seen) set(KEY, v); return; }
+    const list = NOTES.filter((n) => cmp(n.v, since) > 0 && cmp(n.v, v) <= 0);
+    if (!list.length) { set(KEY, v); return; }
+    // wait until the app is loaded and not behind the corporation check
+    const t = setInterval(() => {
+      const lock = document.getElementById('desk-lock'), locked = lock && lock.offsetParent !== null;
+      if (locked || !document.querySelector('.tabs') || document.getElementById('tour')) return;
+      clearInterval(t); show(v, list);
+    }, 800);
+  }
+  window.ledgerWhatsNew = { show: async () => { const v = await version(); show(v || '', NOTES.slice(0, 1)); } };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => setTimeout(boot, 1500)); else setTimeout(boot, 1500);
+})();

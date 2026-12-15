@@ -1,39 +1,37 @@
-/* The Income page (ratting income, all income, ISK/hour, ship payback and the PLEX Omega planner) opens over
- * the industry ledger from the "Income" button in the bottom bar. It runs in its own frame and reads the same
- * saved data, which the app fills from your characters' wallet journals.
+/* Pages that open over the industry ledger from the menu on the left, each in its own frame reading the
+ * same saved data:
+ *   ◈ Income: ratting income, all income, ISK/hour, mining, ship payback and the PLEX Omega planner
+ *   ⛏ Ores:   ore refining values with live mineral and ore prices
+ * Only one is open at a time; "Ledger" in the menu goes back.
  */
 (function () {
   'use strict';
-  let host = null, btn = null;
+  const PAGES = { income: { src: 'income.html', title: 'Income' }, ore: { src: 'ore.html', title: 'Ores' } };
+  const hosts = {};
+  let open = null;
   function place() {
     const bar = document.getElementById('desk-bar');
     const perm = document.getElementById('desk-perm');
-    if (host) { host.style.bottom = (bar ? bar.offsetHeight : 0) + 'px'; host.style.top = (perm ? perm.offsetHeight : 0) + 'px'; }
+    for (const h of Object.values(hosts)) { h.style.bottom = (bar ? bar.offsetHeight : 0) + 'px'; h.style.top = (perm ? perm.offsetHeight : 0) + 'px'; }
+    if (window.ledgerNav) window.ledgerNav.place();
   }
-  function toggle(show) {
-    if (show == null) show = !(host && !host.hidden);
-    if (show && !host) {
-      host = document.createElement('div'); host.id = 'desk-income';
-      host.style.cssText = 'position:fixed;left:0;right:0;top:0;z-index:50;background:#0a1016';
-      const f = document.createElement('iframe'); f.src = 'income.html'; f.title = 'Income';
+  function show(key) {
+    if (key && !hosts[key]) {
+      const h = document.createElement('div'); h.id = 'desk-' + key;
+      h.style.cssText = 'position:fixed;left:var(--nav-w,0px);right:0;top:0;z-index:50;background:#0a1016';
+      const f = document.createElement('iframe'); f.src = PAGES[key].src; f.title = PAGES[key].title;
       f.style.cssText = 'border:0;width:100%;height:100%;display:block';
-      host.appendChild(f); document.body.appendChild(host);
+      h.appendChild(f); document.body.appendChild(h); hosts[key] = h;
     }
-    if (host) host.hidden = !show;
+    open = key || null;
+    for (const [k, h] of Object.entries(hosts)) h.hidden = open !== k;
     place();
-    if (btn) { btn.textContent = show ? '⚒ Industry' : '◈ Income'; btn.title = show ? 'Back to the industry ledger' : 'Ratting income, all income, ISK per hour and ship payback'; btn.setAttribute('aria-pressed', String(show)); }
   }
-  function addButton() {
-    const bar = document.getElementById('desk-bar'); if (!bar) return false;
-    if (bar.querySelector('[data-income]')) return true;
-    btn = document.createElement('button'); btn.type = 'button'; btn.dataset.income = '1';
-    btn.addEventListener('click', () => toggle());
-    bar.insertBefore(btn, bar.children[1] || null);
-    toggle(false);
-    return true;
-  }
-  const t = setInterval(() => { if (addButton()) clearInterval(t); }, 400);
+  // toggles kept for older callers: open the page, or go back to the ledger
+  const tog = (key) => (on) => { if (on == null) on = open !== key; if (window.ledgerNav) window.ledgerNav.go(on ? key : 'ledger'); else show(on ? key : null); };
   addEventListener('resize', place);
   setInterval(place, 1500);   // the bottom bar and the permission strip can change height
-  window.ledgerIncome = { toggle, place };
+  window.ledgerPages = { show, open: () => open };
+  window.ledgerIncome = { toggle: tog('income'), place };
+  window.ledgerOre = { toggle: tog('ore'), place };
 })();

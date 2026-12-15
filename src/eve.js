@@ -598,6 +598,77 @@
     return cache;
   }
 
+  /* ---------- Ore prices for the Ores page: minerals, raw and compressed ore, live from Jita and Amarr ----------
+     Names are turned into type IDs once through ESI (kept in desktop/oreids); prices come from Fuzzwork's
+     station aggregates and are kept for an hour in desktop/oreprices so opening the page is instant. */
+  async function orePrices(list, force) {
+    const want = [...new Set(list || [])];
+    const ids = (await getDoc('desktop/oreids')) || {};
+    const need = want.filter((n) => !(n in ids));
+    for (let i = 0; i < need.length; i += 400) {
+      const part = need.slice(i, i + 400);
+      try {
+        const r = await httpFetch(ESI + '/universe/ids/', { method: 'POST', headers: { 'User-Agent': UA, 'Content-Type': 'application/json' }, body: JSON.stringify(part) });
+        if (!r.ok) continue;
+        const j = await r.json(), got = {};
+        for (const x of j.inventory_types || []) got[x.name.toLowerCase()] = x.id;
+        for (const n of part) ids[n] = got[n.toLowerCase()] || 0;   // 0 = no such item, don't ask again
+      } catch (e) { /* try again next time */ }
+    }
+    if (need.length) await db.doc('desktop/oreids').set(ids);
+    const prev = (await getDoc('desktop/oreprices')) || {};
+    const tids = want.map((n) => ids[n]).filter(Boolean).map(String);
+    const fresh = prev.at && Date.now() - Date.parse(prev.at) < MARKET_EVERY && tids.every((t) => prev.jita && t in prev.jita);
+    if (fresh && !force) return { ids, ...prev };
+    const pack = (agg) => { const o = {}; for (const [t, v] of Object.entries(agg)) o[t] = [+v.sell.min || 0, +v.buy.max || 0, Math.round(+v.sell.volume || 0), Math.round(+v.buy.volume || 0)]; return o; };
+    try {
+      const [J, A] = await Promise.all([fuzz(60003760, tids), fuzz(60008494, tids)]);
+      const out = { at: new Date().toISOString(), jita: pack(J), amarr: pack(A) };
+      await db.doc('desktop/oreprices').set(out);
+      return { ids, ...out };
+    } catch (e) {
+      if (prev.at) return { ids, ...prev, error: e.message };
+      throw e;
+    }
+  }
+
+  /* ---------- Items the game data doesn't have yet (new modules, event items) ----------
+     Fits can name items newer than the game data shipped with the app. Look each name up in ESI, then add the
+     item to your library with its group, volume and Jita price, so fits can count and price it. Blueprints for
+     brand-new items still come with the next game-data refresh, so these count as bought off the market. */
+  const groupCache = {};
+  async function addItems(names) {
+    const want = [...new Set((names || []).map((n) => String(n).trim()).filter(Boolean))];
+    const out = { added: [], notFound: [] };
+    if (!want.length) return out;
+    const found = {};
+    for (let i = 0; i < want.length; i += 400) {
+      const r = await httpFetch(ESI + '/universe/ids/', { method: 'POST', headers: { 'User-Agent': UA, 'Content-Type': 'application/json' }, body: JSON.stringify(want.slice(i, i + 400)) });
+      if (!r.ok) throw new Error('ESI ' + r.status + ' looking up item names');
+      const j = await r.json();
+      for (const x of j.inventory_types || []) found[x.name.toLowerCase()] = x.id;
+    }
+    const L = (await getDoc('library/main')) || { items: {}, recipes: {} };
+    L.items = L.items || {};
+    const ids = [];
+    for (const n of want) {
+      const id = found[n.toLowerCase()];
+      if (!id) { out.notFound.push(n); continue; }
+      try {
+        const d = (await esi('/universe/types/' + id + '/')).data;
+        let g = groupCache[d.group_id];
+        if (!g) { try { g = groupCache[d.group_id] = (await esi('/universe/groups/' + d.group_id + '/')).data.name; } catch (e) { g = ''; } }
+        L.items[String(id)] = Object.assign({}, L.items[String(id)] || {}, { name: d.name, group: g || 'Other', vol: +(d.packaged_volume || d.volume) || 0, added: new Date().toISOString().slice(0, 10) });
+        ids.push(String(id)); out.added.push(d.name);
+      } catch (e) { out.notFound.push(n); }
+    }
+    if (ids.length) {
+      try { const J = await fuzz(60003760, ids); for (const t of ids) { const v = J[t]; if (v) { L.items[t].buy = +v.buy.max || 0; L.items[t].sell = +v.sell.min || 0; } } } catch (e) { /* priced on the next sync */ }
+      await db.doc('library/main').set(L);
+    }
+    return out;
+  }
+
   /* ---------- everything, on a timer or from the Sync everything button ---------- */
   const lastRun = { markets: 0, fees: 0 };
   async function syncAll(force) {
@@ -727,7 +798,7 @@
       else if (n.title && /HY-RWO|UALX-3/.test(n.title)) n.title = relabelText(n.title);
     }
   }
-  new MutationObserver((ms) => { if (!LBL.length) return; for (const m of ms) for (const n of m.addedNodes) if (n.nodeType === 1 && !['desk-bar', 'desk-mk', 'desk-lock', 'tour', 'desk-skin', 'desk-income'].includes(n.id) && !(n.closest && n.closest('#desk-mk,#desk-bar'))) relabel(n); else if (n.nodeType === 3 && /HY-RWO|UALX-3/.test(n.nodeValue)) n.nodeValue = relabelText(n.nodeValue); })
+  new MutationObserver((ms) => { if (!LBL.length) return; for (const m of ms) for (const n of m.addedNodes) if (n.nodeType === 1 && !['desk-bar', 'desk-mk', 'desk-lock', 'tour', 'desk-skin', 'desk-income', 'desk-ore'].includes(n.id) && !(n.closest && n.closest('#desk-mk,#desk-bar'))) relabel(n); else if (n.nodeType === 3 && /HY-RWO|UALX-3/.test(n.nodeValue)) n.nodeValue = relabelText(n.nodeValue); })
     .observe(document.documentElement, { childList: true, subtree: true });
 
   /* ---------- the Characters strip in the bottom bar ---------- */
@@ -757,11 +828,9 @@
     const a = await authDoc(), cs = Object.values(a.chars);
     const nRelog = cs.filter(needsRelog).length;
     permBanner(cs.filter(needsRelog).map((c) => c.name));
+    if (window.ledgerNav) window.ledgerNav.update({ busy: state.busy, chars: cs.length });   // Add character, Markets and Sync live in the menu on the left
     el.innerHTML = (nRelog ? `<button type="button" data-eve="relog" class="dk-relog" title="Some characters need logging in again to allow wallet access">⚠ Update permissions (${nRelog})</button>` : '') +
       (cs.length ? cs.map((c) => `<span class="dk-chip${needsRelog(c) ? ' dk-old' : ''}"${needsRelog(c) ? ' title="Needs logging in again for the new wallet permission"' : ''}>${needsRelog(c) ? '⚠ ' : ''}${c.name.replace(/</g, '&lt;')}<button type="button" data-eve="rm" data-id="${c.id}" title="Remove ${c.name.replace(/"/g, '')}">×</button></span>`).join('') : '') +
-      `<button type="button" data-eve="add">+ Add character</button>` +
-      `<button type="button" data-eve="markets" title="Pick the station or structure markets you buy and sell at">Markets…</button>` +
-      (cs.length ? `<button type="button" data-eve="sync" ${state.busy ? 'disabled' : ''} title="Stock, jobs, blueprints, skills, market prices and job cost indices, all now">${state.busy ? 'Syncing…' : '↻ Sync everything'}</button>` : '') +
       `<span class="dk-msg" title="${(state.msg || '').replace(/"/g, '')}">${(state.msg || (state.last ? 'Last sync ' + new Date(state.last).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : '')).replace(/</g, '&lt;')}</span>`;
   }
 
@@ -777,7 +846,7 @@
         '#desk-mk{position:fixed;right:12px;bottom:40px;z-index:60;width:min(440px,calc(100vw - 24px));background:var(--panel,#151d24);color:var(--fg,#dbe4ea);border:1px solid var(--line,#2a3743);border-radius:10px;padding:12px 14px;box-shadow:0 12px 32px rgba(0,0,0,.35);font:13px/1.45 system-ui,sans-serif}' +
         '#desk-mk .mk-h{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}#desk-mk .mk-h button{border:0;background:none;color:inherit;font-size:18px;cursor:pointer}' +
         '#desk-mk p{margin:4px 0 10px;color:var(--muted,#8597a6)}#desk-mk label{display:grid;gap:4px;margin-bottom:10px;font-weight:600}#desk-mk .mk-note{font-size:12px}' +
-        '#desk-relog{position:fixed;left:12px;bottom:40px;z-index:61;width:min(420px,calc(100vw - 24px));background:var(--panel,#151d24);color:var(--fg,#dbe4ea);border:1px solid #e8a33d;border-radius:10px;padding:12px 14px;box-shadow:0 12px 32px rgba(0,0,0,.35);font:13px/1.45 system-ui,sans-serif;display:grid;gap:8px}' +
+        '#desk-relog{position:fixed;left:calc(var(--nav-w,0px) + 12px);bottom:40px;z-index:61;width:min(420px,calc(100vw - 24px));background:var(--panel,#151d24);color:var(--fg,#dbe4ea);border:1px solid #e8a33d;border-radius:10px;padding:12px 14px;box-shadow:0 12px 32px rgba(0,0,0,.35);font:13px/1.45 system-ui,sans-serif;display:grid;gap:8px}' +
         '#desk-relog .mk-h{display:flex;justify-content:space-between;align-items:center}#desk-relog .mk-h button{border:0;background:none;color:inherit;font-size:18px;cursor:pointer}#desk-relog p{margin:0;color:var(--muted,#8597a6)}#desk-relog .mk-note{font-size:12px}' +
         '#desk-relog .rl-btn{text-align:left;padding:8px 10px;border-radius:6px;border:1px solid var(--accent,#5fb4d9);background:var(--panel2,#1b252e);color:inherit;font:inherit;cursor:pointer}#desk-relog .rl-btn:disabled{opacity:.5;cursor:wait}#desk-relog .rl-done{padding:4px 10px;color:var(--done,#5cc48a)}' +
         '.dk-relog{border-color:#e8a33d!important;background:#e8a33d!important;color:#1a1206!important;font-weight:700;animation:dkPulse 1.6s ease-in-out infinite}.dk-chip.dk-old{border-color:#e8a33d;background:rgba(232,163,61,.15);color:#f0b95a;font-weight:600}' +
@@ -822,6 +891,6 @@
     setInterval(checkUpdate, UPDATE_EVERY);
   }
 
-  window.ledgerEve = { addCharacter, openRelog, sync, syncAll, syncWallet, syncMining, syncMarkets, syncFees, checkUpdate, removeCharacter, buildHangar };
+  window.ledgerEve = { orePrices, addItems, openMarkets, isBusy: () => state.busy, addCharacter, openRelog, sync, syncAll, syncWallet, syncMining, syncMarkets, syncFees, checkUpdate, removeCharacter, buildHangar };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => setTimeout(start, 300)); else setTimeout(start, 300);
 })();

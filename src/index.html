@@ -54,9 +54,12 @@ input[type=number]{width:100%;min-width:0;font-family:var(--mono);text-align:rig
 .bar{height:6px;background:var(--panel2);border-radius:3px;overflow:hidden;display:flex}
 .bar i{display:block;height:100%}
 
-.tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);overflow-x:auto}
-.tabs button{border:0;border-bottom:2px solid transparent;border-radius:0;background:none;padding:8px 12px;font:600 13px var(--display);letter-spacing:.06em;text-transform:uppercase;color:var(--muted);white-space:nowrap}
-.tabs button[aria-selected=true]{color:var(--fg);border-bottom-color:var(--accent)}
+/* tab strips (project tabs, What can I make tabs): a bar of clear buttons, the open one filled */
+.tabs{display:flex;flex-wrap:wrap;gap:6px;padding:6px;border:1px solid var(--line);border-radius:12px;background:var(--panel)}
+.tabs button{border:1px solid var(--line);border-radius:8px;background:var(--panel2,var(--panel));padding:9px 16px;font:700 13px var(--display);letter-spacing:.08em;text-transform:uppercase;color:var(--fg);white-space:nowrap;cursor:pointer;transition:background .15s,border-color .15s,color .15s}
+.tabs button:hover{border-color:var(--accent);color:var(--accent)}
+.tabs button[aria-selected=true]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink,#0b0f14);box-shadow:0 0 0 1px var(--accent),0 4px 14px color-mix(in srgb,var(--accent) 35%,transparent)}
+.tabs button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 
 .stage{background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden}
 .jgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:14px;padding:14px}
@@ -98,6 +101,11 @@ tr.pricier>td:first-child{box-shadow:inset 3px 0 0 var(--warn)}
 .bbp{display:grid;gap:1px;font:12px var(--mono);color:var(--muted);white-space:nowrap}
 .bbp .win{color:var(--done);font-weight:600}
 .stage table td:first-child{min-width:270px}
+/* columns keep a set width and stay next to each other; one column (Details, or the item in later stages) takes any spare room */
+.steps-v{display:grid;gap:16px}
+/* on wide windows everything beside the project list sits in a centred column 75% wide */
+@media (min-width:1400px){.mainc>*{width:75%;justify-self:center}}
+.cw-s{width:110px}.cw-m{width:180px}.cw-l{width:240px}.cw-xl{width:290px}
 .stage .name+div{max-width:340px}
 .inputs{display:flex;flex-wrap:wrap;gap:6px 8px}
 .inp-chip{border:1px solid var(--line);border-radius:6px;padding:3px 8px;font-size:12px;background:var(--panel)}
@@ -212,6 +220,7 @@ kbd{font:500 12px var(--mono);border:1px solid var(--line);border-bottom-width:2
 .side-l .gh{font:600 10px var(--display);letter-spacing:.12em;text-transform:uppercase;color:var(--muted);padding:8px 8px 3px}
 .side-l button{display:grid;grid-template-columns:minmax(0,1fr);gap:3px;text-align:left;border:0;border-left:3px solid transparent;border-radius:6px;background:none;padding:7px 8px;width:100%}
 .side-l button:hover{background:var(--panel2)}
+.side-l button.look-new{display:block;color:var(--muted);font-size:13px;border:1px dashed var(--line);border-left-width:1px;margin-top:2px}.side-l button.look-new:hover{color:var(--fg);border-color:var(--accent)}
 .side-l button.draft{border:1px dashed var(--line);border-left-width:3px}
 .side-l button[aria-current="true"]{background:color-mix(in srgb,var(--accent) 16%,transparent);border-left-color:var(--accent)}
 .side-l .pn{font-weight:600;font-size:13px;line-height:1.25;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -235,6 +244,8 @@ kbd{font:500 12px var(--mono);border:1px solid var(--line);border-bottom-width:2
 <script src="sheet.js"></script>
 <script src="tour.js"></script>
 <script src="income-host.js"></script>
+<script src="nav.js"></script>
+<script src="whatsnew.js"></script>
 <script>
 (function(){
 const CALC_URL='https://claude.ai/artifact/7nwaCyuTF7Jw75MMW13WtY';
@@ -311,6 +322,12 @@ const rootsOf=p=>[String(p.product)].concat(alsoOf(p).map(a=>String(a.t)));
 const isRoot=(p,t)=>rootsOf(p).includes(String(t));
 /* A ship in the project can be built as the hull only, the hull plus its saved fit, or just the fit (no hull) */
 const noHull=(p,t)=>(p.fitOnly&&String(t)===String(p.product))||alsoOf(p).some(a=>a.fitOnly&&String(a.t)===String(t));
+/* Saved fits: a ship can have several. The first one saved for a hull is keyed by the hull name; later ones are
+   keyed "Hull · Fit name" and carry .hull. fitsFor(hull) lists a hull's fit keys, fitFor(hull) is its main fit. */
+const fitHull=k=>{const f=(S.fits||{})[k];return f&&f.hull||k;};
+const fitsFor=h=>Object.keys(S.fits||{}).filter(k=>fitHull(k)===h&&(S.fits[k]||{}).items).sort((a,b)=>(a===h?-1:b===h?1:0)||String(S.fits[a].title||'').localeCompare(String(S.fits[b].title||'')));
+const fitFor=h=>{const k=fitsFor(h)[0];return k?S.fits[k]:null;};
+const fitName=k=>{const f=(S.fits||{})[k];return f&&f.title||k;};
 const alsoFitOf=a=>{if(!a||!a.fit)return null;const f=(S.fits||{})[a.fit];return f&&f.items?f:null;};
 function alsoExtras(p){const out=[];for(const a of alsoOf(p)){const f=alsoFitOf(a);if(!f)continue;const n=+a.qty||1;for(const [t,q] of f.items)if(String(t)!==String(a.t))out.push([String(t),q*n,String(a.t)]);}return out;}
 function allExtras(p){return fitExtras(p).map(([t,q])=>[String(t),q,String(p.product)]).concat(alsoExtras(p));}
@@ -318,7 +335,9 @@ const projDone=(p,P)=>{const hulls=rootsOf(p).filter(t=>!noHull(p,t)),F=allExtra
   if(!hulls.length&&!F.length)return false;
   return hulls.every(t=>P.rows[t]&&P.rows[t].st==='done')&&F.every(([t])=>{const r=P.rows[t];return !r||!(r.g>0)||r.st==='done';});};
 const plural=(n,s)=>fmt(n)+' '+s+(n===1?'':'s');
-const projTitle=p=>{const a=alsoOf(p);const base=p.name||nameOf(p.product);return a.length&&base===nameOf(p.product)?[base].concat(a.map(x=>nameOf(x.t)+(x.fitOnly?' fit':''))).join(' + '):base;};
+/* A project's name: its own name, or the ship plus the fit it's built with, so two Raven projects with different fits are easy to tell apart */
+const projName=p=>p.name&&p.name!==nameOf(p.product)?p.name:nameOf(p.product)+(p.withFit?' · '+fitName(p.withFit):'');
+const projTitle=p=>{const a=alsoOf(p);const base=projName(p);return a.length&&!(p.name&&p.name!==nameOf(p.product))?[base].concat(a.map(x=>nameOf(x.t)+(x.fitOnly?' fit':''))).join(' + '):base;};
 const newJobs=p=>{const b=p.baseline&&p.baseline.jobs;return b?jobsOf(p.product).filter(j=>!b.includes(jobKey(j))):jobsOf(p.product);};
 const skGapFor=(have,list)=>list.filter(([id,lvl])=>(+have[id]||0)<lvl).map(([id,lvl])=>({id,need:lvl,have:+have[id]||0}));
 /* Skills missing for a job, for the best-placed character: fewest gaps, then one who owns the blueprint or formula */
@@ -607,9 +626,14 @@ function bbCell(p,C,t,isBuild){
 const PILL={done:['s-done','Done'],run:['s-run','Building'],part:['s-part','Partial'],todo:['s-todo','To start'],buy:['s-buy','To buy'],skip:['s-todo','Not needed']};
 const pill=(st,label)=>`<span class="pill ${PILL[st][0]}">${label||PILL[st][1]}</span>`;
 
+const GLOBAL_TABS={make:'What can I make',fits:'Fits',picks:'Alliance Stock',fac:'Structures',sync:'Hangar sync'};
+/* the menu on the left switches between the ledger (project tabs) and these pages */
+window.ledgerTab=k=>{S.tab=GLOBAL_TABS[k]?k:(S.ptab||'mvb');S.confirm=null;render();window.scrollTo({top:0});};
+window.ledgerTabNow=()=>GLOBAL_TABS[S.tab]?S.tab:'ledger';
 function render(){setTimeout(tickJobs,0);
   const a=document.activeElement,fid=a&&a.id,sel=a&&a.selectionStart!=null?[a.selectionStart,a.selectionEnd]:null;
   app.innerHTML=view();
+  if(window.ledgerNav&&window.ledgerNav.sync)window.ledgerNav.sync(GLOBAL_TABS[S.tab]?S.tab:'ledger');
   if(fid&&!(fid==='bpSearch'&&!S.F.open)){const e=document.getElementById(fid);if(e){e.focus();if(sel&&e.setSelectionRange)try{e.setSelectionRange(sel[0],sel[1])}catch(_){}}}
 }
 
@@ -624,16 +648,20 @@ function view(){
 function mainView(p,ids){
   const head=headView(p,ids);
   const tabBar=tabs=>`<div class="tabs" role="tablist">${tabs.map(([k,l])=>`<button role="tab" data-act="tab" data-k="${k}" aria-selected="${S.tab===k}">${l}</button>`).join('')}</div>`;
+  /* pages that don't belong to one project open from the menu on the left, on their own */
+  if(GLOBAL_TABS[S.tab]){const body=S.tab==='fits'?fitsTab():S.tab==='picks'?picksView():S.tab==='make'?makeView():S.tab==='fac'?facView():syncView();
+    return `<div class="head"><div class="title"><span class="eyebrow">Industry</span><h1>${GLOBAL_TABS[S.tab]}</h1></div></div>`+pasteHint()+body;}
   if(!p||!R()[p.product]){
-    if(S.tab!=='make'&&S.tab!=='sync'&&S.tab!=='picks'&&S.tab!=='fac'&&S.tab!=='fits')S.tab='picks';
-    const msg=!p?`<div class="empty" style="padding:16px"><h2>No projects yet</h2><p>Click Project and pick the blueprint you want to build, or see what you can make right now.</p></div>`
+    const msg=!p?`<div class="empty" style="padding:16px"><h2>No projects yet</h2><p>Click Project and pick the blueprint you want to build, or open <b>What can I make</b> in the menu on the left to see what you can build right now.</p></div>`
       :`<div class="empty" style="padding:16px">No blueprint data for ${esc(nameOf(p.product))} yet.</div>`;
-    return head+msg+pasteHint()+tabBar([['fits','Fits'],['picks','Alliance Stock'],['make','What can I make'],['fac','Structures'],['sync','Hangar sync']])+(S.tab==='fits'?fitsTab():S.tab==='picks'?picksView():S.tab==='make'?makeView():S.tab==='fac'?facView():syncView());}
+    return head+msg+pasteHint();}
   const P=plan(p);
-  const tabs=[['mvb','Make or buy'],['shop','Shopping list'],['rx','Reactions'],['steps','Build steps'],['tree','Breakdown tree'],['fits','Fits'],['picks','Alliance Stock'],['make','What can I make'],['fac','Structures'],['sync','Hangar sync']];
+  const tabs=[['mvb','Make or buy'],['shop','Shopping list'],['rx','Reactions'],['steps','Build steps'],['tree','Breakdown tree']];
+  if(!tabs.some(([k])=>k===S.tab)&&S.tab!=='loc')S.tab=S.ptab||'mvb';
+  S.ptab=S.tab==='loc'?'steps':S.tab;
   if(S.tab==='loc')S.tab='steps';
   let body='';
-  if(S.tab==='mvb')body=mvbView(p,P);else if(S.tab==='steps')body=stepsView(p,P);else if(S.tab==='tree')body=treeView(p,P);else if(S.tab==='shop')body=shopView(p,P);else if(S.tab==='loc')body=locView(p,P);else if(S.tab==='rx')body=rxView(p,P);else if(S.tab==='fits')body=fitsTab();else if(S.tab==='picks')body=picksView();else if(S.tab==='make')body=makeView();else if(S.tab==='fac')body=facView();else body=syncView();
+  if(S.tab==='mvb')body=mvbView(p,P);else if(S.tab==='steps')body=`<div class="steps-v">${stepsView(p,P)}</div>`;else if(S.tab==='tree')body=treeView(p,P);else if(S.tab==='shop')body=shopView(p,P);else if(S.tab==='loc')body=locView(p,P);else if(S.tab==='rx')body=rxView(p,P);else body=mvbView(p,P);
   return head+summaryView(p,P)+pasteHint()+tabBar(tabs)+body;
 }
 
@@ -647,20 +675,20 @@ S.pf='';
 function projProgress(p){const q=Math.max(1,+p.qty||1),h=H(p.product),built=Math.max(0,(+h.have||0)-(+(p.baseline&&p.baseline.have)||0));
   return {q,built:Math.min(q,built),bld:Math.min(Math.max(0,q-built),+h.building||0)};}
 function sideWrap(ids,main){
-  app.classList.toggle('has-side',ids.length>0);
-  if(!ids.length)return main;
+  app.classList.toggle('has-side',true);
   if(!S.side)return `<div class="layout side-closed"><aside class="side"><button type="button" class="side-open-btn" data-act="side-toggle" title="Show your projects">Projects ›</button></aside><div class="mainc">${main}</div></div>`;
   const saved=ids.filter(id=>!isDraft(id));
   const q=norm(S.pf),list=saved.filter(id=>{const p=S.projects[id];return !q||norm((p.name||'')+' '+nameOf(p.product)).includes(q);})
     .sort((a,b)=>(S.projects[b].created||0)-(S.projects[a].created||0));
-  const item=id=>{const p=S.projects[id],g=projProgress(p),pct=Math.round(g.built/g.q*100),nm=p.name||nameOf(p.product);
+  const item=id=>{const p=S.projects[id],g=projProgress(p),pct=Math.round(g.built/g.q*100),nm=projName(p);
     const extra=(p.also||[]).length?' +'+p.also.length:'';
     return `<button type="button" data-act="proj" data-id="${esc(id)}" aria-current="${id===S.cur}" title="${esc(nm)}">
       <span class="pn">${esc(nm)}</span>
       <span class="ps"><span>${fmt(g.q)}× ${esc(nameOf(p.product))}${p.withFit?' · fitted':''}${extra}</span><span>${g.built?fmt(g.built)+' built':g.bld?fmt(g.bld)+' in jobs':''}</span></span>
       ${g.built?`<span class="pb"><i style="width:${pct}%"></i></span>`:''}</button>`;};
-  const dr=S.draft&&S.projects[S.draft]?`<div class="gh">Just looking (not saved)</div><button type="button" data-act="proj" data-id="${esc(S.draft)}" aria-current="${S.draft===S.cur}" class="draft"><span class="pn">${esc(nameOf(S.projects[S.draft].product))}</span><span class="ps"><span>Not a project yet</span></span></button>`:'';
-  const body=dr+(list.length?(dr?'<div class="gh">Projects</div>':'')+list.map(item).join(''):(q?'<p class="note" style="padding:8px">No project matches.</p>':''));
+  const dr=S.draft&&S.projects[S.draft]?`<button type="button" data-act="proj" data-id="${esc(S.draft)}" aria-current="${S.draft===S.cur}" class="draft"><span class="pn">${esc(nameOf(S.projects[S.draft].product))}</span><span class="ps"><span>Not a project yet</span></span></button>`:'';
+  const body=(list.length?list.map(item).join(''):`<p class="note" style="padding:4px 8px">${q?'No project matches.':'No projects yet. Look at something below, then Save as project.'}</p>`)
+    +`<div class="gh">Take a look (not saved)</div>`+dr+`<button type="button" class="look-new" data-act="look-new" title="Look at something to build without making it a project">+ Look at something…</button>`;
   return `<div class="layout"><aside class="side" aria-label="Your projects">
     <div class="side-h"><span class="eyebrow">Projects<b>${saved.length}</b></span><button type="button" class="small ghost" data-act="side-toggle" title="Hide the project list">‹ Hide</button></div>
     ${ids.length>6?`<div class="side-f"><input type="text" id="projFilter" placeholder="Filter projects" value="${esc(S.pf)}" autocomplete="off" spellcheck="false"></div>`:'<div></div>'}
@@ -710,17 +738,17 @@ function finderList(){
     if(hits.length||uses.length)note=`<div class="gh">Nothing in ${esc(CATS.find(c=>c[0]===F.cat)[1])} · showing all categories</div>`;}
   finderItems=[];let html=note;
   const row=(e,extra)=>{const k=finderItems.length;finderItems.push(e.t);const px=price(e.t,'sell');
-    const tracked=Object.entries(S.projects).some(([i,p])=>p.product===e.t&&!p.fitOnly&&!isDraft(i));
-    return `<div class="opt2${k===F.act?' act':''}" role="option" id="bpo${k}" data-k="${k}" aria-selected="${k===F.act}"><span class="nm">${hl(e.r.name,toks)}${tracked?' <span class="chip">project</span>':''}${extra||''}</span><span class="px">${px?isk(px):''}</span></div>`;};
-  /* Fit-only projects (no hull), listed by their own name */
-  {const fp=Object.entries(S.projects).filter(([i,p])=>p.fitOnly&&(!toks.length||toks.every(x=>norm((p.name||'')+' '+nameOf(p.product)+' fit').includes(x))));
-    if(fp.length)html+=`<div class="gh">Fit projects</div>`+fp.map(([i,p])=>{const k=finderItems.length;finderItems.push({proj:i});
-      return `<div class="opt2${k===F.act?' act':''}" role="option" id="bpo${k}" data-k="${k}" aria-selected="${k===F.act}"><span class="nm">${esc(p.name||nameOf(p.product)+' fit')} <span class="chip">fit only</span> <span class="muted">· ${fmt(+p.qty||1)} ship${(+p.qty||1)>1?'s':''}</span></span><span class="px"></span></div>`;}).join('');}
+    const tracked=Object.entries(S.projects).filter(([i,p])=>p.product===e.t&&!p.fitOnly&&!isDraft(i)).length;
+    return `<div class="opt2${k===F.act?' act':''}" role="option" id="bpo${k}" data-k="${k}" aria-selected="${k===F.act}"><span class="nm">${hl(e.r.name,toks)}${tracked?` <span class="chip" title="You have ${tracked} saved project${tracked>1?'s':''} for this; picking it here starts a new look">${tracked>1?tracked+' projects':'project'}</span>`:''}${extra||''}</span><span class="px">${px?isk(px):''}</span></div>`;};
   if(hits.length){
     if(toks.length)html+=`<div class="gh">${hits.length} match${hits.length>1?'es':''}</div>`+hits.slice(0,60).map(e=>row(e,` <span class="muted">· ${esc(e.r.group||'')}</span>`)).join('');
     else{const g={};hits.forEach(e=>(g[e.r.group||'Other']=g[e.r.group||'Other']||[]).push(e));
       html+=Object.keys(g).map(k=>`<div class="gh">${esc(k)}</div>`+g[k].sort((a,b)=>a.r.name.localeCompare(b.r.name)).map(e=>row(e)).join('')).join('');}
   }
+  /* Saved projects matching the search (a ship can have several), below the items so Enter starts a new look */
+  {const fp=Object.entries(S.projects).filter(([i,p])=>!isDraft(i)&&toks.length&&toks.every(x=>norm(projName(p)+' '+nameOf(p.product)+(p.fitOnly?' fit':'')).includes(x)));
+    if(fp.length)html+=`<div class="gh">Your projects</div>`+fp.map(([i,p])=>{const k=finderItems.length;finderItems.push({proj:i});
+      return `<div class="opt2${k===F.act?' act':''}" role="option" id="bpo${k}" data-k="${k}" aria-selected="${k===F.act}"><span class="nm">${esc(projName(p))}${p.fitOnly?' <span class="chip">fit only</span>':' <span class="chip">project</span>'} <span class="muted">· ${fmt(+p.qty||1)} ${p.fitOnly?'ship'+((+p.qty||1)>1?'s':'')+' to fit':'to build'}</span></span><span class="px"></span></div>`;}).join('');}
   if(uses.length)html+=`<div class="gh">Uses “${esc(F.q.trim())}”</div>`+uses.slice(0,40).map(e=>row(e,` <span class="muted">· ${esc(e.r.group||'')}</span>`)).join('');
   if(!finderItems.length)html=`<div class="none">No blueprints match “${esc(F.q.trim())}”. Ask Claude to add it.</div>`;
   if(F.act>=finderItems.length)F.act=finderItems.length-1;
@@ -743,8 +771,11 @@ function finderRefresh(){const l=document.getElementById('bpList'),i=document.ge
 function finderPick(k){const t=finderItems[k];if(t==null)return;S.F.q='';S.F.open=false;S.F.act=-1;S.F.suppress=Date.now();
   const i=document.getElementById('bpSearch');if(i)i.blur();if(t&&t.proj){S.cur=t.proj;S.confirm=null;render();return}openProduct(t);}
 async function openProduct(t,qty,save){
-  const id=Object.keys(S.projects).find(i=>S.projects[i].product===t&&!S.projects[i].fitOnly);
-  if(id){if(save&&isDraft(id))return saveDraft();S.cur=id;S.confirm=null;render();return}
+  /* the same ship can have several projects (different fits or batches), so picking a ship always starts a fresh look;
+     saved projects are opened from the project list or the "Your projects" part of the search */
+  const id=S.draft&&S.projects[S.draft]&&S.projects[S.draft].product===t?S.draft:null;
+  if(GLOBAL_TABS[S.tab])S.tab=S.ptab||'mvb';
+  if(id){if(save)return saveDraft();S.cur=id;S.confirm=null;if(qty)S.projects[id].qty=Math.max(1,+qty||1);render();return}
   if(!S.db)return;
   const nid='p'+Date.now().toString(36);
   const doc={name:nameOf(t),product:t,station:defStation(),qty:Math.max(1,+qty||1),mfgBonus:1,rxBonus:0,basis:'sell',mode:{},baseline:startBase(t),created:Date.now()};
@@ -756,7 +787,8 @@ async function openProduct(t,qty,save){
 /* Build other ships or items in the same project: one shopping list, one set of build steps */
 function alsoField(p){const A=alsoOf(p);
   return `<div class="field also" title="Build other ships or items in this same project. Materials, shopping list and build steps cover all of them together.">Also build
-    <div class="also-row">${A.map(a=>`<span class="also-chip"><input type="number" min="1" value="${+a.qty}" data-also-q="${a.t}" aria-label="How many ${esc(nameOf(a.t))}"><span>${esc(nameOf(a.t))}</span>${(S.fits||{})[nameOf(a.t)]?`<select data-also-fit="${a.t}" aria-label="Hull, fit or both for ${esc(nameOf(a.t))}" title="Build the hull only, the hull with its saved fit (${esc(S.fits[nameOf(a.t)].title||nameOf(a.t))}), or just the fit" style="padding:2px 4px;font-size:12px"><option value="" ${!a.fit?'selected':''}>Hull only</option><option value="fit" ${a.fit&&!a.fitOnly?'selected':''}>Hull + fit</option><option value="only" ${a.fit&&a.fitOnly?'selected':''}>Fit only</option></select>`:''}<button type="button" class="small ghost" data-act="also-del" data-t="${a.t}" aria-label="Remove ${esc(nameOf(a.t))}" title="Remove from this project">×</button></span>`).join('')}
+    <div class="also-row">${A.map(a=>`<span class="also-chip"><input type="number" min="1" value="${+a.qty}" data-also-q="${a.t}" aria-label="How many ${esc(nameOf(a.t))}"><span>${esc(nameOf(a.t))}</span>${(()=>{const ks=fitsFor(nameOf(a.t));if(!ks.length)return '';const cur=a.fit&&S.fits[a.fit]?a.fit:(a.fit?ks[0]:'');
+      return `<select data-also-fit="${a.t}" aria-label="Hull, fit or both for ${esc(nameOf(a.t))}" title="Build the hull only, the hull with one of its saved fits, or just a fit" style="padding:2px 4px;font-size:12px"><option value="" ${!a.fit?'selected':''}>Hull only</option>${ks.map(k=>`<option value="fit:${esc(k)}" ${cur===k&&!a.fitOnly?'selected':''}>Hull + ${esc(fitName(k))}</option><option value="only:${esc(k)}" ${cur===k&&a.fitOnly?'selected':''}>${esc(fitName(k))} only</option>`).join('')}</select>`;})()}<button type="button" class="small ghost" data-act="also-del" data-t="${a.t}" aria-label="Remove ${esc(nameOf(a.t))}" title="Remove from this project">×</button></span>`).join('')}
     <span class="also-add"><input id="also-qty" type="number" min="1" value="${+p.qty||1}" aria-label="How many to add"><span class="combo aa-combo"><input id="also-add" type="text" placeholder="Add a ship or item…" autocomplete="off" spellcheck="false" role="combobox" aria-expanded="false" aria-controls="also-list" aria-autocomplete="list"><button type="button" class="aa-caret" tabindex="-1" aria-label="Show all ships and items" title="Show the list">▾</button><div id="also-list" class="combo-list" role="listbox" hidden></div></span><button type="button" class="small" data-act="also-add">+ Add</button></span></div></div>`;}
 function fitOnlyNote(p){if(!p||!p.fitOnly)return '';const F=fitExtras(p);
   return F.length?`<div class="note" style="margin:4px 0 0;max-width:none">Fit only: planning ${fmt(+p.qty||1)} × ${esc((S.fits||{})[p.withFit]&&S.fits[p.withFit].title||p.withFit)} without the ${esc(nameOf(p.product))} hull${(+p.qty||1)>1?'s':''} · ${F.length} items per the saved fit</div>`
@@ -764,7 +796,8 @@ function fitOnlyNote(p){if(!p||!p.fitOnly)return '';const F=fitExtras(p);
 function headView(p,ids){
   const calcBtn=`<a class="btn" href="${CALC_URL}" target="_blank" rel="noopener">Cost calculator ↗</a>`;
   if(!p)return `<div class="head"><div class="title"><span class="eyebrow">Industry projects</span><h1>Capital Build Ledger</h1></div><div class="controls">${finderView(null)}${calcBtn}</div></div>`;
-  const look=isDraft(S.cur)?`<div class="drop" style="border-color:var(--run);width:100%"><b>Just looking</b><span class="note" style="margin:0;flex:1">This isn’t a project yet: nothing you change here is saved, and it’s not in your project list.</span><button class="primary small" data-act="draft-save">Save as project</button><button class="small ghost" data-act="draft-close">Close</button></div>`:'';
+  const look=isDraft(S.cur)?`<div class="drop" style="border-color:var(--run)"><b>Just looking</b><span class="note" style="margin:0;flex:1">This isn’t a project yet: nothing you change here is saved, and it’s not in your project list.</span><button class="primary small" data-act="draft-save">Save as project</button><button class="small ghost" data-act="draft-close">Close</button>${(()=>{const same=Object.keys(S.projects).filter(i=>!isDraft(i)&&S.projects[i].product===p.product);
+      return same.length?`<span class="note" style="margin:0;flex-basis:100%">You already have ${same.length===1?'a project':same.length+' projects'} for ${esc(nameOf(p.product))}: ${same.map(i=>`<button class="small" data-act="proj" data-id="${esc(i)}">${esc(projName(S.projects[i]))} · ${fmt(+S.projects[i].qty||1)}</button>`).join(' ')}. Saving this one adds another.</span>`:'';})()}</div>`:'';
   const del=isDraft(S.cur)?'':S.confirm==='del'?`<span class="confirm">Delete this project? <button class="small" data-act="del-yes">Delete</button><button class="small ghost" data-act="confirm-no">Keep</button></span>`:`<button class="ghost small" data-act="del">Delete project</button>`;
   return look+`<div class="head">
     <div class="title"><span class="eyebrow">${isDraft(S.cur)?'Just looking':'Industry project'}${p.fitOnly?' · fit only':''}</span><h1>${esc(projTitle(p))}</h1>${fitOnlyNote(p)}${(()=>{if(!p.sawJob&&newJobs(p).length&&S.cur){setTimeout(()=>{if(!S.projects[S.cur].sawJob)updProject({sawJob:true});},0);}
@@ -772,8 +805,8 @@ function headView(p,ids){
       return !p.fitOnly&&!p.sawJob&&ex?`<div class="card" style="border:2px solid var(--warn);margin:8px 0;padding:10px 12px"><b>You now have ${fmt(ex)} more ${esc(nameOf(p.product))} than when this project started.</b> No build job for it has been seen, so it isn’t counted as made by this project. <span class="row" style="gap:8px;margin-top:6px"><button class="small primary" data-act="extra-yes">Yes, this project built ${ex>1?'them':'it'}</button><button class="small" data-act="extra-no">No, ${ex>1?'they':'it'} came from elsewhere</button></span></div>`:'';})()}${(()=>{if(p.fitOnly)return '';const b=+(p.baseline&&p.baseline.have)||0;return b?`<span class="muted" style="font-size:12px">Counting new builds only. The ${fmt(b)} you already had ${b===1?"isn’t":"aren’t"} included. <button class="small ghost" data-act="rebase" data-v="0">Count them</button></span>`:`<span class="muted" style="font-size:12px">${(+H(p.product).have||0)?`<button class="small ghost" data-act="rebase" data-v="1">Don’t count the ${fmt(+H(p.product).have)} already in my hangar</button>`:""}</span>`;})()}</div>
     <div class="controls">
       ${finderView(p)}
-      ${(()=>{const has=(S.fits||{})[nameOf(p.product)];if(!has&&!p.withFit)return '';
-        return `<label class="field" title="Build the modules, rigs, drones and charges of a saved doctrine fit along with the hull">Fit<select id="p-fit"><option value="" ${p.fitOnly?'disabled':''}>Hull only</option>${has?`<option value="${esc(nameOf(p.product))}" ${p.withFit===nameOf(p.product)?'selected':''}>With fit · ${esc(has.title||'doctrine')}</option>`:''}</select></label>`;})()}
+      ${(()=>{const ks=fitsFor(nameOf(p.product));if(!ks.length&&!p.withFit)return '';
+        return `<label class="field" title="Build the modules, rigs, drones and charges of a saved fit along with the hull">Fit<select id="p-fit"><option value="" ${p.fitOnly?'disabled':''}>Hull only</option>${ks.map(k=>`<option value="${esc(k)}" ${p.withFit===k?'selected':''}>With fit · ${esc(fitName(k))}</option>`).join('')}${p.withFit&&!ks.includes(p.withFit)?`<option value="${esc(p.withFit)}" selected>${esc(p.withFit)} (fit removed)</option>`:''}</select></label>`;})()}
       ${p.withFit||p.fitOnly?`<label class="field" title="Fit only: plan the modules, rigs, drones and ammo for this many ships, without building the hulls">Hull<select data-fitonly="1"><option value="0" ${p.fitOnly?'':'selected'}>Build the hull too</option><option value="1" ${p.fitOnly?'selected':''}>Fit only (no hull)</option></select></label>`:''}
       <label class="field">${p.fitOnly?'Ships to fit':'Quantity'}<input id="p-qty" type="number" min="1" value="${+p.qty||1}" data-pf="qty"></label>
       ${alsoField(p)}
@@ -805,7 +838,7 @@ function projCost(p){const F=fullPlan(p),bp=S.bpOn?F.bpSpend:0;let mats=0,unpric
   return {total:mats+bp+F.jobFees-(F.leftVal||0),mats,bp,fees:F.jobFees,left:F.leftVal||0,unpriced};}
 /* Jita buy for anything that can be built; modules that can only be bought off the market count at Jita sell */
 const pBuy=t=>R()[t]?price(t,'buy'):price(t,'sell');
-const fitAt=(t,side)=>{const f=(S.fits||{})[nameOf(t)];return f&&f.items?f.items.filter(([x])=>String(x)!==String(t)).reduce((s2,[x,y])=>s2+(side==='buy'?pBuy(x):price(x,side))*y,0):0;};
+const fitAt=(t,side)=>{const f=fitFor(nameOf(t));return f&&f.items?f.items.filter(([x])=>String(x)!==String(t)).reduce((s2,[x,y])=>s2+(side==='buy'?pBuy(x):price(x,side))*y,0):0;};
 /* Corp: production cost + 10%. Corp member: Jita buy. No fees on either (internal sales).
    In a combined project the production cost is split by Jita buy value. */
 function corpOpts(p,mainBuy,q){const PC=projCost(p).total,A=alsoOf(p).map(a=>{const t=String(a.t),fb=a.fit?fitAt(t,'buy'):0;return [t,((a.fitOnly?0:price(t,'buy'))+fb)*(+a.qty||1)];});
@@ -939,14 +972,14 @@ async function doRefresh(){if(S.rf.st==='run')return;
 function pasteHint(){
   if(window.claude&&window.claude.desktop){
     // desktop app: syncing is automatic (and Sync everything at the bottom), so just show when it last happened
-    if(!S.hangar.syncedAt)return `<div class="drop"><b>Hangar</b><span class="note" style="margin:0">Not synced yet. Add a character at the bottom of the window.</span></div>`;
+    if(!S.hangar.syncedAt)return `<div class="drop"><b>Hangar</b><span class="note" style="margin:0">Not synced yet. Click <b>+ Add character</b> in the menu on the left.</span></div>`;
     const ago=Math.round((Date.now()-new Date(S.hangar.syncedAt))/60000),age=ago<1?'just now':ago<60?ago+' min ago':ago<2880?Math.round(ago/60)+' h ago':Math.round(ago/1440)+' days ago';
     const who=(S.hangar.characters||[]).join(', ');
     return `<div class="drop"><b>Hangar</b><span class="note" style="margin:0">Last updated ${esc(new Date(S.hangar.syncedAt).toLocaleString([], {month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}))} (${age})${who?' · '+esc(who):''}</span>${refreshBtn()}</div>`;}
   const auto=/^ESI auto-sync/.test(S.hangar.source||'');
   if(auto){const ago=Math.round((Date.now()-new Date(S.hangar.syncedAt))/60000);
     const age=ago<60?ago+' min ago':Math.round(ago/60)+' h ago';
-    return `<div class="drop"><b>Auto-sync on</b><span class="note" style="margin:0">Last update from ESI ${age}. ${window.claude&&window.claude.desktop?'This app syncs your characters every 30 minutes, market prices every hour and job cost indices every 6 hours; the refresh button syncs your characters now, and Sync everything at the bottom does it all.':'Claude brings it in each morning at 9:31; your PC syncs with EVE every 30 minutes, and the refresh button pulls in its newest sync now.'}</span>${refreshBtn()}</div>`;}
+    return `<div class="drop"><b>Auto-sync on</b><span class="note" style="margin:0">Last update from ESI ${age}. ${window.claude&&window.claude.desktop?'This app syncs your characters every 30 minutes, market prices every hour and job cost indices every 6 hours; the refresh button syncs your characters now, and Sync in the menu does it all.':'Claude brings it in each morning at 9:31; your PC syncs with EVE every 30 minutes, and the refresh button pulls in its newest sync now.'}</span>${refreshBtn()}</div>`;}
   const last=S.hangar.syncedAt?`Hangar last updated ${new Date(S.hangar.syncedAt).toLocaleString()}${S.hangar.source?' from '+esc(S.hangar.source):''}. `:'';
   return `<div class="drop"><b>Sync from EVE</b><span class="note" style="margin:0">${last}Double-click <i>EVE Sync</i> on your PC, then press <kbd>Ctrl</kbd>+<kbd>V</kbd> anywhere here. ${S.hangar.syncedAt?'':'New here? Get EVE Sync on the <b>Hangar sync</b> tab.'}</span></div>`;
 }
@@ -1477,7 +1510,7 @@ function copyStageView(p,P){
   L.sort((a,b)=>a.ord-b.ord||(a.rx-b.rx)||nameOf(a.t).localeCompare(nameOf(b.t)));
   const cnt=k=>L.filter(x=>x.k===k).length,nc=cnt('copy'),sum=[nc?plural(nc,'copy job'):'',cnt('bpo')?cnt('bpo')+' from originals':'',cnt('bpc')?cnt('bpc')+' from copies or formulas you have':'',cnt('need')?cnt('need')+' still needed':''].filter(Boolean).join(' · ');
   return `<section class="stage"><header><h2>Stage 0 · Blueprints</h2><span class="muted">${sum}${nc&&CW?` · copies done ${esc(dayFmt(Math.max(...L.filter(x=>x.k==='copy').map(x=>CW.cpy[x.t].fin))))}`:''}</span></header>
-    <div class="tbl"><table style="min-width:860px"><thead><tr><th style="text-align:left">Blueprint</th><th style="text-align:left">You have</th><th>Runs needed</th><th style="text-align:left">Plan</th><th style="text-align:left">Details</th></tr></thead><tbody>
+    <div class="tbl"><table style="min-width:860px"><thead><tr><th class="cw-xl" style="text-align:left">Blueprint</th><th class="cw-m" style="text-align:left">You have</th><th class="cw-s">Runs needed</th><th class="cw-m" style="text-align:left">Plan</th><th style="text-align:left">Details</th></tr></thead><tbody>
     ${L.map(x=>`<tr><td style="text-align:left"><b>${esc(nameOf(x.t))}</b> <span class="muted" style="font-size:11px">${x.rx?'formula':'blueprint'}</span></td><td style="text-align:left;font-size:12px">${x.have}</td><td class="num">${fmt(x.r.runs)}</td><td style="text-align:left">${x.plan}</td><td style="text-align:left;font-size:12px">${x.det}</td></tr>`).join('')}
     </tbody></table></div>
     <p class="note" style="margin:6px 14px 12px">A copy is only made when a build is split across characters or needs more runs than one copy holds; otherwise the job runs from the original. Copies keep the original’s ME and TE, so the materials don’t change.${L.some(x=>x.k==='copy'||x.k==='bpo')?(off?` <button type="button" class="small ghost" data-act="copybpo" data-v="1">Copy originals when needed</button>`:` <button type="button" class="small ghost" data-act="copybpo" data-v="0">Always build from originals</button>`):''}</p></section>`;}
@@ -1554,7 +1587,7 @@ function stepsView(p,P){
     const smv=CW?CW.moves.filter(m=>P.rows[m.t]&&P.rows[m.t].level===L):[];
     out+=`<section class="stage"><header><h2>Stage ${stage}${final?' · Final assembly':''}</h2><span class="muted">${kinds} · ${doneN}/${rs.length} done · ${TP.stage[L]?'<b>≈ '+dur(TP.stage[L])+'</b> for this stage · ':''}${firstNote}</span></header>
     ${smv.length?`<div style="padding:2px 14px 8px;font-size:13px"><span class="pill s-run" style="font-size:11px">Hand over first</span> These jobs go to a character who doesn’t hold the blueprint or formula (a 0 ISK private contract at the structure works):${moveList(smv)}</div>`:''}
-    <div class="tbl"><table class="steps-t" style="min-width:0;width:100%"><thead><tr><th style="text-align:left">Item</th><th>Status</th>${multi?'<th style="text-align:left" title="Which character runs each job: free job slots, their skills and speed, and who holds the blueprint. Long jobs are split across characters when it finishes sooner.">Who builds it</th>':''}<th style="text-align:left">Blueprint &amp; skills</th><th style="text-align:left" title="How many to build, how many you need and have; change In hangar, Building or ME below">To build</th><th style="text-align:left" title="Cost per unit: built from Jita inputs (following your other choices) or bought in Jita">Build or buy · per unit</th></tr></thead><tbody>
+    <div class="tbl"><table class="steps-t" style="min-width:0;width:100%"><thead><tr><th style="text-align:left">Item</th><th class="cw-s">Status</th>${multi?'<th class="cw-xl" style="text-align:left" title="Which character runs each job: free job slots, their skills and speed, and who holds the blueprint. Long jobs are split across characters when it finishes sooner.">Who builds it</th>':''}<th class="cw-m" style="text-align:left">Blueprint &amp; skills</th><th class="cw-l" style="text-align:left" title="How many to build, how many you need and have; change In hangar, Building or ME below">To build</th><th class="cw-m" style="text-align:left" title="Cost per unit: built from Jita inputs (following your other choices) or bought in Jita">Build or buy · per unit</th></tr></thead><tbody>
     ${rs.map(r=>`<tr>
       <td style="text-align:left;min-width:200px"><div class="name"><span>${esc(nameOf(r.t))}</span>${r.react?'<span class="chip">reaction</span>':''}${R()[r.t].activity==='pi'?'<span class="chip">planetary</span>':''}<a class="muted" style="font-size:11px;margin-left:4px" href="${calcLink(r.t)}" target="_blank" rel="noopener" title="Open this blueprint in the cost calculator">costs ↗</a></div>${P.parents[r.t]?`<div class="muted" style="font-size:12px">for ${[...P.parents[r.t]].map(nameOf).sort().map(esc).join(', ')}</div>`:''}${r.where&&!r.pi?`<div class="muted" style="font-size:12px">at <b>${esc(shortName(r.where.name))}</b> · ${r.where.f?facWhy(r.where.f,r.t):'−'+(+r.bonus||0).toFixed(2).replace(/\.?0+$/,'')+'% structure'}</div>`:''}${MV[r.t]?`<div style="margin-top:4px;font-size:12px;line-height:1.5">${MV[r.t].list.map(x=>`<div><span class="pill s-run" style="font-size:10px;padding:0 6px">Move</span> <b>${fmt(x.q)} ${esc(nameOf(x.t))}</b> from ${esc(shortName(x.from))} to <b>${esc(shortName(MV[r.t].to))}</b>${x.made?' <span class="muted">(after it’s built)</span>':''}</div>`).join('')}</div>`:''}
         ${r.runs?`<button class="small ghost" data-act="inputs" data-t="${r.t}" aria-expanded="${!!S.openIn[r.t]}" style="padding-left:0">${S.openIn[r.t]?'Hide inputs ▴':'Inputs for '+fmt(r.runs)+' run'+(r.runs>1?'s':'')+' ▾'}</button>`:''}</td>
@@ -1584,7 +1617,7 @@ function treeView(p,P){
     return `<details ${depth<1?'open':''}><summary>${cells}</summary>${Rc.materials.map(m=>node(m.t,matQty(m.q,runs,me,bonus),depth+1,path.concat(t))).join('')}</details>`;
   }
   return `<p class="note">Full recipe for ${[[p.product,+p.qty||1,p.fitOnly?' fit':p.withFit?' + fit':'']].concat(alsoOf(p).map(a=>[a.t,+a.qty,a.fitOnly?' fit':a.fit?' + fit':''])).map(([t,q,x])=>fmt(q)+' × '+esc(nameOf(t))+x).join(' and ')}, before anything you already have. Quantities include ME and structure bonuses. Status shows where you stand on that item across the whole project.</p>
-  <div class="tree"><div class="leaf" style="margin-left:0;cursor:default"><span class="eyebrow">Item</span><span class="eyebrow q">Required</span><span class="eyebrow">Status</span></div>${noHull(p,p.product)?'':node(p.product,+p.qty||1,0,[])}${alsoOf(p).filter(a=>!a.fitOnly).map(a=>node(String(a.t),+a.qty,0,[])).join('')}${fitExtras(p).length?`<div class="leaf" style="margin-left:0;cursor:default"><span class="eyebrow">Fit · ${esc(p.withFit)}${p.qty>1?' × '+fmt(+p.qty):''}</span><span></span><span></span></div>`+fitExtras(p).map(([t,q])=>node(t,q,1,[p.product])).join(''):''}${alsoOf(p).filter(a=>alsoFitOf(a)).map(a=>`<div class="leaf" style="margin-left:0;cursor:default"><span class="eyebrow">Fit · ${esc(a.fit)} × ${fmt(+a.qty)}</span><span></span><span></span></div>`+alsoExtras(p).filter(e=>e[2]===String(a.t)).map(([t,q])=>node(t,q,1,[String(a.t)])).join('')).join('')}</div>`;
+  <div class="tree"><div class="leaf" style="margin-left:0;cursor:default"><span class="eyebrow">Item</span><span class="eyebrow q">Required</span><span class="eyebrow">Status</span></div>${noHull(p,p.product)?'':node(p.product,+p.qty||1,0,[])}${alsoOf(p).filter(a=>!a.fitOnly).map(a=>node(String(a.t),+a.qty,0,[])).join('')}${fitExtras(p).length?`<div class="leaf" style="margin-left:0;cursor:default"><span class="eyebrow">Fit · ${esc(fitHull(p.withFit))} · ${esc(fitName(p.withFit))}${p.qty>1?' × '+fmt(+p.qty):''}</span><span></span><span></span></div>`+fitExtras(p).map(([t,q])=>node(t,q,1,[p.product])).join(''):''}${alsoOf(p).filter(a=>alsoFitOf(a)).map(a=>`<div class="leaf" style="margin-left:0;cursor:default"><span class="eyebrow">Fit · ${esc(a.fit)} × ${fmt(+a.qty)}</span><span></span><span></span></div>`+alsoExtras(p).filter(e=>e[2]===String(a.t)).map(([t,q])=>node(t,q,1,[String(a.t)])).join('')).join('')}</div>`;
 }
 
 /* ---------- Which stock a project may use ---------- */
@@ -1720,8 +1753,9 @@ function buyAtCell(p,r){const b=r.bs||buySrc(p,r.t,r.need),j=price(r.t,p.basis||
   return `${seg}<div>${tag}</div><div class="muted" style="font-size:11px;margin-top:2px">${note}</div>`;}
 
 /* ---------- What can I make ---------- */
-const MK_DEF={mfg:1,rx:0,basis:'sell',sellAs:'list',sellAt:'jita',hySort:'day',hyAll:false,nlAll:false,nlSort:'contracts',nlMark:15,nlMine:false,broker:1.5,tax:3.6,sort:'profit',showAll:false};
+const MK_DEF={mfg:1,rx:0,basis:'sell',sellAs:'list',sellAt:'jita',hySort:'day',hyAll:false,nlAll:false,nlSort:'contracts',nlMark:15,nlMine:false,amKind:'all',amShow:'need',amAll:false,amSort:'value',shipBp:'have',modBp:'have',amBp:'all',broker:1.5,tax:3.6,sort:'profit',showAll:false};
 S.mk=(()=>{try{return Object.assign({},MK_DEF,JSON.parse(localStorage.getItem('cbl.make')||'{}'))}catch(e){return Object.assign({},MK_DEF)}})();
+if(!S.mk.amV){S.mk.amV=1;S.mk.amBp='all';}   // 0.5.37 saved “I have the blueprint”, which hides nearly all ammo
 function saveMk(){try{localStorage.setItem('cbl.make',JSON.stringify(S.mk))}catch(e){}}
 function canMake(){
   const k=S.mk,out=[];
@@ -1752,32 +1786,51 @@ function canMake(){
 /* ---------- Doctrine fits: what's in each contract, and whether you can build it ---------- */
 function libByName(){const m={};for(const [t,i] of Object.entries(S.lib.items||{}))m[String(i.name).toLowerCase()]=t;for(const [t,r] of Object.entries(R()))m[r.name.toLowerCase()]=t;return m;}
 function parseEft(text){const lines=String(text).replace(/\r/g,'').split('\n');const head=(lines[0]||'').match(/^\[([^,\]]+),\s*([^\]]*)\]/);if(!head)return null;
-  const by=libByName(),items={},unknown=[];
+  const by=libByName(),items={},unknown=[],unknownQ={};
   for(const raw of lines.slice(1)){const l=raw.trim();if(!l||/^\[empty .* slot\]$/i.test(l))continue;
     const m=l.match(/^(.*?)(?:\s+x(\d+))?$/);const name=m[1].split(',')[0].trim(),q=+(m[2]||1);const t=by[name.toLowerCase()];
-    if(t)items[t]=(items[t]||0)+q;else if(!unknown.includes(name))unknown.push(name);}
-  return {hull:head[1].trim(),title:head[2].trim(),items:Object.entries(items),unknown};}
+    if(t)items[t]=(items[t]||0)+q;else{if(!unknown.includes(name))unknown.push(name);unknownQ[name]=(unknownQ[name]||0)+q;}}
+  return {hull:head[1].trim(),title:head[2].trim(),items:Object.entries(items),unknown,unknownQ,eft:String(text).replace(/\r/g,'').trim()};}
+/* Items a fit names that the game data doesn't have yet: look them up in EVE's item list and add them to the
+   library (desktop app), then fold them into every fit that was missing them. Runs after saving a fit, and once
+   when the app starts for fits saved before. */
+let fitLookBusy=false;
+async function lookUpFitItems(keys,quiet){const E=window.ledgerEve;if(!E||!E.addItems||fitLookBusy)return null;
+  const F=S.fits||{},ks=(keys||Object.keys(F)).filter(k=>F[k]&&(F[k].unknown||[]).length);if(!ks.length)return null;
+  const names=[...new Set(ks.flatMap(k=>F[k].unknown))];fitLookBusy=true;S.fitLook='busy';render();
+  let res;try{res=await E.addItems(names);}catch(e){fitLookBusy=false;S.fitLook='err';render();if(!quiet)toast('Couldn’t look up the new items: '+(e.message||e));return null;}
+  await new Promise(r=>setTimeout(r,50));   // let the library update land
+  const by=libByName(),next=Object.assign({},S.fits);let changed=false;
+  for(const k of ks){const f=next[k];
+    if(f.eft){const g=parseEft(f.eft);if(g){next[k]=Object.assign({},f,{items:g.items,unknown:g.unknown,unknownQ:g.unknownQ});changed=true;}continue;}
+    const items=Object.fromEntries(f.items.map(([t,q])=>[String(t),q])),left=[];
+    for(const n of f.unknown){const t=by[n.toLowerCase()];if(t){items[t]=(items[t]||0)+((f.unknownQ||{})[n]||1);changed=true;}else left.push(n);}
+    next[k]=Object.assign({},f,{items:Object.entries(items),unknown:left});}
+  fitLookBusy=false;S.fitLook=res.notFound.length?'some':'done';S.fitMiss=res.notFound;
+  if(changed){S.fits=next;render();await saveFits();}else render();
+  if(!quiet&&res.added.length)toast('Added '+res.added.length+' new item'+(res.added.length>1?'s':'')+' to the ledger: '+res.added.slice(0,4).join(', ')+(res.added.length>4?'…':''));
+  return res;}
 function fitInfo(t){const r=R()[t];if(!r)return {k:'market',label:'Market only'};
   if(r.invent)return {k:'t2',label:'Build · invent T2'};return {k:'t1',label:'Build'};}
-function fitCost(hull){const f=(S.fits||{})[hull];if(!f||!f.items||!f.items.length)return null;
+function fitCost(hull){const f=(S.fits||{})[hull]&&S.fits[hull].items?S.fits[hull]:fitFor(hull);if(!f||!f.items||!f.items.length)return null;
   const C=costCtx({basis:'sell',mfgBonus:1,rxBonus:0,mode:{}});let buy=0,best=0,build=0,missing=0;
   for(const [t,q] of f.items){const b=C.buy(t),c=C.cheapest(t),m=R()[t]?C.buildCost(t):b;if(isFinite(b))buy+=b*q;if(isFinite(c))best+=c*q;else missing++;build+=(isFinite(m)?m:isFinite(b)?b:0)*q;}
   const mode=S.pk.fitMode||'best';
   return {buy,best,build,missing,unknown:(f.unknown||[]).length,use:mode==='buy'?buy:mode==='build'?build:best};}
-function fitsView(){const F=S.fits||{},names=Object.keys(F).sort();
+function fitsView(){const F=S.fits||{},names=Object.keys(F).sort((a,b)=>fitHull(a).localeCompare(fitHull(b))||(a===fitHull(a)?-1:b===fitHull(b)?1:0)||fitName(a).localeCompare(fitName(b))),hulls=new Set(names.map(fitHull)).size;
   const C=costCtx({basis:'sell',mfgBonus:1,rxBonus:0,mode:{}}),open=S.fitOpen;
-  let out=`<section class="stage"><header><h2>Doctrine fits</h2><span class="muted">${names.length} saved · used for fit cost and profit above</span></header><div style="padding:12px 14px;display:grid;gap:12px">`;
+  let out=`<section class="stage"><header><h2>Doctrine fits</h2><span class="muted">${names.length} saved for ${hulls} ship${hulls===1?'':'s'} · a ship can have several fits</span></header><div style="padding:12px 14px;display:grid;gap:12px">`;
   for(const n of names){const f=F[n],fc=fitCost(n)||{buy:0,best:0,build:0},rows=(f.items||[]).map(([t,q])=>{const i=fitInfo(t),b=C.buy(t),c=C.cheapest(t),bp=R()[t]?bpState(t,q):null,sk=R()[t]?skState(t):null;
       return {t,q,i,b,c,bp,sk};}).sort((a,b)=>(isFinite(b.b)?b.b*b.q:0)-(isFinite(a.b)?a.b*a.q:0));
     const nb=rows.filter(r=>r.i.k!=='market').length;
-    out+=`<details ${open===n?'open':''} data-fitopen="${esc(n)}"><summary><b>${esc(n)}</b> <span class="muted">· ${esc(f.title||'')} · ${rows.length} item types · ${nb} buildable · buy all ${isk(fc.buy)} · make all ${isk(fc.build)} · cheaper of each ${isk(fc.best)}${(f.unknown||[]).length?` · <span class="s-warn">${f.unknown.length} not in ledger</span>`:''}</span></summary>
+    out+=`<details ${open===n?'open':''} data-fitopen="${esc(n)}"><summary><b>${esc(fitHull(n))}</b> · <b>${esc(f.title||'')}</b>${fitsFor(fitHull(n)).length>1&&n===fitsFor(fitHull(n))[0]?' <span class="chip" title="Used where one fit is needed for this ship, like Alliance Stock fit costs">main fit</span>':''} <span class="muted">· ${rows.length} item types · ${nb} buildable · buy all ${isk(fc.buy)} · make all ${isk(fc.build)} · cheaper of each ${isk(fc.best)}${(f.unknown||[]).length?` · <span class="s-warn">${f.unknown.length} not in ledger</span>`:''}</span></summary>
       <div class="tbl"><table style="min-width:820px"><thead><tr><th>Item</th><th>Qty</th><th style="text-align:left">Can you build it?</th><th style="text-align:left">Blueprint & skills</th><th>Jita each</th><th>Build each</th><th title="Included in Build each">Blueprint / unit</th><th>Cheapest × qty</th></tr></thead><tbody>
       ${rows.map(r=>`<tr><td>${esc(nameOf(r.t))}</td><td class="num">${fmt(r.q)}</td><td style="text-align:left"><span class="pill ${r.i.k==='market'?'s-todo':r.i.k==='t2'?'s-run':'s-done'}">${r.i.label}</span></td>
         <td style="text-align:left">${r.bp?`<div class="acts" style="justify-content:flex-start"><span class="pill ${BPP[r.bp.k]}">${esc(r.bp.label)}</span>${r.sk&&r.sk.k==='need'?`<span class="pill s-warn">Skills: missing ${r.sk.gap.length}</span>`:''}</div>${r.sk&&r.sk.k==='need'&&r.sk.gap.length?`<div class="sk-gap">${gapText(r.sk.gap)}</div>`:''}`:'<span class="muted">—</span>'}</td>
         <td class="num isk">${isFinite(r.b)?isk(r.b):'no price'}</td><td class="num isk">${R()[r.t]&&isFinite(C.buildCost(r.t))?isk(C.buildCost(r.t)):'—'}</td><td>${R()[r.t]?bpcInput(r.t):'<span class="muted">—</span>'}</td><td class="num isk">${isFinite(r.c)?isk(r.c*r.q):'—'}</td></tr>`).join('')}
-      ${(f.unknown||[]).map(u=>`<tr><td>${esc(u)}</td><td></td><td style="text-align:left" colspan="6"><span class="pill s-warn">Not in the ledger yet</span> <span class="muted">${window.claude&&window.claude.desktop?'Check the spelling, or it may be too new for the game data (refreshed weekly).':'Ask Claude to add it.'}</span></td></tr>`).join('')}
-      </tbody></table></div><div class="row" style="padding:6px 0"><button class="small ghost" data-act="fit-del" data-n="${esc(n)}">Remove this fit</button></div></details>`;}
-  out+=`<div class="card" style="gap:6px"><b>Add or replace a fit</b><span class="note" style="margin:0">In game: fitting window → pick the fit → Copy to clipboard (EFT format). Paste it here. A fit for the same hull replaces the old one.</span>
+      ${(f.unknown||[]).map(u=>`<tr><td>${esc(u)}</td><td></td><td style="text-align:left" colspan="6">${S.fitLook==='busy'?'<span class="pill s-run">Looking it up…</span>':(S.fitMiss||[]).includes(u)?'<span class="pill s-warn">Not found in EVE’s item list</span> <span class="muted">Check the spelling in the fit, then paste it again.</span>':`<span class="pill s-warn">Not in the ledger yet</span> ${window.ledgerEve&&window.ledgerEve.addItems?`<button class="small" data-act="fit-look" data-n="${esc(n)}">Look it up</button>`:'<span class="muted">Ask Claude to add it.</span>'}`}</td></tr>`).join('')}
+      </tbody></table></div><div class="row" style="padding:6px 0"><button class="small ghost" data-act="fit-del" data-n="${esc(n)}">Remove this fit</button>${n!==fitsFor(fitHull(n))[0]?`<button class="small ghost" data-act="fit-main" data-n="${esc(n)}" title="Use this fit where one fit is needed for this ship, like Alliance Stock fit costs and sale prices">Make main fit</button>`:''}</div></details>`;}
+  out+=`<div class="card" style="gap:6px"><b>Add a fit</b><span class="note" style="margin:0">In game: fitting window → pick the fit → Copy to clipboard (EFT format). Paste it here. A ship can have as many fits as you like: a fit with a new name is added alongside the others, and pasting a fit with the same ship and fit name replaces that one.</span>
     <textarea id="fit-paste" placeholder="[Ishtar, Doctrine Ishtar]&#10;Drone Damage Amplifier II&#10;..." style="min-height:120px"></textarea><div class="row"><button class="primary" data-act="fit-save">Save fit</button></div></div></div></section>`;
   return out;}
 function bpcInput(t){const n=bpNote(t);if(!n)return '<span class="muted">—</span>';const r=R()[t],out=r.output||1,u=bpUnit(t),ov=(S.bpcost||{})[t];
@@ -1850,7 +1903,7 @@ function picksView(){
         <span>Profit × ${fmt(r.qty)}</span><b class="num isk">${pf(r.total)}</b></div>
       ${bpTag(r)}
       ${r.t?`<label class="field pkq">How many to build<input type="number" min="1" data-pkq="${r.t}" value="${r.qty}" aria-label="How many ${esc(r.name)} to build"></label>
-      <div class="acts" style="justify-content:flex-start">${(S.fits||{})[r.name]?`<button class="small primary" data-act="pk-plan" data-t="${r.t}" data-q="${r.short}" data-fit="${esc(r.name)}">Plan fitted</button>`:''}<button class="small" data-act="pk-plan" data-t="${r.t}" data-q="${r.short}">${(S.fits||{})[r.name]?'Hull only':'Plan as a project'}</button></div>`:''}</section>`).join('')}</div>`
+      <div class="acts" style="justify-content:flex-start">${(()=>{const ks=fitsFor(r.name);return ks.map(k=>`<button class="small primary" data-act="pk-plan" data-t="${r.t}" data-q="${r.short}" data-fit="${esc(k)}">Plan fitted${ks.length>1?' · '+esc(fitName(k)):''}</button>`).join('');})()}<button class="small" data-act="pk-plan" data-t="${r.t}" data-q="${r.short}">${fitsFor(r.name).length?'Hull only':'Plan as a project'}</button></div>`:''}</section>`).join('')}</div>`
     :`<div class="empty">Every ship is stocked for the next ${S.pk.ahead} days.</div>`;
   out+=`<section class="stage"><header><h2>All ships at ${esc(pkLocName(S.pk.loc,l))}</h2><span class="muted">${rows.length} hulls · ${fmt(rows.reduce((a,r)=>a+r.n,0))} sold in ${S.pk.win} days</span></header>
     <div class="tbl"><table style="min-width:1640px"><thead><tr><th>Ship</th><th>Sold</th><th>Per day</th><th>On contract</th><th>Target</th><th title="Days until today’s contracts sell out at the current pace">Days of stock</th><th>Short</th><th>Avg contract</th><th>Open demand</th><th>Hull to build</th><th title="Invention or blueprint-copy cost per hull, already included in Hull to build. Type a price per run for copies you buy (navy, pirate and Triglavian ships).">Blueprint / ship</th><th title="Modules, rigs and charges in the contract. Type your own cost; otherwise it’s estimated as contract price minus the Jita hull price.">Fit cost</th><th>Profit / ship</th><th>Margin</th><th title="Profit per ship × how many you plan to build (the box on the right; starts at the number short)">Profit for planned</th><th style="text-align:left">Blueprint & skills</th><th></th></tr></thead><tbody>
@@ -1860,7 +1913,7 @@ function picksView(){
       <td>${r.t?bpcInput(r.t):'<span class="muted">—</span>'}</td>
       <td class="inp"><input type="text" inputmode="decimal" data-fit="${esc(r.name)}" value="${r.fitSrc==='yours'?esc(isk(r.fit)):''}" placeholder="${r.fitSrc==='est'?'est. '+esc(isk(r.fit)):r.fitSrc==='fit'?'fit '+esc(isk(r.fit)):'—'}" aria-label="Fit cost for ${esc(r.name)}" style="width:96px"></td>
       <td class="num isk">${pf(r.profit)}</td><td class="num">${r.margin!=null?(r.margin*100).toFixed(0)+'%':'—'}</td><td class="num isk">${pf(r.total)}</td>
-      <td style="text-align:left">${bpTag(r)}</td><td>${r.t?`<div class="acts" style="flex-wrap:nowrap"><input type="number" min="1" data-pkq="${r.t}" value="${r.qty}" style="width:64px" aria-label="How many ${esc(r.name)} to build"><button class="small ghost" data-act="pk-plan" data-t="${r.t}" data-q="${r.short}" ${(S.fits||{})[r.name]?`data-fit="${esc(r.name)}"`:''}>Plan${(S.fits||{})[r.name]?' fitted':''}</button></div>`:''}</td></tr>`).join('')}
+      <td style="text-align:left">${bpTag(r)}</td><td>${r.t?`<div class="acts" style="flex-wrap:nowrap"><input type="number" min="1" data-pkq="${r.t}" value="${r.qty}" style="width:64px" aria-label="How many ${esc(r.name)} to build"><button class="small ghost" data-act="pk-plan" data-t="${r.t}" data-q="${r.short}" ${fitsFor(r.name).length?`data-fit="${esc(fitsFor(r.name)[0])}" title="Plan with the main fit: ${esc(fitName(fitsFor(r.name)[0]))}"`:''}>Plan${fitsFor(r.name).length?' fitted':''}</button></div>`:''}</td></tr>`).join('')}
     </tbody></table></div></section>
     <p class="note">Short = expected sales over the next ${S.pk.ahead} days at the last-${S.pk.win}-day pace (or the doctrine target, if higher), minus what’s on contract now. Open demand = short × average contract price. Hull to build uses Jita sell prices for its inputs${S.bpOn?' and includes blueprint costs: invention (datacores ÷ your success chance) for T2/T3, or the copy price you type for navy, pirate and Triglavian hulls (* = not set yet). Ships you own the original blueprint for cost nothing extra':''}. <button class="small ghost" data-act="bp-toggle">${S.bpOn?'Leave blueprint costs out':'Include blueprint costs'}</button> Profit = average contract price − hull to build − fit cost. Until you type a fit cost, it’s estimated as the contract price minus the Jita price of the bare hull, so the estimated profit is roughly what building saves you over buying the hull. Type “0” for a ship you sell unfitted; clear the box to go back to the estimate.</p>`;
   return out;}
@@ -1946,21 +1999,21 @@ function noLocalSection(kind,all){const rdy=readyMap(all);const k=S.mk,U3=mkView
   const C=costCtx(mine?Object.assign({},base,{leaf:t=>isMin(t)?0:null}):base);
   const CW=mine?costCtx(Object.assign({},base,{leaf:t=>{if(!isMin(t))return null;const m=MK(t);return m&&m.bMax?m.bMax:price(t,'buy');}})):null;
   const rows=[];for(const t of Object.keys(R())){if(!pick(t))continue;const m=MK(t);if(m&&m.sN>0)continue;
-    const r=R()[t],bs=bpState(t,1),sk=skState(t),ok=!!bs&&bs.k==='ok'&&(!sk||sk.k!=='need');if(!ok&&!k.nlAll)continue;
+    const r=R()[t],bs=bpState(t,1),sk=skState(t),ok=!!bs&&bs.k==='ok'&&(!sk||sk.k!=='need');if(!bpPass(ship?'shipBp':'modBp',bs))continue;
     const cost=C.buildCost(t),jita=price(t,'sell'),c=hyContracts(r.name),ask=jita*(1+(+k.nlMark||0)/100),pu=isFinite(cost)&&ask>0?ask*(1-fee)-cost:null;
     const worth=CW&&isFinite(cost)?Math.max(0,CW.buildCost(t)-cost):null;
     if(k.onlyReady&&!rdy[t])continue;
     rows.push({t,r,bs,sk,ok,rdy:rdy[t]||0,cost,jita,c,ask,pu,worth,vs:worth!=null&&pu!=null?pu-worth:null,margin:pu!=null&&ask>0?pu/(ask*(1-fee))*100:null,sold:m?m.sold:0});}
   const v=x=>x==null||!isFinite(x)?-1e18:x;
-  const sorts={contracts:(a,b)=>v(b.c&&b.c.n)-v(a.c&&a.c.n)||v(b.pu)-v(a.pu),profit:(a,b)=>v(b.pu)-v(a.pu),gain:(a,b)=>v(b.vs)-v(a.vs),margin:(a,b)=>v(b.margin)-v(a.margin),price:(a,b)=>b.jita-a.jita,name:(a,b)=>a.r.name.localeCompare(b.r.name)};
+  const sorts={bp:(a,b)=>(hasBp(b.bs)-hasBp(a.bs))||v(b.pu)-v(a.pu),contracts:(a,b)=>v(b.c&&b.c.n)-v(a.c&&a.c.n)||v(b.pu)-v(a.pu),profit:(a,b)=>v(b.pu)-v(a.pu),gain:(a,b)=>v(b.vs)-v(a.vs),margin:(a,b)=>v(b.margin)-v(a.margin),price:(a,b)=>b.jita-a.jita,name:(a,b)=>a.r.name.localeCompare(b.r.name)};
   rows.sort(sorts[!ship&&k.nlSort==='contracts'?'profit':k.nlSort]||sorts.contracts);
   const pf=x=>x==null?'<span class="muted">—</span>':`<span class="${x>=0?'s-done':'s-warn'}">${x<0?'−':''}${isk(Math.abs(x))}</span>`;
-  const sel=`<select id="nl-sort-${noun}" data-mk="nlSort">${[...(ship?[['contracts','Alliance contract sales (HY-RWO)']]:[]),['profit','Profit per '+noun],...(mine?[['gain','Gain over selling minerals']]:[]),['margin','Margin'],['price','Jita price'],['name','Name']].map(([a,l])=>`<option value="${a}" ${k.nlSort===a?'selected':''}>${l}</option>`).join('')}</select>`;
-  return `<section class="stage"><header><h2>${Noun}s nobody sells at ${esc(hubName())}</h2><span class="muted">${rows.length} ${noun}${rows.length===1?'':'s'} with no sell orders there right now${k.nlAll?'':' that you can build'}</span></header>
+  const sel=`<select id="nl-sort-${noun}" data-mk="nlSort">${[...(ship?[['contracts','Alliance contract sales (HY-RWO)']]:[]),['profit','Profit per '+noun],...(mine?[['gain','Gain over selling minerals']]:[]),['bp','Blueprint I have first'],['margin','Margin'],['price','Jita price'],['name','Name']].map(([a,l])=>`<option value="${a}" ${k.nlSort===a?'selected':''}>${l}</option>`).join('')}</select>`;
+  return `<section class="stage"><header><h2>${Noun}s nobody sells at ${esc(hubName())}</h2><span class="muted">${rows.length} ${noun}${rows.length===1?'':'s'} with no sell orders there right now · ${{have:'blueprints you have',need:'blueprints you don’t have',all:'with or without the blueprint'}[k[ship?'shipBp':'modBp']||'have']}</span></header>
     <div class="controls" style="padding:0 14px">${mkPick('nl-mkt-'+noun)}<label class="field">Sort by${sel}</label>
       <label class="row" style="font-size:13px;align-self:center" title="Minerals cost nothing out of pocket; the build cost is job fees plus anything else you buy"><input type="checkbox" data-mk="nlMine" ${mine?'checked':''}> I mine the minerals myself</label>
       <label class="field" title="What you’d list at on the HY-RWO market, compared with the Jita sell price">Your price over Jita<span class="row" style="gap:4px"><input id="nl-mark-${noun}" type="number" step="1" min="0" value="${k.nlMark}" data-mk="nlMark" style="width:64px">%</span></label>
-      <label class="row" style="font-size:13px;align-self:center"><input type="checkbox" data-mk="nlAll" ${k.nlAll?'checked':''}> Include ones I lack blueprints or skills for</label>${readyBox(k)}</div>
+      ${bpSel('nl-bp-'+noun,ship?'shipBp':'modBp')}${readyBox(k)}</div>
     ${rows.length?`<div class="tbl"><table style="min-width:1180px"><thead><tr><th>${Noun}</th><th style="text-align:left">Blueprint & skills</th><th>Jita sell</th><th title="Jita sell + ${k.nlMark}%: what you’d list at on the HY-RWO market">Your price</th>${ship?'<th title="Alliance contracts at HY-RWO over the last 30 days">Contracts sold (30 d)</th><th>Per week</th><th title="Average price of those contract sales">Contract avg</th><th>On contract now</th>':''}${mine?'<th title="Out of pocket per ${noun}: job fees plus any non-mineral inputs. Your minerals count as free.">Cash cost</th>':'<th title="Full chain, each input bought where it’s cheaper: Jita, HY-RWO, UALX-3 or Amarr, shipping included. Your ME, bonuses and job fees.">Build cost</th>'}<th title="Your price minus broker fee and sales tax, minus ${mine?'cash':'build'} cost">Profit / ${noun}</th><th>Margin</th>${mine?'<th title="What the minerals in one ${noun} would fetch sold to HY-RWO buy orders right now">Minerals worth</th><th title="Profit / ship minus what the minerals would fetch: how much more you make by building instead of selling the minerals">Gain over selling minerals</th>':''}<th></th></tr></thead><tbody>
     ${rows.map(x=>`<tr><td><div class="name"><span>${esc(x.r.name)}</span>${x.sold?`<span class="chip" title="Sold on the market since tracking began, now sold out">sold out · ${fmt(x.sold)} sold</span>`:''}${readyChip(x.rdy)}</div><div class="muted" style="font-size:12px">${esc(x.r.group||'')}</div></td>
       <td style="text-align:left"><div class="acts" style="justify-content:flex-start">${x.bs?`<span class="pill ${BPP[x.bs.k]}">${esc(x.bs.label)}</span>`:''}${x.sk&&x.sk.k==='need'?`<span class="pill s-warn">Skills: missing ${x.sk.gap.length}</span>`:''}</div>${bpWhoLine(x.t)}${x.sk&&x.sk.k==='need'&&x.sk.gap.length?`<div class="sk-gap" style="max-width:260px">${gapText(x.sk.gap)}</div>`:''}</td>
@@ -1971,8 +2024,59 @@ function noLocalSection(kind,all){const rdy=readyMap(all);const k=S.mk,U3=mkView
       <td class="num">${x.c?fmt(x.c.on)+(x.c.low?` <span class="muted">· from ${isk(x.c.low)}</span>`:''):'—'}</td>`:''}
       <td class="num isk">${isFinite(x.cost)?isk(x.cost):'—'}</td><td class="num isk">${pf(x.pu)}</td><td class="num">${x.margin!=null?x.margin.toFixed(0)+'%':'—'}</td>${mine?`<td class="num isk">${x.worth!=null?isk(x.worth):'—'}</td><td class="num isk">${pf(x.vs)}</td>`:''}
       <td><div class="acts" style="flex-wrap:nowrap">${(()=>{const q=ship?1:10;return `<button class="small" data-act="mk-start" data-t="${x.t}" data-q="${q}" title="See what it takes to build ${q}">Plan ${q}</button>`;})()}</div></td></tr>`).join('')}
-    </tbody></table></div>`:`<p class="note" style="padding:0 14px 14px">${k.onlyReady?`None of these ${noun}s are ready to start from your hangar right now. Untick “Only ones ready to start” to see them all.`:`Every ${noun} you can build has at least one seller there.${k.nlAll?'':' Tick “Include ones I lack blueprints or skills for” to see the rest.'}`}</p>`}
+    </tbody></table></div>`:`<p class="note" style="padding:0 14px 14px">${k.onlyReady?`None of these ${noun}s are ready to start from your hangar right now. Untick “Only ones ready to start” to see them all.`:`Every ${noun} here has at least one seller there.${(k[ship?'shipBp':'modBp']||'have')!=='all'?' Set Blueprint to “Have it or not” to see the rest.':''}`}</p>`}
     <p class="note" style="margin:6px 14px 12px">${Noun}s from your blueprint library with no sell orders on the ${esc(hubName())} market right now.${ship?' Contract columns come from the alliance contract-tracking sheet (contracts at HY-RWO); “—” means that ship isn’t tracked there.':' Modules include rigs and mining modules.'} ${mine?'Minerals you mine count as free, so Cash cost is job fees plus anything else bought (where it’s cheaper: HY-RWO, or Jita plus shipping). Minerals worth is what they’d fetch sold to HY-RWO buy orders now; Gain over selling minerals = Profit − Minerals worth, so a negative number means you’d earn more selling the minerals.':'Build cost buys each input where it’s cheaper: the Jita, HY-RWO, UALX-3 or Amarr, shipping included.'} Your price = Jita sell + ${k.nlMark}% (change it above). Profit = your price minus broker fee (${k.broker}%) and sales tax (${k.tax}%), minus build cost.${ship?' Contract columns are for comparison only; contracts are often fitted ships.':''} These settings are shared with the ${ship?'modules':'ships'} list.</p></section>`;}
+/* Blueprint filter shared by the Ships, Modules and Ammo & charges sections */
+const hasBp=bs=>!!bs&&(bs.k==='ok'||bs.k==='short');
+const bpPass=(key,bs)=>{const v=S.mk[key]||(key==='amBp'?'all':'have');return v==='all'||(v==='have'?hasBp(bs):!hasBp(bs));};
+const bpSel=(id,key)=>`<label class="field" title="Show what you have the blueprint (or a copy) for, what you don’t, or both">Blueprint<select id="${id}" data-mk="${key}">${[['have','I have the blueprint'],['need','I don’t have it'],['all','Have it or not']].map(([a,l])=>`<option value="${a}" ${(S.mk[key]||(key==='amBp'?'all':'have'))===a?'selected':''}>${l}</option>`).join('')}</select></label>`;
+/* Ammo & charges at the chosen market: what's out of stock but selling, what's about to run out, and what nobody sells there */
+const AMMO_G=/(Hybrid Charge|Blaster Charge|Railgun Charge|Projectile Ammo|Artillery Ammo|Autocannon Ammo|Laser Crystal|Frequency Crystal|Exotic Plasma|Condenser Pack|Missile$|Missiles$|Rocket$|Torpedo$|^Bomb|Guided Bomb)/i;
+const CHARGE_G=/(Capacitor Booster Charge|Command Burst Charges|Burst Charges$|Script$|Mining Crystal$|Scanner Probe$|Interdiction Probe$|Survey Probe$|Nanite Repair Paste)/i;
+const ammoKind=t=>{const r=R()[t];if(!r||r.activity!=='manufacturing')return null;const g=(S.lib.items&&S.lib.items[t]&&S.lib.items[t].group)||r.group||'';if(/Launcher|Guidance Computer|Enhancer|Rig/i.test(g))return null;return AMMO_G.test(g)?'ammo':CHARGE_G.test(g)?'charge':null;};
+function ammoSection(all){const k=S.mk,U3=mkView()==='ualx',X=U3?mktU():mkt(),MK=U3?mktOfU:mktOf,hub=U3?((S.marketU&&S.marketU.name)||'UALX-3 - Mothership Bellicose'):hubNameH();
+  if(!X)return '';const rdy=readyMap(all),base={basis:k.basis,mfgBonus:k.mfg,rxBonus:k.rx,mode:{},buyAt:'cheap'},C=costCtx(base),fee=((+k.tax||0)+(+k.broker||0))/100,mark=1+(+k.nlMark||0)/100,ahead=14;
+  const rows=[],cnt={out:0,low:0,none:0},cntAll={out:0,low:0,none:0};for(const t of Object.keys(R())){const kind=ammoKind(t);if(!kind)continue;if(k.amKind!=='all'&&k.amKind!==kind)continue;
+    const r=R()[t],m=MK(t)||{sMin:0,sVol:0,sN:0,sold:0,perDay:0},bs=bpState(t,1),sk=skState(t),ok=!!bs&&bs.k==='ok'&&(!sk||sk.k!=='need');
+    const left=m.perDay>0?m.sVol/m.perDay:Infinity,st=!m.sN?(m.sold>0?'out':'none'):left<ahead?'low':'ok';
+    if(st in cntAll)cntAll[st]++;   // before the blueprint and ready filters, to explain an empty list
+    if(!bpPass('amBp',bs))continue;
+    if(k.onlyReady&&!rdy[t])continue;
+    if(st in cnt)cnt[st]++;
+    if(k.amShow==='need'&&st!=='out'&&st!=='low')continue;if(k.amShow==='none'&&st!=='none')continue;
+    const jita=price(t,'sell'),sellP=m.sN?m.sMin:jita*mark,cost=C.buildCost(t),pu=isFinite(cost)&&sellP>0?sellP*(1-fee)-cost:null,out=r.output||1;
+    const gap=Math.max(0,Math.ceil(m.perDay*ahead-m.sVol)),q=Math.max(out,Math.ceil(gap/out)*out);
+    rows.push({t,r,kind,m,bs,sk,ok,st,left,jita,sellP,cost,pu,margin:pu!=null&&sellP>0?pu/(sellP*(1-fee))*100:null,value:m.perDay*sellP,gap,q,rdy:rdy[t]||0});}
+  const v=x=>x==null||!isFinite(x)?-1e18:x,order={out:0,low:1,none:2,ok:3};
+  const sorts={value:(a,b)=>order[a.st]-order[b.st]||v(b.value)-v(a.value)||v(b.pu)-v(a.pu),profit:(a,b)=>v(b.pu)-v(a.pu),margin:(a,b)=>v(b.margin)-v(a.margin),left:(a,b)=>v(a.left===Infinity?1e18:a.left)-v(b.left===Infinity?1e18:b.left),name:(a,b)=>a.r.name.localeCompare(b.r.name),bp:(a,b)=>(hasBp(b.bs)-hasBp(a.bs))||order[a.st]-order[b.st]||v(b.value)-v(a.value)};
+  rows.sort(sorts[k.amSort]||sorts.value);
+  const pf=x=>x==null?'<span class="muted">—</span>':`<span class="${x>=0?'s-done':'s-warn'}">${x<0?'−':''}${isk(Math.abs(x))}</span>`;
+  const sel=(id,key,opts)=>`<select id="${id}" data-mk="${key}">${opts.map(([a,l])=>`<option value="${a}" ${String(k[key])===a?'selected':''}>${l}</option>`).join('')}</select>`;
+  const chip={out:'<span class="pill s-warn" title="It sold there recently, but nobody is selling it now">Out of stock</span>',low:'<span class="pill s-run" title="What’s listed runs out within two weeks at the current pace">Running low</span>',none:'<span class="pill s-todo" title="No sell orders and no sales seen there">Not sold there</span>',ok:'<span class="pill s-done">Stocked</span>'};
+  const counts=cnt;
+  const sm=x=>x<10?x.toFixed(1):fmt(Math.round(x));
+  return `<section class="stage"><header><h2>Ammo &amp; charges at ${esc(hub)}</h2><span class="muted">${counts.out} out of stock · ${counts.low} running low · ${counts.none} not sold there · ${{have:'blueprints you have',need:'blueprints you don’t have',all:'with or without the blueprint'}[k.amBp||'all']}</span></header>
+    <div class="controls" style="padding:0 14px">${mkPick('am-mkt')}
+      <label class="field">Show${sel('am-show','amShow',[['need','Out of stock or running low'],['none','Not sold there'],['all','All of them']])}</label>
+      <label class="field">Kind${sel('am-kind','amKind',[['all','Ammo and charges'],['ammo','Ammo only'],['charge','Charges only']])}</label>
+      <label class="field">Sort by${sel('am-sort','amSort',[['value','Most needed first'],['bp','Blueprint I have first'],['profit','Profit per unit'],['margin','Margin'],['left','Days of stock left'],['name','Name']])}</label>
+      <label class="field" title="What you’d list at where nobody is selling, compared with the Jita sell price (shared with the other “nobody sells” lists)">Your price over Jita<span class="row" style="gap:4px"><input id="am-mark" type="number" step="1" min="0" value="${k.nlMark}" data-mk="nlMark" style="width:64px">%</span></label>
+      ${bpSel('am-bp','amBp')}${readyBox(k)}</div>
+    ${rows.length?`<div class="tbl"><table style="min-width:1300px"><thead><tr><th>Item</th><th style="text-align:left">Stock there</th><th style="text-align:left">Blueprint &amp; skills</th><th title="Lowest sell order there now, or Jita sell + ${k.nlMark}% if nobody is selling">Price there</th><th>Jita sell</th><th>Listed</th><th>Sellers</th><th title="Units bought from sell orders there, per day">Sold / day</th><th title="How long what’s listed lasts at that pace">Days left</th><th title="Per unit: full chain, your ME, bonuses and job fees">Build cost</th><th title="After broker fee and sales tax">Profit / unit</th><th>Margin</th><th></th></tr></thead><tbody>
+    ${rows.slice(0,150).map(x=>`<tr><td><div class="name"><span>${esc(x.r.name)}</span>${readyChip(x.rdy)}</div><div class="muted" style="font-size:12px">${esc(item(x.t).group||x.r.group||'')}</div></td>
+      <td style="text-align:left">${chip[x.st]}</td>
+      <td style="text-align:left"><div class="acts" style="justify-content:flex-start">${x.bs?`<span class="pill ${BPP[x.bs.k]}">${esc(x.bs.label)}</span>`:''}${x.sk&&x.sk.k==='need'?`<span class="pill s-warn">Skills: missing ${x.sk.gap.length}</span>`:''}</div>${bpWhoLine(x.t)}</td>
+      <td class="num isk">${x.m.sN?isk(x.m.sMin):`${isk(x.sellP)} <span class="muted">(Jita +${k.nlMark}%)</span>`}</td><td class="num isk">${x.jita?isk(x.jita):'—'}</td>
+      <td class="num">${fmt(x.m.sVol)}</td><td class="num">${fmt(x.m.sN)}</td><td class="num">${x.m.perDay?sm(x.m.perDay):'—'}</td>
+      <td class="num">${!x.m.sN?(x.st==='out'?'<span class="s-warn">0</span>':'—'):isFinite(x.left)?(x.left<1?'<span class="s-warn">&lt;1</span>':sm(x.left)):'—'}</td>
+      <td class="num isk">${isFinite(x.cost)?isk(x.cost):'—'}</td><td class="num isk">${pf(x.pu)}</td><td class="num">${x.margin!=null?x.margin.toFixed(0)+'%':'—'}</td>
+      <td><div class="acts" style="flex-wrap:nowrap"><button class="small" data-act="mk-start" data-t="${x.t}" data-q="${x.q}" title="See what it takes to build ${fmt(x.q)}${x.gap?' (two weeks of sales there, minus what’s listed)':''}">Plan ${fmt(x.q)}</button></div></td></tr>`).join('')}
+    </tbody></table></div>${rows.length>150?`<p class="note" style="margin:6px 14px">Showing the first 150 of ${rows.length}.</p>`:''}`:`<div class="note" style="padding:0 14px 14px;max-width:none">${(()=>{const want=k.amShow==='need'?cntAll.out+cntAll.low:k.amShow==='none'?cntAll.none:cntAll.out+cntAll.low+cntAll.none;
+      const what=k.amShow==='need'?'out of stock or running low':k.amShow==='none'?'not sold':'listed';
+      if(!want)return `Nothing ${k.amKind==='ammo'?'in ammo ':k.amKind==='charge'?'in charges ':''}is ${what} at ${esc(hub)} right now.`;
+      const why=[(k.amBp||'all')!=='all'?`<b>Blueprint</b> is set to “${k.amBp==='have'?'I have the blueprint':'I don’t have it'}”`:'',k.onlyReady?'<b>Only ones ready to start</b> is ticked':''].filter(Boolean);
+      return `<b>${fmt(want)}</b> item${want===1?' is':'s are'} ${what} at ${esc(hub)}, but ${why.join(' and ')||'the filters hide them'}. <button class="small" data-act="am-all">Show them all</button>`;})()}</div>`}
+    <p class="note" style="margin:6px 14px 12px">Ammo covers hybrid, projectile, laser crystals, exotic plasma, condenser packs, missiles, rockets, torpedoes and bombs; charges cover cap boosters, command burst charges, scripts, mining crystals and probes. <b>Out of stock</b> = sold there since tracking began but no sell orders now; <b>Running low</b> = under 14 days of stock at the current pace; <b>Not sold there</b> = no orders and no sales seen, so demand there is untested. Plan builds two weeks of sales minus what’s listed (at least one run).</p></section>`;}
 /* Local demand at HY-RWO for n units: market sales/day, what's listed, buy orders, contract sales (ships) */
 function localDemand(t,n){const m=mktOf(t),r=R()[t]||{},c=isShip(t)?hyContracts(r.name):null;if(!m&&!c)return null;
   const perDay=(m?m.perDay:0)+(c&&c.n?c.n/30:0),listed=m?m.sVol:0,days=perDay>0?(listed+(n||0))/perDay:Infinity;
@@ -1988,8 +2092,11 @@ function demandCell(t,n){const d=localDemand(t,n);if(!d)return '<span class="mut
   const eta=isFinite(d.days)?(d.days<1?'under a day':'~'+(d.days<10?d.days.toFixed(1):fmt(Math.round(d.days)))+' days'):null;
   return `<span class="pill ${d.lvl[0]}" title="High: what's listed plus yours sells within a week · Medium: within 30 days · Low: longer">${d.lvl[1]}</span>`+
     `<div class="muted" style="font-size:12px;line-height:1.4">${bits.join('<br>')}${eta?`<br><b>your ${fmt(n)} gone in ${eta}</b>`:''}</div>`;}
+/* What can I make has its own tabs, like a project's: what sells, ships / modules nobody sells, ammo & charges, ready to start */
+const MK_SUBS=()=>[['sells','What sells at '+(mkView()==='ualx'?'UALX-3':'HY-RWO')],['ships','Ships nobody sells'],['mods','Modules nobody sells'],['ammo','Ammo & charges'],['ready','Ready to start']];
 function makeView(){
-  const k=S.mk,all=canMake();
+  const k=S.mk,all=canMake(),sub=MK_SUBS().some(([x])=>x===k.sub)?k.sub:'sells',R2=sub==='ready';
+  const mkTabs=`<div class="tabs" role="tablist" style="margin-top:4px">${MK_SUBS().map(([x,l])=>`<button role="tab" data-act="mk-sub" data-k="${x}" aria-selected="${sub===x}">${l}</button>`).join('')}</div>`;
   if(!S.hangar.syncedAt&&!Object.keys(S.hangar.items||{}).length)return `<div class="empty"><h2>Sync your hangar first</h2><p>This tab checks your hangar and blueprints. Use EVE Sync or paste your hangar on the Hangar sync tab.</p></div>`;
   const sorter={profit:(a,b)=>b.profit-a.profit,margin:(a,b)=>b.margin-a.margin,perRun:(a,b)=>b.perRun-a.perRun,runs:(a,b)=>b.units-a.units,demand:(a,b)=>{const da=localDemand(a.t,a.units),db=localDemand(b.t,b.units);return (db?db.rank:-2)-(da?da.rank:-2)||b.profit-a.profit;}}[k.sort]||((a,b)=>b.profit-a.profit);
   const ready=all.filter(x=>x.runs>0&&((x.have&&x.skOk)||k.showAll)).sort(sorter);
@@ -1997,25 +2104,23 @@ function makeView(){
   const pf=v=>`<span class="${v>=0?'s-done':'s-warn'}">${v<0?'−':''}${isk(Math.abs(v))}</span>`;
   const sel=(id,key,opts)=>`<select id="${id}" data-mk="${key}">${opts.map(([v,l])=>`<option value="${v}" ${String(k[key])===v?'selected':''}>${l}</option>`).join('')}</select>`;
   const num=(id,key,step)=>`<input id="${id}" type="number" step="${step||0.1}" min="0" value="${k[key]}" data-mk="${key}" style="width:72px">`;
-  return `<div class="card">
+  return mkTabs+`<div class="card">
     <div class="row" style="justify-content:space-between;align-items:flex-end">
-      <p class="note" style="margin:0">Everything you can start right now from what's in your hangar, using blueprints you own and skills you have, plus what's selling at HY-RWO. Inputs are valued at Jita prices (what they'd cost to replace); job install fees are included in the build cost of the hulls above, not in this table's input values. Each row assumes its materials aren't used for anything else.</p>
+      ${R2?`<p class="note" style="margin:0">Everything you can start right now from what's in your hangar, using blueprints you own and skills you have, plus what's selling at HY-RWO. Inputs are valued at Jita prices (what they'd cost to replace); job install fees are included in the build cost of the hulls above, not in this table's input values. Each row assumes its materials aren't used for anything else.</p>`:'<p class="note" style="margin:0">Settings shared by every tab here: how inputs are valued, your structure bonuses, broker fee and sales tax.</p>'}
     </div>
     <div class="controls">
-      <label class="field">Sort by${sel('mk-sort','sort',[['profit','Total profit'],['perRun','Profit per run'],['margin','Margin'],['runs','Most units'],['demand','Local demand']])}</label>
+      ${R2?`<label class="field">Sort by${sel('mk-sort','sort',[['profit','Total profit'],['perRun','Profit per run'],['margin','Margin'],['runs','Most units'],['demand','Local demand']])}</label>`:''}
       <label class="field">Value inputs at${sel('mk-basis','basis',[['sell','Jita sell'],['buy','Jita buy']])}</label>
-      <label class="field">Sell at${sel('mk-at','sellAt',[['jita','Jita prices'],['jita15','Jita +15%'],['hy','HY-RWO prices'],['ualx','UALX-3 prices']])}</label>
-      <label class="field">Sell as${sel('mk-sell','sellAs',[['list','Sell order'],['instant','Sell instantly']])}</label>
+      ${R2?`<label class="field">Sell at${sel('mk-at','sellAt',[['jita','Jita prices'],['jita15','Jita +15%'],['hy','HY-RWO prices'],['ualx','UALX-3 prices']])}</label>
+      <label class="field">Sell as${sel('mk-sell','sellAs',[['list','Sell order'],['instant','Sell instantly']])}</label>`:''}
       ${facOn()?`<label class="field">Bonuses & tax<button class="small" data-act="tab" data-k="fac">From your structures ↗</button></label>`:`<label class="field">Mfg bonus %${num('mk-mfg','mfg')}</label>
       <label class="field">Reaction bonus %${num('mk-rx','rx')}</label>`}
       <label class="field">Broker %${num('mk-br','broker')}</label>
       <label class="field">Sales tax %${num('mk-tax','tax')}</label>
-      <label class="row" style="font-size:13px;align-self:center"><input type="checkbox" id="mk-all" data-mk="showAll" ${k.showAll?'checked':''}> Include ones I lack blueprints or skills for</label>
+      ${R2?`<label class="row" style="font-size:13px;align-self:center"><input type="checkbox" id="mk-all" data-mk="showAll" ${k.showAll?'checked':''}> Include ones I lack blueprints or skills for</label>`:''}
     </div></div>
-  ${hySection(all)}
-  ${noLocalSection('ship',all)}
-  ${noLocalSection('module',all)}
-  <section class="stage"><header><h2>Ready to start</h2><span class="muted">${ready.length} item${ready.length===1?'':'s'} · ${(()=>{const best=ready.filter(x=>x.have&&x.value).sort((a,b)=>b.profit-a.profit)[0];return best?'best right now: '+esc(best.r.name)+' for '+pf(best.profit)+' ISK':'';})()} · rows share the same materials, so pick one</span></header>
+  ${sub==='sells'?hySection(all):sub==='ships'?noLocalSection('ship',all):sub==='mods'?noLocalSection('module',all):sub==='ammo'?ammoSection(all):''}
+  ${R2?`<section class="stage"><header><h2>Ready to start</h2><span class="muted">${ready.length} item${ready.length===1?'':'s'} · ${(()=>{const best=ready.filter(x=>x.have&&x.value).sort((a,b)=>b.profit-a.profit)[0];return best?'best right now: '+esc(best.r.name)+' for '+pf(best.profit)+' ISK':'';})()} · rows share the same materials, so pick one</span></header>
     ${ready.length?`<div class="tbl"><table style="min-width:1250px"><thead><tr><th>Item</th><th style="text-align:left">Blueprint</th><th style="text-align:left">Skills</th><th>Runs</th><th>Units</th><th>Inputs used</th><th>Sells for</th><th>Profit</th><th>Margin</th><th>Per run</th><th style="text-align:left;min-width:190px" title="How fast this sells at HY-RWO: market sales per day (plus alliance contract sales for ships), what's already listed, buy orders, and how long until your units would sell at that pace">Local demand</th><th></th></tr></thead><tbody>
     ${ready.map(x=>`<tr><td><div class="name"><span>${esc(x.r.name)}</span>${x.react?'<span class="chip">reaction</span>':''}${x.pi?'<span class="chip">planetary</span>':''}</div><div class="muted" style="font-size:12px">${esc(x.r.group||'')}</div></td>
       <td style="text-align:left"><span class="pill ${BPP[x.bs?x.bs.k:'unknown']}">${esc(x.bs?x.bs.label:'—')}</span>${bpWhoLine(x.t)}${x.capped?'<div class="muted" style="font-size:12px">limited by copy runs</div>':''}</td>
@@ -2032,7 +2137,7 @@ function makeView(){
       <td class="num">${(x.cover*100).toFixed(0)}%</td><td class="num">${x.shortN} item${x.shortN>1?'s':''}</td><td class="num isk">${isk(x.short)}</td>
       <td class="num isk">${x.value?isk(x.value):'no price'}</td><td class="num isk">${x.value?pf(x.perRun):'—'}</td>
       <td><div class="acts"><button class="small" data-act="mk-start" data-t="${x.t}" data-q="${x.r.output||1}" title="See what it takes to build it">Take a look</button></div></td></tr>`).join('')}
-    </tbody></table></div></section>`:''}`;
+    </tbody></table></div></section>`:''}`:''}`;
 }
 
 /* Jobs tab: every job your characters have running, with a live progress bar like the in-game industry window.
@@ -2191,7 +2296,8 @@ app.addEventListener('click',async e=>{
   if(act==='tab'){S.tab=b.dataset.k;S.confirm=null;render();}
   else if(act==='draft-save'){saveDraft();}
   else if(act==='draft-close'){closeDraft();}
-  else if(act==='proj'){S.cur=b.dataset.id;S.confirm=null;render();const m=app.querySelector('.mainc');if(m&&m.getBoundingClientRect().top<0)window.scrollTo({top:0});}
+  else if(act==='proj'){S.cur=b.dataset.id;S.confirm=null;if(GLOBAL_TABS[S.tab])S.tab=S.ptab||'mvb';render();const m=app.querySelector('.mainc');if(m&&m.getBoundingClientRect().top<0)window.scrollTo({top:0});}
+  else if(act==='look-new'){if(GLOBAL_TABS[S.tab]){S.tab=S.ptab||'mvb';render();}const i=document.getElementById('bpSearch');if(i){i.scrollIntoView({block:'center'});i.focus();}}
   else if(act==='side-toggle'){S.side=!S.side;try{localStorage.setItem('cbl.side',S.side?'1':'0')}catch(e){}render();}
   else if(act==='refresh'){doRefresh();}
   else if(act==='fac-wqh'){const add=wqhCopy().filter(w=>!S.fac.list.some(f=>f.id===w.id||f.name===w.name));
@@ -2225,6 +2331,8 @@ app.addEventListener('click',async e=>{
     try{const bin=atob(document.getElementById('evesync-zip').textContent.trim()),u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);
       await S.dl.save({filename:'EVE-Sync.zip',data:new Blob([u],{type:'application/zip'})});toast('Saved. Unzip it and see README.txt.');}
     catch(err){if(!err||err.code!=='declined')toast('Couldn’t save the file here.');}}
+  else if(act==='am-all'){S.mk.amBp='all';S.mk.onlyReady=false;saveMk();render();}
+  else if(act==='mk-sub'){S.mk.sub=b.dataset.k;saveMk();render();}
   else if(act==='mk-start'){await openProduct(b.dataset.t,+b.dataset.q||1);if(isDraft(S.cur))await updProject({qty:Math.max(1,+b.dataset.q||1)});S.tab='steps';render();}
   else if(act==='inputs'){const t=b.dataset.t;if(S.openIn[t])delete S.openIn[t];else S.openIn[t]=true;render();}
   else if(act==='nostock'){const p=S.projects[S.cur],ns=Object.assign({},p.noStock||{});if(b.dataset.v==='1')ns[b.dataset.t]=true;else delete ns[b.dataset.t];
@@ -2251,13 +2359,24 @@ app.addEventListener('click',async e=>{
     else if(v==='station'){const st=stationOf(p);if(st){S.stockOpen=false;await updProject({useLocs:[st]});}}
     else{S.stockOpen=true;if(!Array.isArray(p.useLocs))await updProject({useLocs:useLocsOf(p)||Object.keys(L)});else render();}}
   else if(act==='pk-plan'){const t=b.dataset.t,box=b.closest('section,tr')&&b.closest('section,tr').querySelector(`input[data-pkq="${t}"]`),q=Math.max(1,Math.round(+(box&&box.value)||+b.dataset.q||1)),fit=b.dataset.fit||null;
-    const had=Object.keys(S.projects).find(i=>S.projects[i].product===t&&!isDraft(i));
-    await openProduct(t,q);
-    if(had||fit||isDraft(S.cur)){await updProject({qty:q,withFit:fit});}
+    const had=Object.keys(S.projects).find(i=>S.projects[i].product===t&&!isDraft(i)&&!S.projects[i].fitOnly&&(S.projects[i].withFit||null)===fit);
+    if(had){S.cur=had;S.confirm=null;}else await openProduct(t,q);
+    await updProject({qty:q,withFit:fit});
     S.tab='steps';render();toast(had?'Updated your '+nameOf(t)+' project: '+fmt(q)+(fit?' fitted ships':' hulls')+'.':'Showing '+fmt(q)+' '+nameOf(t)+(fit?' (fitted)':'')+'. Click Save as project to keep it.');}
   else if(act==='fit-save'){const ta=document.getElementById('fit-paste'),f=parseEft(ta&&ta.value);if(!f){toast('That doesn’t look like an EFT fit. It should start with [Ship, Fit name].');return}
-    S.fits=Object.assign({},S.fits||{},{[f.hull]:{title:f.title,items:f.items,unknown:f.unknown,saved:new Date().toISOString()}});S.fitOpen=f.hull;render();await saveFits();
-    toast('Saved '+f.hull+' fit'+(f.unknown.length?' · '+f.unknown.length+' item'+(f.unknown.length>1?'s aren’t':' isn’t')+' in the ledger yet':''));}
+    const ks=fitsFor(f.hull),same=ks.find(k=>String(S.fits[k].title||'').trim().toLowerCase()===String(f.title||'').trim().toLowerCase());
+    let key=same||(ks.length?f.hull+' · '+(f.title||'fit '+(ks.length+1)):f.hull);for(let i=2;!same&&S.fits&&S.fits[key];i++)key=f.hull+' · '+(f.title||'fit')+' ('+i+')';
+    S.fits=Object.assign({},S.fits||{},{[key]:{hull:f.hull,title:f.title,items:f.items,unknown:f.unknown,unknownQ:f.unknownQ,eft:f.eft,saved:new Date().toISOString()}});S.fitOpen=key;render();await saveFits();
+    if(f.unknown.length&&window.ledgerEve&&window.ledgerEve.addItems){toast('Saved. Looking up '+f.unknown.length+' item'+(f.unknown.length>1?'s':'')+' the ledger doesn’t have yet…');await lookUpFitItems([key]);return}
+    toast((same?'Replaced ':ks.length?'Added another ':'Saved ')+f.hull+' fit'+(f.title?' “'+f.title+'”':'')+(ks.length&&!same?' · '+(ks.length+1)+' fits for this ship now':'')+(f.unknown.length?' · '+f.unknown.length+' item'+(f.unknown.length>1?'s aren’t':' isn’t')+' in the ledger yet':''));}
+  else if(act==='fit-look'){await lookUpFitItems([b.dataset.n]);}
+  else if(act==='fit-main'){const n=b.dataset.n,h=fitHull(n),F=Object.assign({},S.fits||{}),cur=F[h];
+    F[h]=Object.assign({},F[n],{hull:h});delete F[n];
+    if(cur){let k=h+' · '+(cur.title||'fit');for(let i=2;F[k];i++)k=h+' · '+(cur.title||'fit')+' ('+i+')';F[k]=Object.assign({},cur,{hull:h});
+      for(const id of Object.keys(S.projects||{})){const p=S.projects[id];let ch=false;   // projects follow their fit to its new name
+        const sw=x=>x===h?(ch=true,k):x===n?(ch=true,h):x;const np=Object.assign({},p,{withFit:p.withFit?sw(p.withFit):p.withFit,also:(p.also||[]).map(a=>a.fit?Object.assign({},a,{fit:sw(a.fit)}):a)});
+        if(ch){S.projects[id]=np;if(!isDraft(id))try{await projRef(id).set(JSON.parse(JSON.stringify(np)))}catch(err){}}}}
+    S.fits=F;S.fitOpen=h;render();await saveFits();toast('Made '+(F[h].title||'that fit')+' the main '+h+' fit.');}
   else if(act==='fit-del'){const n=b.dataset.n;const f=Object.assign({},S.fits||{});delete f[n];S.fits=f;render();await saveFits();}
   else if(act==='bp-toggle'){S.bpOn=!S.bpOn;try{localStorage.setItem('cbl.bpOn',S.bpOn?'1':'0')}catch(e){}render();}
   else if(act==='extra-yes'){await updProject({sawJob:true});}
@@ -2308,7 +2427,7 @@ app.addEventListener('change',e=>{
   if(el.id==='p-depth'){updProject({depth:el.value});return}
   if(el.id==='p-fit'){updProject({withFit:el.value||null});return}
   if(el.dataset.fitonly){const p=S.projects[S.cur],on=el.value==='1';if(on&&!p.withFit){toast('Pick a fit first.');render();return}updProject({fitOnly:on});return}
-  if(el.dataset.alsoFit){const p=S.projects[S.cur],t=el.dataset.alsoFit,v=el.value,nm=nameOf(t);updProject({also:(p.also||[]).map(a=>String(a.t)===String(t)?Object.assign({},a,{fit:v?nm:null,fitOnly:v==='only'}):a)});return}
+  if(el.dataset.alsoFit){const p=S.projects[S.cur],t=el.dataset.alsoFit,v=el.value,i=v.indexOf(':'),how=i>0?v.slice(0,i):'',key=i>0?v.slice(i+1):null;updProject({also:(p.also||[]).map(a=>String(a.t)===String(t)?Object.assign({},a,{fit:key,fitOnly:how==='only'}):a)});return}
   if(el.dataset.alsoQ){const p=S.projects[S.cur],t=el.dataset.alsoQ,q=Math.max(1,Math.round(+el.value||1));updProject({also:(p.also||[]).map(a=>String(a.t)===String(t)?Object.assign({},a,{qty:q}):a)});return}
   if(el.id==='p-station'||el.id==='p-station2'){updProject({station:el.value});return}
   if(el.dataset.mk){const key=el.dataset.mk;S.mk[key]=el.type==='checkbox'?el.checked:el.type==='number'?Math.max(0,+el.value||0):el.value;saveMk();render();if((key==='broker'||key==='tax')&&facOn())saveFac();return}
@@ -2425,7 +2544,8 @@ render();
   db.doc(U()+'/bp').onSnapshot(d=>{S.bpMan=(d.exists&&Object.assign({},d.data().have))||{};render();},fail);
   db.doc(U()+'/pickfit').onSnapshot(d=>{S.pkFit=(d.exists&&Object.assign({},d.data().fit))||{};render();},fail);
   db.doc(U()+'/bpcost').onSnapshot(d=>{S.bpcost=(d.exists&&Object.assign({},d.data().cost))||{};render();},fail);
-  db.doc(U()+'/fits').onSnapshot(d=>{S.fits=(d.exists&&JSON.parse(JSON.stringify(d.data().fits||{})))||{};render();},fail);
+  db.doc(U()+'/fits').onSnapshot(d=>{S.fits=(d.exists&&JSON.parse(JSON.stringify(d.data().fits||{})))||{};render();
+    if(!S.fitAuto){S.fitAuto=true;setTimeout(function go(){if(!S.ready.l)return setTimeout(go,2000);lookUpFitItems(null,true);},4000);}},fail);
   db.doc(U()+'/stations').onSnapshot(d=>{if(d.exists){const x=d.data();if(x.rx)S.rxSt=x.rx;S.stCfg={tax:Object.assign({},x.tax||{}),bonus:Object.assign({},x.bonus||{})};}render();},fail);
   db.doc(U()+'/facilities').onSnapshot(d=>{const x=d.exists?d.data():null;
     if(window.claude&&window.claude.desktop&&(!x||(!x.seeded&&!(x.list||[]).length))){myDoc('facilities').set(Object.assign({},x||{},{seeded:true,list:wqhCopy()})).catch(()=>{});return;}
