@@ -5,6 +5,9 @@
 (function () {
   'use strict';
   const NOTES = [
+    { v: '0.5.35', items: [
+      '<b>Several fits per ship.</b> Paste a fit with a new name on the Fits tab and it’s saved next to the others instead of replacing them. Projects, Also build and Alliance Stock let you pick which fit to build, and <b>Make main fit</b> sets the one used for fit costs.',
+    ] },
     { v: '0.5.34', items: [
       '<b>Centred, see-through boxes.</b> On wide windows the ledger sits in a centred column, and its boxes are about 20% more see-through so more of the art shows.',
       '<b>Tighter Build steps.</b> On wide windows the Blueprints and Stage tables keep their columns close together instead of spreading them across the screen. In Stage 0 the Details column gets the spare room, so who builds what fits on one line.',

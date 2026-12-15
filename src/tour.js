@@ -35,7 +35,7 @@
     { target: '[data-act="tab"][data-k="steps"]', need: '#p-qty', before: tab('steps'), title: '11. Build steps',
       body: 'The jobs to run, stage by stage: where each item is now, which structure to build it at, which character has the skills and blueprint, and how many runs. Stage 0 lists every blueprint copy to make first. Steps tick off on their own as your jobs finish.' },
     { target: '[data-act="tab"][data-k="fits"]', before: tab('fits'), title: '12. Fits',
-      body: 'Paste a fit straight from the game’s fitting window. Projects can then build fitted ships: the hull and every module, minus what you already have.' },
+      body: 'Paste a fit straight from the game’s fitting window. A ship can have several fits; projects pick which one to build: the hull and every module, minus what you already have.' },
     { target: '[data-act="tab"][data-k="picks"]', before: tab('picks'), title: '13. Alliance Stock',
       body: 'What sells on the alliance contracts, so you know what’s worth building. If your Google account can view the alliance contract sheet, click <b>Connect Google</b> here to load it.' },
     { target: '[data-act="tab"][data-k="make"]', before: tab('make'), title: '14. What can I make',
