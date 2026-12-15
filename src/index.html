@@ -623,9 +623,14 @@ function bbCell(p,C,t,isBuild){
 const PILL={done:['s-done','Done'],run:['s-run','Building'],part:['s-part','Partial'],todo:['s-todo','To start'],buy:['s-buy','To buy'],skip:['s-todo','Not needed']};
 const pill=(st,label)=>`<span class="pill ${PILL[st][0]}">${label||PILL[st][1]}</span>`;
 
+const GLOBAL_TABS={make:'What can I make',fits:'Fits',picks:'Alliance Stock',fac:'Structures',sync:'Hangar sync'};
+/* the menu on the left switches between the ledger (project tabs) and these pages */
+window.ledgerTab=k=>{S.tab=GLOBAL_TABS[k]?k:(S.ptab||'mvb');S.confirm=null;render();window.scrollTo({top:0});};
+window.ledgerTabNow=()=>GLOBAL_TABS[S.tab]?S.tab:'ledger';
 function render(){setTimeout(tickJobs,0);
   const a=document.activeElement,fid=a&&a.id,sel=a&&a.selectionStart!=null?[a.selectionStart,a.selectionEnd]:null;
   app.innerHTML=view();
+  if(window.ledgerNav&&window.ledgerNav.sync)window.ledgerNav.sync(GLOBAL_TABS[S.tab]?S.tab:'ledger');
   if(fid&&!(fid==='bpSearch'&&!S.F.open)){const e=document.getElementById(fid);if(e){e.focus();if(sel&&e.setSelectionRange)try{e.setSelectionRange(sel[0],sel[1])}catch(_){}}}
 }
 
@@ -640,16 +645,20 @@ function view(){
 function mainView(p,ids){
   const head=headView(p,ids);
   const tabBar=tabs=>`<div class="tabs" role="tablist">${tabs.map(([k,l])=>`<button role="tab" data-act="tab" data-k="${k}" aria-selected="${S.tab===k}">${l}</button>`).join('')}</div>`;
+  /* pages that don't belong to one project open from the menu on the left, on their own */
+  if(GLOBAL_TABS[S.tab]){const body=S.tab==='fits'?fitsTab():S.tab==='picks'?picksView():S.tab==='make'?makeView():S.tab==='fac'?facView():syncView();
+    return `<div class="head"><div class="title"><span class="eyebrow">Industry</span><h1>${GLOBAL_TABS[S.tab]}</h1></div></div>`+pasteHint()+body;}
   if(!p||!R()[p.product]){
-    if(S.tab!=='make'&&S.tab!=='sync'&&S.tab!=='picks'&&S.tab!=='fac'&&S.tab!=='fits')S.tab='picks';
-    const msg=!p?`<div class="empty" style="padding:16px"><h2>No projects yet</h2><p>Click Project and pick the blueprint you want to build, or see what you can make right now.</p></div>`
+    const msg=!p?`<div class="empty" style="padding:16px"><h2>No projects yet</h2><p>Click Project and pick the blueprint you want to build, or open <b>What can I make</b> in the menu on the left to see what you can build right now.</p></div>`
       :`<div class="empty" style="padding:16px">No blueprint data for ${esc(nameOf(p.product))} yet.</div>`;
-    return head+msg+pasteHint()+tabBar([['fits','Fits'],['picks','Alliance Stock'],['make','What can I make'],['fac','Structures'],['sync','Hangar sync']])+(S.tab==='fits'?fitsTab():S.tab==='picks'?picksView():S.tab==='make'?makeView():S.tab==='fac'?facView():syncView());}
+    return head+msg+pasteHint();}
   const P=plan(p);
-  const tabs=[['mvb','Make or buy'],['shop','Shopping list'],['rx','Reactions'],['steps','Build steps'],['tree','Breakdown tree'],['fits','Fits'],['picks','Alliance Stock'],['make','What can I make'],['fac','Structures'],['sync','Hangar sync']];
+  const tabs=[['mvb','Make or buy'],['shop','Shopping list'],['rx','Reactions'],['steps','Build steps'],['tree','Breakdown tree']];
+  if(!tabs.some(([k])=>k===S.tab)&&S.tab!=='loc')S.tab=S.ptab||'mvb';
+  S.ptab=S.tab==='loc'?'steps':S.tab;
   if(S.tab==='loc')S.tab='steps';
   let body='';
-  if(S.tab==='mvb')body=mvbView(p,P);else if(S.tab==='steps')body=`<div class="steps-v">${stepsView(p,P)}</div>`;else if(S.tab==='tree')body=treeView(p,P);else if(S.tab==='shop')body=shopView(p,P);else if(S.tab==='loc')body=locView(p,P);else if(S.tab==='rx')body=rxView(p,P);else if(S.tab==='fits')body=fitsTab();else if(S.tab==='picks')body=picksView();else if(S.tab==='make')body=makeView();else if(S.tab==='fac')body=facView();else body=syncView();
+  if(S.tab==='mvb')body=mvbView(p,P);else if(S.tab==='steps')body=`<div class="steps-v">${stepsView(p,P)}</div>`;else if(S.tab==='tree')body=treeView(p,P);else if(S.tab==='shop')body=shopView(p,P);else if(S.tab==='loc')body=locView(p,P);else if(S.tab==='rx')body=rxView(p,P);else body=mvbView(p,P);
   return head+summaryView(p,P)+pasteHint()+tabBar(tabs)+body;
 }
 
@@ -762,6 +771,7 @@ async function openProduct(t,qty,save){
   /* the same ship can have several projects (different fits or batches), so picking a ship always starts a fresh look;
      saved projects are opened from the project list or the "Your projects" part of the search */
   const id=S.draft&&S.projects[S.draft]&&S.projects[S.draft].product===t?S.draft:null;
+  if(GLOBAL_TABS[S.tab])S.tab=S.ptab||'mvb';
   if(id){if(save)return saveDraft();S.cur=id;S.confirm=null;if(qty)S.projects[id].qty=Math.max(1,+qty||1);render();return}
   if(!S.db)return;
   const nid='p'+Date.now().toString(36);
@@ -2276,8 +2286,8 @@ app.addEventListener('click',async e=>{
   if(act==='tab'){S.tab=b.dataset.k;S.confirm=null;render();}
   else if(act==='draft-save'){saveDraft();}
   else if(act==='draft-close'){closeDraft();}
-  else if(act==='proj'){S.cur=b.dataset.id;S.confirm=null;render();const m=app.querySelector('.mainc');if(m&&m.getBoundingClientRect().top<0)window.scrollTo({top:0});}
-  else if(act==='look-new'){const i=document.getElementById('bpSearch');if(i){i.scrollIntoView({block:'center'});i.focus();}}
+  else if(act==='proj'){S.cur=b.dataset.id;S.confirm=null;if(GLOBAL_TABS[S.tab])S.tab=S.ptab||'mvb';render();const m=app.querySelector('.mainc');if(m&&m.getBoundingClientRect().top<0)window.scrollTo({top:0});}
+  else if(act==='look-new'){if(GLOBAL_TABS[S.tab]){S.tab=S.ptab||'mvb';render();}const i=document.getElementById('bpSearch');if(i){i.scrollIntoView({block:'center'});i.focus();}}
   else if(act==='side-toggle'){S.side=!S.side;try{localStorage.setItem('cbl.side',S.side?'1':'0')}catch(e){}render();}
   else if(act==='refresh'){doRefresh();}
   else if(act==='fac-wqh'){const add=wqhCopy().filter(w=>!S.fac.list.some(f=>f.id===w.id||f.name===w.name));

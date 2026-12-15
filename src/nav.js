@@ -37,6 +37,11 @@
     ['page', 'ledger', '⚒', 'Ledger', 'Your projects and everything to build them'],
     ['sub', 'projects', '', 'Projects', 'Show or hide your project list'],
     ['sub', 'look', '', 'Take a look', 'Look at something to build without making it a project'],
+    ['page', 'make', '✚', 'What can I make', 'What you can build now, and ships, modules, ammo and charges nobody sells'],
+    ['page', 'fits', '☰', 'Fits', 'Your saved ship fits'],
+    ['page', 'picks', '◆', 'Alliance Stock', 'What the alliance is buying on contract'],
+    ['page', 'fac', '⌂', 'Structures', 'Your structures, their bonuses and tax'],
+    ['page', 'sync', '⇄', 'Hangar sync', 'What’s in your hangars, and pasting a hangar by hand'],
     ['page', 'income', '◈', 'Income', 'Ratting income, all income, ISK per hour, mining and ship payback'],
     ['page', 'ore', '⛏', 'Ores', 'Ore refining values with live mineral and ore prices'],
     ['gh', 'Characters'],
@@ -60,18 +65,23 @@
       }).join('');
   }
 
+  const OVER = { income: 1, ore: 1 };   // pages that open over the ledger; the rest are ledger pages
   function go(p) {
     page = p;
-    if (window.ledgerPages) window.ledgerPages.show(p === 'ledger' ? null : p);
+    if (window.ledgerPages) window.ledgerPages.show(OVER[p] ? p : null);
+    if (!OVER[p] && window.ledgerTab) window.ledgerTab(p === 'ledger' ? null : p);
     render();
   }
+  // the ledger tells the menu which of its pages is showing (a project, or What can I make, Fits…)
+  function sync(p) { if (OVER[page] || p === page) return; page = p; render(); }
 
   function onClick(e) {
     const b = e.target.closest('button'); if (!b) return;
     const eve = window.ledgerEve;
     if (b.dataset.page) go(b.dataset.page);
-    else if (b.dataset.nav === 'projects') { const t = document.querySelector('[data-act="side-toggle"]'); if (t) t.click(); else toast('Your projects show here once you have one.'); }
+    else if (b.dataset.nav === 'projects') { if (page !== 'ledger') go('ledger'); const t = document.querySelector('[data-act="side-toggle"]'); if (t) t.click(); else toast('Your projects show here once you have one.'); }
     else if (b.dataset.nav === 'look') {
+      if (page !== 'ledger') go('ledger');
       const i = document.getElementById('bpSearch');
       if (i) { i.scrollIntoView({ block: 'center' }); i.focus(); }
     }
@@ -102,7 +112,7 @@
 
   window.ledgerNav = {
     update(o) { const before = JSON.stringify(st); Object.assign(st, o || {}); if (JSON.stringify(st) !== before) render(); },
-    go, place, page: () => page,
+    go, sync, place, page: () => page,
   };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
 })();

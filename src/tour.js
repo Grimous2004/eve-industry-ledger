@@ -5,7 +5,14 @@
   'use strict';
   const KEY = 'ledger-tour-done';
   const $ = (s) => document.querySelector(s);
-  const tab = (k) => () => { const b = $(`[data-act="tab"][data-k="${k}"]`); if (b && b.getAttribute('aria-selected') !== 'true') b.click(); };
+  // pages in the menu on the left (What can I make, Fits…) and the project tabs (Make or buy, Build steps…)
+  const PAGES = { make: 1, fits: 1, picks: 1, fac: 1, sync: 1, ledger: 1 };
+  const tab = (k) => () => {
+    const N = window.ledgerNav;
+    if (PAGES[k]) { if (N && N.page() !== k) N.go(k); return; }
+    if (N && N.page() !== 'ledger') N.go('ledger');
+    const b = $(`[data-act="tab"][data-k="${k}"]`); if (b && b.getAttribute('aria-selected') !== 'true') b.click();
+  };
   const hasProject = () => !!$('#p-qty');
 
   // target: CSS selector (or null for a centred card); before: run first (e.g. open a tab)
@@ -18,13 +25,13 @@
       body: 'Everything syncs by itself every 30 minutes: stock, running jobs, blueprints, skills, market prices and job cost indices. Press <b>Sync</b> in the menu when you want it now, for example right after you move stock or finish jobs. Items fitted to ships are never counted as stock.' },
     { target: '[data-eve="markets"]', title: '3. Your markets',
       body: 'Pick the station or structure markets you buy and sell at. The corp markets are already in the list. Shopping lists then compare these with Jita and Amarr, freight included.' },
-    { target: '[data-act="tab"][data-k="fac"]', before: tab('fac'), title: '4. Your structures',
+    { target: '#desk-nav [data-page="fac"]', before: tab('fac'), title: '4. Your structures',
       body: 'On <b>Structures</b>, add the structures you build in, with their rigs, bonuses and tax. For every build step, the app picks the one that saves the most and tells you where to run each job. The more accurate this is, the better your costs.' },
-    { target: '#bpSearch', title: '5. Look at something to build',
+    { target: '#bpSearch', before: tab('ledger'), title: '5. Look at something to build',
       body: 'Type a ship, module or component here (shorthand like <i>hac</i>, <i>dread</i> or <i>logi</i> works). It opens as <b>Just looking</b>, so you can see costs, skills and blueprints without saving anything. Click <b>Save as project</b> when you decide to build it.' },
-    { target: '.side', need: '.side', title: '6. Your projects',
+    { target: '.side', need: '.side', before: tab('ledger'), title: '6. Your projects',
       body: 'Saved projects live here, right beside the menu. Click one to switch. Below them, <b>Take a look</b> holds what you’re only looking at, and <b>+ Look at something…</b> starts a new look. Use the filter box when the list gets long, or <b>‹ Hide</b> to make room.' },
-    { target: '#p-qty', need: '#p-qty', title: '7. Project settings',
+    { target: '#p-qty', need: '#p-qty', before: tab('ledger'), title: '7. Project settings',
       body: 'Set how many to build, add other items to build in the same run (<b>Also build</b>), choose whether ships come fitted, how deep the build chain goes (buy reaction materials or react them yourself) and which prices to use.' },
     { target: '[data-act="tab"][data-k="mvb"]', need: '#p-qty', before: tab('mvb'), title: '8. Make or buy',
       body: 'Every component in the build, split into what you make and what you buy, with the cheaper choice in green. Flip any line between <b>Build</b> and <b>Buy</b>, or press <b>Pick cheapest for everything</b>.' },
@@ -34,11 +41,11 @@
       body: 'Any reactions the build needs, in the order to run them, with the structure to use and the formula status.' },
     { target: '[data-act="tab"][data-k="steps"]', need: '#p-qty', before: tab('steps'), title: '11. Build steps',
       body: 'The jobs to run, stage by stage: where each item is now, which structure to build it at, which character has the skills and blueprint, and how many runs. Stage 0 lists every blueprint copy to make first. Steps tick off on their own as your jobs finish.' },
-    { target: '[data-act="tab"][data-k="fits"]', before: tab('fits'), title: '12. Fits',
+    { target: '#desk-nav [data-page="fits"]', before: tab('fits'), title: '12. Fits',
       body: 'Paste a fit straight from the game’s fitting window. A ship can have several fits; projects pick which one to build: the hull and every module, minus what you already have.' },
-    { target: '[data-act="tab"][data-k="picks"]', before: tab('picks'), title: '13. Alliance Stock',
+    { target: '#desk-nav [data-page="picks"]', before: tab('picks'), title: '13. Alliance Stock',
       body: 'What sells on the alliance contracts, so you know what’s worth building. If your Google account can view the alliance contract sheet, click <b>Connect Google</b> here to load it.' },
-    { target: '[data-act="tab"][data-k="make"]', before: tab('make'), title: '14. What can I make',
+    { target: '#desk-nav [data-page="make"]', before: tab('make'), title: '14. What can I make',
       body: 'Everything your characters can build right now from the blueprints and skills they have, with the profit on each. <b>Take a look</b> opens one as Just looking.' },
     { target: '[data-income]', title: '15. Income',
       body: '<b>◈ Income</b> in the menu opens your income page: ISK per hour of ratting, bounties and ESS, every other income source, ship payback and the PLEX Omega planner. It reads your characters’ wallets with every sync; <b>⚒ Ledger</b> brings you back here. Characters added before wallets were supported show a ⚠: click <b>⚠ Update permissions</b> to log them in again.' },
@@ -55,7 +62,7 @@
   const NEWS = [
     { target: '#desk-nav', title: 'New: the menu on the left',
       body: 'Everything you open or do often is here now: <b>Ledger</b>, <b>Income</b> and <b>Ores</b>, plus <b>Sync</b>, <b>Markets</b> and <b>Add character</b>. Your characters, backups and the look stay in the bottom bar.' },
-    { target: '.side', need: '.side', title: 'Projects and Take a look',
+    { target: '.side', need: '.side', before: tab('ledger'), title: 'Projects and Take a look',
       body: 'Your projects sit right beside the menu. Under <b>Take a look</b> is anything you’re only looking at; <b>+ Look at something…</b> starts a new look without making a project.' },
     { target: '[data-page="ore"]', title: 'New: Ores', last: true,
       body: '<b>⛏ Ores</b> shows what every asteroid ore is worth: refined at your refining yield, sold raw, or sold compressed, with live Jita or Amarr prices. Click a mineral column to rank ores by it.' },
@@ -125,7 +132,7 @@
         if (b.dataset.tr === 'next') { i++; show(); } else if (b.dataset.tr === 'back') { i--; show(); } else stop();
       });
     }
-    const cur = $('[data-act="tab"][aria-selected="true"]'); homeTab = cur ? cur.dataset.k : null;
+    const N = window.ledgerNav, cur = $('[data-act="tab"][aria-selected="true"]'); homeTab = N && N.page() !== 'ledger' && PAGES[N.page()] ? N.page() : cur ? cur.dataset.k : 'ledger';
     document.body.appendChild(el); open = true; i = 0; show();
     timer = setInterval(place, 400);   // the page redraws often; keep the highlight on the right spot
     addEventListener('resize', place); addEventListener('scroll', place, true);

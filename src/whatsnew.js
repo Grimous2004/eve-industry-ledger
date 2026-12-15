@@ -5,6 +5,9 @@
 (function () {
   'use strict';
   const NOTES = [
+    { v: '0.5.38', items: [
+      '<b>More in the left menu.</b> What can I make, Fits, Alliance Stock, Structures and Hangar sync moved out of the project tabs into the menu, next to Ledger, Income and Ores. They open as their own pages; the project tabs keep Make or buy, Shopping list, Reactions, Build steps and Breakdown tree.',
+    ] },
     { v: '0.5.37', items: [
       '<b>Ammo &amp; charges</b> on What can I make: ammo, missiles, crystals, cap boosters, scripts, command burst charges, mining crystals and probes at HY-RWO or UALX-3, marked <b>Out of stock</b>, <b>Running low</b> (under two weeks left) or <b>Not sold there</b>, with build cost, profit and a Plan button sized to two weeks of sales.',
       '<b>Blueprint filter</b> on the Ships, Modules and Ammo &amp; charges sections: show what you have the blueprint for, what you don’t, or both, plus a “Blueprint I have first” sort.',
