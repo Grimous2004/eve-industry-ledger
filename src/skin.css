@@ -102,9 +102,10 @@ html.skin-on tr:hover td { background: rgb(var(--f-accent) / .035); }
 html.skin-on tr.inrow td, html.skin-on .tot td { background: rgb(var(--f-surface) / .7); }
 
 /* tabs */
-html.skin-on .tabs { border-bottom-color: rgb(var(--f-border)); }
-html.skin-on .tabs button { font-family: var(--mono); font-weight: 500; font-size: 12px; letter-spacing: .14em; }
-html.skin-on .tabs button[aria-selected=true] { color: var(--accent); border-bottom-color: var(--accent); }
+html.skin-on .tabs { border-color: rgb(var(--f-accent) / .35); background: rgb(var(--f-panel) / .82); backdrop-filter: blur(6px); }
+html.skin-on .tabs button { font-family: var(--mono); font-weight: 600; font-size: 13px; letter-spacing: .12em; background: rgb(var(--f-surface) / .9); border-color: rgb(var(--f-border)); color: var(--fg); }
+html.skin-on .tabs button:hover { border-color: var(--accent); color: var(--accent); }
+html.skin-on .tabs button[aria-selected=true] { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
 
 /* controls */
 html.skin-on button, html.skin-on a.btn { border-radius: 4px; }

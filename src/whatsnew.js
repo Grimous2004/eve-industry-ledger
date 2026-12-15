@@ -5,6 +5,9 @@
 (function () {
   'use strict';
   const NOTES = [
+    { v: '0.5.41', items: [
+      '<b>Tabs stand out.</b> The project tabs and the What can I make tabs are now a bar of clear buttons, with the open one filled in your look’s colour.',
+    ] },
     { v: '0.5.40', items: [
       '<b>What can I make has tabs</b>, like a project: What sells at HY-RWO, Ships nobody sells, Modules nobody sells, Ammo &amp; charges, and Ready to start. The page remembers the one you were on.',
       '<b>Ammo &amp; charges no longer looks empty.</b> It now shows every blueprint by default, and when a filter hides everything it says which one and offers <b>Show them all</b>.',
