@@ -5,6 +5,9 @@
 (function () {
   'use strict';
   const NOTES = [
+    { v: '0.5.39', items: [
+      '<b>What can I make has tabs</b>, like a project: What sells at HY-RWO, Ships nobody sells, Modules nobody sells, Ammo &amp; charges, and Ready to start. The page remembers the one you were on.',
+    ] },
     { v: '0.5.38', items: [
       '<b>More in the left menu.</b> What can I make, Fits, Alliance Stock, Structures and Hangar sync moved out of the project tabs into the menu, next to Ledger, Income and Ores. They open as their own pages; the project tabs keep Make or buy, Shopping list, Reactions, Build steps and Breakdown tree.',
     ] },

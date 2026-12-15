@@ -2082,8 +2082,11 @@ function demandCell(t,n){const d=localDemand(t,n);if(!d)return '<span class="mut
   const eta=isFinite(d.days)?(d.days<1?'under a day':'~'+(d.days<10?d.days.toFixed(1):fmt(Math.round(d.days)))+' days'):null;
   return `<span class="pill ${d.lvl[0]}" title="High: what's listed plus yours sells within a week · Medium: within 30 days · Low: longer">${d.lvl[1]}</span>`+
     `<div class="muted" style="font-size:12px;line-height:1.4">${bits.join('<br>')}${eta?`<br><b>your ${fmt(n)} gone in ${eta}</b>`:''}</div>`;}
+/* What can I make has its own tabs, like a project's: what sells, ships / modules nobody sells, ammo & charges, ready to start */
+const MK_SUBS=()=>[['sells','What sells at '+(mkView()==='ualx'?'UALX-3':'HY-RWO')],['ships','Ships nobody sells'],['mods','Modules nobody sells'],['ammo','Ammo & charges'],['ready','Ready to start']];
 function makeView(){
-  const k=S.mk,all=canMake();
+  const k=S.mk,all=canMake(),sub=MK_SUBS().some(([x])=>x===k.sub)?k.sub:'sells',R2=sub==='ready';
+  const mkTabs=`<div class="tabs" role="tablist" style="margin-top:4px">${MK_SUBS().map(([x,l])=>`<button role="tab" data-act="mk-sub" data-k="${x}" aria-selected="${sub===x}">${l}</button>`).join('')}</div>`;
   if(!S.hangar.syncedAt&&!Object.keys(S.hangar.items||{}).length)return `<div class="empty"><h2>Sync your hangar first</h2><p>This tab checks your hangar and blueprints. Use EVE Sync or paste your hangar on the Hangar sync tab.</p></div>`;
   const sorter={profit:(a,b)=>b.profit-a.profit,margin:(a,b)=>b.margin-a.margin,perRun:(a,b)=>b.perRun-a.perRun,runs:(a,b)=>b.units-a.units,demand:(a,b)=>{const da=localDemand(a.t,a.units),db=localDemand(b.t,b.units);return (db?db.rank:-2)-(da?da.rank:-2)||b.profit-a.profit;}}[k.sort]||((a,b)=>b.profit-a.profit);
   const ready=all.filter(x=>x.runs>0&&((x.have&&x.skOk)||k.showAll)).sort(sorter);
@@ -2091,26 +2094,23 @@ function makeView(){
   const pf=v=>`<span class="${v>=0?'s-done':'s-warn'}">${v<0?'−':''}${isk(Math.abs(v))}</span>`;
   const sel=(id,key,opts)=>`<select id="${id}" data-mk="${key}">${opts.map(([v,l])=>`<option value="${v}" ${String(k[key])===v?'selected':''}>${l}</option>`).join('')}</select>`;
   const num=(id,key,step)=>`<input id="${id}" type="number" step="${step||0.1}" min="0" value="${k[key]}" data-mk="${key}" style="width:72px">`;
-  return `<div class="card">
+  return mkTabs+`<div class="card">
     <div class="row" style="justify-content:space-between;align-items:flex-end">
-      <p class="note" style="margin:0">Everything you can start right now from what's in your hangar, using blueprints you own and skills you have, plus what's selling at HY-RWO. Inputs are valued at Jita prices (what they'd cost to replace); job install fees are included in the build cost of the hulls above, not in this table's input values. Each row assumes its materials aren't used for anything else.</p>
+      ${R2?`<p class="note" style="margin:0">Everything you can start right now from what's in your hangar, using blueprints you own and skills you have, plus what's selling at HY-RWO. Inputs are valued at Jita prices (what they'd cost to replace); job install fees are included in the build cost of the hulls above, not in this table's input values. Each row assumes its materials aren't used for anything else.</p>`:'<p class="note" style="margin:0">Settings shared by every tab here: how inputs are valued, your structure bonuses, broker fee and sales tax.</p>'}
     </div>
     <div class="controls">
-      <label class="field">Sort by${sel('mk-sort','sort',[['profit','Total profit'],['perRun','Profit per run'],['margin','Margin'],['runs','Most units'],['demand','Local demand']])}</label>
+      ${R2?`<label class="field">Sort by${sel('mk-sort','sort',[['profit','Total profit'],['perRun','Profit per run'],['margin','Margin'],['runs','Most units'],['demand','Local demand']])}</label>`:''}
       <label class="field">Value inputs at${sel('mk-basis','basis',[['sell','Jita sell'],['buy','Jita buy']])}</label>
-      <label class="field">Sell at${sel('mk-at','sellAt',[['jita','Jita prices'],['jita15','Jita +15%'],['hy','HY-RWO prices'],['ualx','UALX-3 prices']])}</label>
-      <label class="field">Sell as${sel('mk-sell','sellAs',[['list','Sell order'],['instant','Sell instantly']])}</label>
+      ${R2?`<label class="field">Sell at${sel('mk-at','sellAt',[['jita','Jita prices'],['jita15','Jita +15%'],['hy','HY-RWO prices'],['ualx','UALX-3 prices']])}</label>
+      <label class="field">Sell as${sel('mk-sell','sellAs',[['list','Sell order'],['instant','Sell instantly']])}</label>`:''}
       ${facOn()?`<label class="field">Bonuses & tax<button class="small" data-act="tab" data-k="fac">From your structures ↗</button></label>`:`<label class="field">Mfg bonus %${num('mk-mfg','mfg')}</label>
       <label class="field">Reaction bonus %${num('mk-rx','rx')}</label>`}
       <label class="field">Broker %${num('mk-br','broker')}</label>
       <label class="field">Sales tax %${num('mk-tax','tax')}</label>
-      <label class="row" style="font-size:13px;align-self:center"><input type="checkbox" id="mk-all" data-mk="showAll" ${k.showAll?'checked':''}> Include ones I lack blueprints or skills for</label>
+      ${R2?`<label class="row" style="font-size:13px;align-self:center"><input type="checkbox" id="mk-all" data-mk="showAll" ${k.showAll?'checked':''}> Include ones I lack blueprints or skills for</label>`:''}
     </div></div>
-  ${hySection(all)}
-  ${noLocalSection('ship',all)}
-  ${noLocalSection('module',all)}
-  ${ammoSection(all)}
-  <section class="stage"><header><h2>Ready to start</h2><span class="muted">${ready.length} item${ready.length===1?'':'s'} · ${(()=>{const best=ready.filter(x=>x.have&&x.value).sort((a,b)=>b.profit-a.profit)[0];return best?'best right now: '+esc(best.r.name)+' for '+pf(best.profit)+' ISK':'';})()} · rows share the same materials, so pick one</span></header>
+  ${sub==='sells'?hySection(all):sub==='ships'?noLocalSection('ship',all):sub==='mods'?noLocalSection('module',all):sub==='ammo'?ammoSection(all):''}
+  ${R2?`<section class="stage"><header><h2>Ready to start</h2><span class="muted">${ready.length} item${ready.length===1?'':'s'} · ${(()=>{const best=ready.filter(x=>x.have&&x.value).sort((a,b)=>b.profit-a.profit)[0];return best?'best right now: '+esc(best.r.name)+' for '+pf(best.profit)+' ISK':'';})()} · rows share the same materials, so pick one</span></header>
     ${ready.length?`<div class="tbl"><table style="min-width:1250px"><thead><tr><th>Item</th><th style="text-align:left">Blueprint</th><th style="text-align:left">Skills</th><th>Runs</th><th>Units</th><th>Inputs used</th><th>Sells for</th><th>Profit</th><th>Margin</th><th>Per run</th><th style="text-align:left;min-width:190px" title="How fast this sells at HY-RWO: market sales per day (plus alliance contract sales for ships), what's already listed, buy orders, and how long until your units would sell at that pace">Local demand</th><th></th></tr></thead><tbody>
     ${ready.map(x=>`<tr><td><div class="name"><span>${esc(x.r.name)}</span>${x.react?'<span class="chip">reaction</span>':''}${x.pi?'<span class="chip">planetary</span>':''}</div><div class="muted" style="font-size:12px">${esc(x.r.group||'')}</div></td>
       <td style="text-align:left"><span class="pill ${BPP[x.bs?x.bs.k:'unknown']}">${esc(x.bs?x.bs.label:'—')}</span>${bpWhoLine(x.t)}${x.capped?'<div class="muted" style="font-size:12px">limited by copy runs</div>':''}</td>
@@ -2127,7 +2127,7 @@ function makeView(){
       <td class="num">${(x.cover*100).toFixed(0)}%</td><td class="num">${x.shortN} item${x.shortN>1?'s':''}</td><td class="num isk">${isk(x.short)}</td>
       <td class="num isk">${x.value?isk(x.value):'no price'}</td><td class="num isk">${x.value?pf(x.perRun):'—'}</td>
       <td><div class="acts"><button class="small" data-act="mk-start" data-t="${x.t}" data-q="${x.r.output||1}" title="See what it takes to build it">Take a look</button></div></td></tr>`).join('')}
-    </tbody></table></div></section>`:''}`;
+    </tbody></table></div></section>`:''}`:''}`;
 }
 
 /* Jobs tab: every job your characters have running, with a live progress bar like the in-game industry window.
@@ -2321,6 +2321,7 @@ app.addEventListener('click',async e=>{
     try{const bin=atob(document.getElementById('evesync-zip').textContent.trim()),u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);
       await S.dl.save({filename:'EVE-Sync.zip',data:new Blob([u],{type:'application/zip'})});toast('Saved. Unzip it and see README.txt.');}
     catch(err){if(!err||err.code!=='declined')toast('Couldn’t save the file here.');}}
+  else if(act==='mk-sub'){S.mk.sub=b.dataset.k;saveMk();render();}
   else if(act==='mk-start'){await openProduct(b.dataset.t,+b.dataset.q||1);if(isDraft(S.cur))await updProject({qty:Math.max(1,+b.dataset.q||1)});S.tab='steps';render();}
   else if(act==='inputs'){const t=b.dataset.t;if(S.openIn[t])delete S.openIn[t];else S.openIn[t]=true;render();}
   else if(act==='nostock'){const p=S.projects[S.cur],ns=Object.assign({},p.noStock||{});if(b.dataset.v==='1')ns[b.dataset.t]=true;else delete ns[b.dataset.t];

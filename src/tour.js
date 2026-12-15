@@ -46,7 +46,7 @@
     { target: '#desk-nav [data-page="picks"]', before: tab('picks'), title: '13. Alliance Stock',
       body: 'What sells on the alliance contracts, so you know what’s worth building. If your Google account can view the alliance contract sheet, click <b>Connect Google</b> here to load it.' },
     { target: '#desk-nav [data-page="make"]', before: tab('make'), title: '14. What can I make',
-      body: 'Everything your characters can build right now from the blueprints and skills they have, with the profit on each. <b>Take a look</b> opens one as Just looking.' },
+      body: 'Its tabs show what sells at HY-RWO or UALX-3, ships, modules and ammo nobody sells there, and everything your characters can build right now (<b>Ready to start</b>), with the profit on each. <b>Plan</b> or <b>Take a look</b> opens one as Just looking.' },
     { target: '[data-income]', title: '15. Income',
       body: '<b>◈ Income</b> in the menu opens your income page: ISK per hour of ratting, bounties and ESS, every other income source, ship payback and the PLEX Omega planner. It reads your characters’ wallets with every sync; <b>⚒ Ledger</b> brings you back here. Characters added before wallets were supported show a ⚠: click <b>⚠ Update permissions</b> to log them in again.' },
     { target: '[data-page="ore"]', title: '16. Ores',
