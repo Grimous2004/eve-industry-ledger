@@ -5,6 +5,10 @@
 (function () {
   'use strict';
   const NOTES = [
+    { v: '0.5.36', items: [
+      '<b>Several projects for the same ship.</b> Picking a ship always starts a new look, so you can save 10 Ravens with one fit and another batch with a different fit. Projects show their fit in the name (Raven · SG HD), and the search lists your saved projects under the ships.',
+      '<b>New items in fits are added for you.</b> When a fit names something newer than the game data, the ledger looks it up in EVE’s item list and adds it with its Jita price. Fits you saved before get the same check when the app starts.',
+    ] },
     { v: '0.5.35', items: [
       '<b>Several fits per ship.</b> Paste a fit with a new name on the Fits tab and it’s saved next to the others instead of replacing them. Projects, Also build and Alliance Stock let you pick which fit to build, and <b>Make main fit</b> sets the one used for fit costs.',
     ] },

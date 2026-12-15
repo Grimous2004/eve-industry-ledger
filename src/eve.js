@@ -632,6 +632,43 @@
     }
   }
 
+  /* ---------- Items the game data doesn't have yet (new modules, event items) ----------
+     Fits can name items newer than the game data shipped with the app. Look each name up in ESI, then add the
+     item to your library with its group, volume and Jita price, so fits can count and price it. Blueprints for
+     brand-new items still come with the next game-data refresh, so these count as bought off the market. */
+  const groupCache = {};
+  async function addItems(names) {
+    const want = [...new Set((names || []).map((n) => String(n).trim()).filter(Boolean))];
+    const out = { added: [], notFound: [] };
+    if (!want.length) return out;
+    const found = {};
+    for (let i = 0; i < want.length; i += 400) {
+      const r = await httpFetch(ESI + '/universe/ids/', { method: 'POST', headers: { 'User-Agent': UA, 'Content-Type': 'application/json' }, body: JSON.stringify(want.slice(i, i + 400)) });
+      if (!r.ok) throw new Error('ESI ' + r.status + ' looking up item names');
+      const j = await r.json();
+      for (const x of j.inventory_types || []) found[x.name.toLowerCase()] = x.id;
+    }
+    const L = (await getDoc('library/main')) || { items: {}, recipes: {} };
+    L.items = L.items || {};
+    const ids = [];
+    for (const n of want) {
+      const id = found[n.toLowerCase()];
+      if (!id) { out.notFound.push(n); continue; }
+      try {
+        const d = (await esi('/universe/types/' + id + '/')).data;
+        let g = groupCache[d.group_id];
+        if (!g) { try { g = groupCache[d.group_id] = (await esi('/universe/groups/' + d.group_id + '/')).data.name; } catch (e) { g = ''; } }
+        L.items[String(id)] = Object.assign({}, L.items[String(id)] || {}, { name: d.name, group: g || 'Other', vol: +(d.packaged_volume || d.volume) || 0, added: new Date().toISOString().slice(0, 10) });
+        ids.push(String(id)); out.added.push(d.name);
+      } catch (e) { out.notFound.push(n); }
+    }
+    if (ids.length) {
+      try { const J = await fuzz(60003760, ids); for (const t of ids) { const v = J[t]; if (v) { L.items[t].buy = +v.buy.max || 0; L.items[t].sell = +v.sell.min || 0; } } } catch (e) { /* priced on the next sync */ }
+      await db.doc('library/main').set(L);
+    }
+    return out;
+  }
+
   /* ---------- everything, on a timer or from the Sync everything button ---------- */
   const lastRun = { markets: 0, fees: 0 };
   async function syncAll(force) {
@@ -854,6 +891,6 @@
     setInterval(checkUpdate, UPDATE_EVERY);
   }
 
-  window.ledgerEve = { orePrices, openMarkets, isBusy: () => state.busy, addCharacter, openRelog, sync, syncAll, syncWallet, syncMining, syncMarkets, syncFees, checkUpdate, removeCharacter, buildHangar };
+  window.ledgerEve = { orePrices, addItems, openMarkets, isBusy: () => state.busy, addCharacter, openRelog, sync, syncAll, syncWallet, syncMining, syncMarkets, syncFees, checkUpdate, removeCharacter, buildHangar };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => setTimeout(start, 300)); else setTimeout(start, 300);
 })();

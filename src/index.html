@@ -332,7 +332,9 @@ const projDone=(p,P)=>{const hulls=rootsOf(p).filter(t=>!noHull(p,t)),F=allExtra
   if(!hulls.length&&!F.length)return false;
   return hulls.every(t=>P.rows[t]&&P.rows[t].st==='done')&&F.every(([t])=>{const r=P.rows[t];return !r||!(r.g>0)||r.st==='done';});};
 const plural=(n,s)=>fmt(n)+' '+s+(n===1?'':'s');
-const projTitle=p=>{const a=alsoOf(p);const base=p.name||nameOf(p.product);return a.length&&base===nameOf(p.product)?[base].concat(a.map(x=>nameOf(x.t)+(x.fitOnly?' fit':''))).join(' + '):base;};
+/* A project's name: its own name, or the ship plus the fit it's built with, so two Raven projects with different fits are easy to tell apart */
+const projName=p=>p.name&&p.name!==nameOf(p.product)?p.name:nameOf(p.product)+(p.withFit?' · '+fitName(p.withFit):'');
+const projTitle=p=>{const a=alsoOf(p);const base=projName(p);return a.length&&!(p.name&&p.name!==nameOf(p.product))?[base].concat(a.map(x=>nameOf(x.t)+(x.fitOnly?' fit':''))).join(' + '):base;};
 const newJobs=p=>{const b=p.baseline&&p.baseline.jobs;return b?jobsOf(p.product).filter(j=>!b.includes(jobKey(j))):jobsOf(p.product);};
 const skGapFor=(have,list)=>list.filter(([id,lvl])=>(+have[id]||0)<lvl).map(([id,lvl])=>({id,need:lvl,have:+have[id]||0}));
 /* Skills missing for a job, for the best-placed character: fewest gaps, then one who owns the blueprint or formula */
@@ -666,7 +668,7 @@ function sideWrap(ids,main){
   const saved=ids.filter(id=>!isDraft(id));
   const q=norm(S.pf),list=saved.filter(id=>{const p=S.projects[id];return !q||norm((p.name||'')+' '+nameOf(p.product)).includes(q);})
     .sort((a,b)=>(S.projects[b].created||0)-(S.projects[a].created||0));
-  const item=id=>{const p=S.projects[id],g=projProgress(p),pct=Math.round(g.built/g.q*100),nm=p.name||nameOf(p.product);
+  const item=id=>{const p=S.projects[id],g=projProgress(p),pct=Math.round(g.built/g.q*100),nm=projName(p);
     const extra=(p.also||[]).length?' +'+p.also.length:'';
     return `<button type="button" data-act="proj" data-id="${esc(id)}" aria-current="${id===S.cur}" title="${esc(nm)}">
       <span class="pn">${esc(nm)}</span>
@@ -724,17 +726,17 @@ function finderList(){
     if(hits.length||uses.length)note=`<div class="gh">Nothing in ${esc(CATS.find(c=>c[0]===F.cat)[1])} · showing all categories</div>`;}
   finderItems=[];let html=note;
   const row=(e,extra)=>{const k=finderItems.length;finderItems.push(e.t);const px=price(e.t,'sell');
-    const tracked=Object.entries(S.projects).some(([i,p])=>p.product===e.t&&!p.fitOnly&&!isDraft(i));
-    return `<div class="opt2${k===F.act?' act':''}" role="option" id="bpo${k}" data-k="${k}" aria-selected="${k===F.act}"><span class="nm">${hl(e.r.name,toks)}${tracked?' <span class="chip">project</span>':''}${extra||''}</span><span class="px">${px?isk(px):''}</span></div>`;};
-  /* Fit-only projects (no hull), listed by their own name */
-  {const fp=Object.entries(S.projects).filter(([i,p])=>p.fitOnly&&(!toks.length||toks.every(x=>norm((p.name||'')+' '+nameOf(p.product)+' fit').includes(x))));
-    if(fp.length)html+=`<div class="gh">Fit projects</div>`+fp.map(([i,p])=>{const k=finderItems.length;finderItems.push({proj:i});
-      return `<div class="opt2${k===F.act?' act':''}" role="option" id="bpo${k}" data-k="${k}" aria-selected="${k===F.act}"><span class="nm">${esc(p.name||nameOf(p.product)+' fit')} <span class="chip">fit only</span> <span class="muted">· ${fmt(+p.qty||1)} ship${(+p.qty||1)>1?'s':''}</span></span><span class="px"></span></div>`;}).join('');}
+    const tracked=Object.entries(S.projects).filter(([i,p])=>p.product===e.t&&!p.fitOnly&&!isDraft(i)).length;
+    return `<div class="opt2${k===F.act?' act':''}" role="option" id="bpo${k}" data-k="${k}" aria-selected="${k===F.act}"><span class="nm">${hl(e.r.name,toks)}${tracked?` <span class="chip" title="You have ${tracked} saved project${tracked>1?'s':''} for this; picking it here starts a new look">${tracked>1?tracked+' projects':'project'}</span>`:''}${extra||''}</span><span class="px">${px?isk(px):''}</span></div>`;};
   if(hits.length){
     if(toks.length)html+=`<div class="gh">${hits.length} match${hits.length>1?'es':''}</div>`+hits.slice(0,60).map(e=>row(e,` <span class="muted">· ${esc(e.r.group||'')}</span>`)).join('');
     else{const g={};hits.forEach(e=>(g[e.r.group||'Other']=g[e.r.group||'Other']||[]).push(e));
       html+=Object.keys(g).map(k=>`<div class="gh">${esc(k)}</div>`+g[k].sort((a,b)=>a.r.name.localeCompare(b.r.name)).map(e=>row(e)).join('')).join('');}
   }
+  /* Saved projects matching the search (a ship can have several), below the items so Enter starts a new look */
+  {const fp=Object.entries(S.projects).filter(([i,p])=>!isDraft(i)&&toks.length&&toks.every(x=>norm(projName(p)+' '+nameOf(p.product)+(p.fitOnly?' fit':'')).includes(x)));
+    if(fp.length)html+=`<div class="gh">Your projects</div>`+fp.map(([i,p])=>{const k=finderItems.length;finderItems.push({proj:i});
+      return `<div class="opt2${k===F.act?' act':''}" role="option" id="bpo${k}" data-k="${k}" aria-selected="${k===F.act}"><span class="nm">${esc(projName(p))}${p.fitOnly?' <span class="chip">fit only</span>':' <span class="chip">project</span>'} <span class="muted">· ${fmt(+p.qty||1)} ${p.fitOnly?'ship'+((+p.qty||1)>1?'s':'')+' to fit':'to build'}</span></span><span class="px"></span></div>`;}).join('');}
   if(uses.length)html+=`<div class="gh">Uses “${esc(F.q.trim())}”</div>`+uses.slice(0,40).map(e=>row(e,` <span class="muted">· ${esc(e.r.group||'')}</span>`)).join('');
   if(!finderItems.length)html=`<div class="none">No blueprints match “${esc(F.q.trim())}”. Ask Claude to add it.</div>`;
   if(F.act>=finderItems.length)F.act=finderItems.length-1;
@@ -757,8 +759,10 @@ function finderRefresh(){const l=document.getElementById('bpList'),i=document.ge
 function finderPick(k){const t=finderItems[k];if(t==null)return;S.F.q='';S.F.open=false;S.F.act=-1;S.F.suppress=Date.now();
   const i=document.getElementById('bpSearch');if(i)i.blur();if(t&&t.proj){S.cur=t.proj;S.confirm=null;render();return}openProduct(t);}
 async function openProduct(t,qty,save){
-  const id=Object.keys(S.projects).find(i=>S.projects[i].product===t&&!S.projects[i].fitOnly);
-  if(id){if(save&&isDraft(id))return saveDraft();S.cur=id;S.confirm=null;render();return}
+  /* the same ship can have several projects (different fits or batches), so picking a ship always starts a fresh look;
+     saved projects are opened from the project list or the "Your projects" part of the search */
+  const id=S.draft&&S.projects[S.draft]&&S.projects[S.draft].product===t?S.draft:null;
+  if(id){if(save)return saveDraft();S.cur=id;S.confirm=null;if(qty)S.projects[id].qty=Math.max(1,+qty||1);render();return}
   if(!S.db)return;
   const nid='p'+Date.now().toString(36);
   const doc={name:nameOf(t),product:t,station:defStation(),qty:Math.max(1,+qty||1),mfgBonus:1,rxBonus:0,basis:'sell',mode:{},baseline:startBase(t),created:Date.now()};
@@ -779,7 +783,8 @@ function fitOnlyNote(p){if(!p||!p.fitOnly)return '';const F=fitExtras(p);
 function headView(p,ids){
   const calcBtn=`<a class="btn" href="${CALC_URL}" target="_blank" rel="noopener">Cost calculator ↗</a>`;
   if(!p)return `<div class="head"><div class="title"><span class="eyebrow">Industry projects</span><h1>Capital Build Ledger</h1></div><div class="controls">${finderView(null)}${calcBtn}</div></div>`;
-  const look=isDraft(S.cur)?`<div class="drop" style="border-color:var(--run)"><b>Just looking</b><span class="note" style="margin:0;flex:1">This isn’t a project yet: nothing you change here is saved, and it’s not in your project list.</span><button class="primary small" data-act="draft-save">Save as project</button><button class="small ghost" data-act="draft-close">Close</button></div>`:'';
+  const look=isDraft(S.cur)?`<div class="drop" style="border-color:var(--run)"><b>Just looking</b><span class="note" style="margin:0;flex:1">This isn’t a project yet: nothing you change here is saved, and it’s not in your project list.</span><button class="primary small" data-act="draft-save">Save as project</button><button class="small ghost" data-act="draft-close">Close</button>${(()=>{const same=Object.keys(S.projects).filter(i=>!isDraft(i)&&S.projects[i].product===p.product);
+      return same.length?`<span class="note" style="margin:0;flex-basis:100%">You already have ${same.length===1?'a project':same.length+' projects'} for ${esc(nameOf(p.product))}: ${same.map(i=>`<button class="small" data-act="proj" data-id="${esc(i)}">${esc(projName(S.projects[i]))} · ${fmt(+S.projects[i].qty||1)}</button>`).join(' ')}. Saving this one adds another.</span>`:'';})()}</div>`:'';
   const del=isDraft(S.cur)?'':S.confirm==='del'?`<span class="confirm">Delete this project? <button class="small" data-act="del-yes">Delete</button><button class="small ghost" data-act="confirm-no">Keep</button></span>`:`<button class="ghost small" data-act="del">Delete project</button>`;
   return look+`<div class="head">
     <div class="title"><span class="eyebrow">${isDraft(S.cur)?'Just looking':'Industry project'}${p.fitOnly?' · fit only':''}</span><h1>${esc(projTitle(p))}</h1>${fitOnlyNote(p)}${(()=>{if(!p.sawJob&&newJobs(p).length&&S.cur){setTimeout(()=>{if(!S.projects[S.cur].sawJob)updProject({sawJob:true});},0);}
@@ -1767,11 +1772,30 @@ function canMake(){
 /* ---------- Doctrine fits: what's in each contract, and whether you can build it ---------- */
 function libByName(){const m={};for(const [t,i] of Object.entries(S.lib.items||{}))m[String(i.name).toLowerCase()]=t;for(const [t,r] of Object.entries(R()))m[r.name.toLowerCase()]=t;return m;}
 function parseEft(text){const lines=String(text).replace(/\r/g,'').split('\n');const head=(lines[0]||'').match(/^\[([^,\]]+),\s*([^\]]*)\]/);if(!head)return null;
-  const by=libByName(),items={},unknown=[];
+  const by=libByName(),items={},unknown=[],unknownQ={};
   for(const raw of lines.slice(1)){const l=raw.trim();if(!l||/^\[empty .* slot\]$/i.test(l))continue;
     const m=l.match(/^(.*?)(?:\s+x(\d+))?$/);const name=m[1].split(',')[0].trim(),q=+(m[2]||1);const t=by[name.toLowerCase()];
-    if(t)items[t]=(items[t]||0)+q;else if(!unknown.includes(name))unknown.push(name);}
-  return {hull:head[1].trim(),title:head[2].trim(),items:Object.entries(items),unknown};}
+    if(t)items[t]=(items[t]||0)+q;else{if(!unknown.includes(name))unknown.push(name);unknownQ[name]=(unknownQ[name]||0)+q;}}
+  return {hull:head[1].trim(),title:head[2].trim(),items:Object.entries(items),unknown,unknownQ,eft:String(text).replace(/\r/g,'').trim()};}
+/* Items a fit names that the game data doesn't have yet: look them up in EVE's item list and add them to the
+   library (desktop app), then fold them into every fit that was missing them. Runs after saving a fit, and once
+   when the app starts for fits saved before. */
+let fitLookBusy=false;
+async function lookUpFitItems(keys,quiet){const E=window.ledgerEve;if(!E||!E.addItems||fitLookBusy)return null;
+  const F=S.fits||{},ks=(keys||Object.keys(F)).filter(k=>F[k]&&(F[k].unknown||[]).length);if(!ks.length)return null;
+  const names=[...new Set(ks.flatMap(k=>F[k].unknown))];fitLookBusy=true;S.fitLook='busy';render();
+  let res;try{res=await E.addItems(names);}catch(e){fitLookBusy=false;S.fitLook='err';render();if(!quiet)toast('Couldn’t look up the new items: '+(e.message||e));return null;}
+  await new Promise(r=>setTimeout(r,50));   // let the library update land
+  const by=libByName(),next=Object.assign({},S.fits);let changed=false;
+  for(const k of ks){const f=next[k];
+    if(f.eft){const g=parseEft(f.eft);if(g){next[k]=Object.assign({},f,{items:g.items,unknown:g.unknown,unknownQ:g.unknownQ});changed=true;}continue;}
+    const items=Object.fromEntries(f.items.map(([t,q])=>[String(t),q])),left=[];
+    for(const n of f.unknown){const t=by[n.toLowerCase()];if(t){items[t]=(items[t]||0)+((f.unknownQ||{})[n]||1);changed=true;}else left.push(n);}
+    next[k]=Object.assign({},f,{items:Object.entries(items),unknown:left});}
+  fitLookBusy=false;S.fitLook=res.notFound.length?'some':'done';S.fitMiss=res.notFound;
+  if(changed){S.fits=next;render();await saveFits();}else render();
+  if(!quiet&&res.added.length)toast('Added '+res.added.length+' new item'+(res.added.length>1?'s':'')+' to the ledger: '+res.added.slice(0,4).join(', ')+(res.added.length>4?'…':''));
+  return res;}
 function fitInfo(t){const r=R()[t];if(!r)return {k:'market',label:'Market only'};
   if(r.invent)return {k:'t2',label:'Build · invent T2'};return {k:'t1',label:'Build'};}
 function fitCost(hull){const f=(S.fits||{})[hull]&&S.fits[hull].items?S.fits[hull]:fitFor(hull);if(!f||!f.items||!f.items.length)return null;
@@ -1790,7 +1814,7 @@ function fitsView(){const F=S.fits||{},names=Object.keys(F).sort((a,b)=>fitHull(
       ${rows.map(r=>`<tr><td>${esc(nameOf(r.t))}</td><td class="num">${fmt(r.q)}</td><td style="text-align:left"><span class="pill ${r.i.k==='market'?'s-todo':r.i.k==='t2'?'s-run':'s-done'}">${r.i.label}</span></td>
         <td style="text-align:left">${r.bp?`<div class="acts" style="justify-content:flex-start"><span class="pill ${BPP[r.bp.k]}">${esc(r.bp.label)}</span>${r.sk&&r.sk.k==='need'?`<span class="pill s-warn">Skills: missing ${r.sk.gap.length}</span>`:''}</div>${r.sk&&r.sk.k==='need'&&r.sk.gap.length?`<div class="sk-gap">${gapText(r.sk.gap)}</div>`:''}`:'<span class="muted">—</span>'}</td>
         <td class="num isk">${isFinite(r.b)?isk(r.b):'no price'}</td><td class="num isk">${R()[r.t]&&isFinite(C.buildCost(r.t))?isk(C.buildCost(r.t)):'—'}</td><td>${R()[r.t]?bpcInput(r.t):'<span class="muted">—</span>'}</td><td class="num isk">${isFinite(r.c)?isk(r.c*r.q):'—'}</td></tr>`).join('')}
-      ${(f.unknown||[]).map(u=>`<tr><td>${esc(u)}</td><td></td><td style="text-align:left" colspan="6"><span class="pill s-warn">Not in the ledger yet</span> <span class="muted">${window.claude&&window.claude.desktop?'Check the spelling, or it may be too new for the game data (refreshed weekly).':'Ask Claude to add it.'}</span></td></tr>`).join('')}
+      ${(f.unknown||[]).map(u=>`<tr><td>${esc(u)}</td><td></td><td style="text-align:left" colspan="6">${S.fitLook==='busy'?'<span class="pill s-run">Looking it up…</span>':(S.fitMiss||[]).includes(u)?'<span class="pill s-warn">Not found in EVE’s item list</span> <span class="muted">Check the spelling in the fit, then paste it again.</span>':`<span class="pill s-warn">Not in the ledger yet</span> ${window.ledgerEve&&window.ledgerEve.addItems?`<button class="small" data-act="fit-look" data-n="${esc(n)}">Look it up</button>`:'<span class="muted">Ask Claude to add it.</span>'}`}</td></tr>`).join('')}
       </tbody></table></div><div class="row" style="padding:6px 0"><button class="small ghost" data-act="fit-del" data-n="${esc(n)}">Remove this fit</button>${n!==fitsFor(fitHull(n))[0]?`<button class="small ghost" data-act="fit-main" data-n="${esc(n)}" title="Use this fit where one fit is needed for this ship, like Alliance Stock fit costs and sale prices">Make main fit</button>`:''}</div></details>`;}
   out+=`<div class="card" style="gap:6px"><b>Add a fit</b><span class="note" style="margin:0">In game: fitting window → pick the fit → Copy to clipboard (EFT format). Paste it here. A ship can have as many fits as you like: a fit with a new name is added alongside the others, and pasting a fit with the same ship and fit name replaces that one.</span>
     <textarea id="fit-paste" placeholder="[Ishtar, Doctrine Ishtar]&#10;Drone Damage Amplifier II&#10;..." style="min-height:120px"></textarea><div class="row"><button class="primary" data-act="fit-save">Save fit</button></div></div></div></section>`;
@@ -2267,15 +2291,17 @@ app.addEventListener('click',async e=>{
     else if(v==='station'){const st=stationOf(p);if(st){S.stockOpen=false;await updProject({useLocs:[st]});}}
     else{S.stockOpen=true;if(!Array.isArray(p.useLocs))await updProject({useLocs:useLocsOf(p)||Object.keys(L)});else render();}}
   else if(act==='pk-plan'){const t=b.dataset.t,box=b.closest('section,tr')&&b.closest('section,tr').querySelector(`input[data-pkq="${t}"]`),q=Math.max(1,Math.round(+(box&&box.value)||+b.dataset.q||1)),fit=b.dataset.fit||null;
-    const had=Object.keys(S.projects).find(i=>S.projects[i].product===t&&!isDraft(i));
-    await openProduct(t,q);
-    if(had||fit||isDraft(S.cur)){await updProject({qty:q,withFit:fit});}
+    const had=Object.keys(S.projects).find(i=>S.projects[i].product===t&&!isDraft(i)&&!S.projects[i].fitOnly&&(S.projects[i].withFit||null)===fit);
+    if(had){S.cur=had;S.confirm=null;}else await openProduct(t,q);
+    await updProject({qty:q,withFit:fit});
     S.tab='steps';render();toast(had?'Updated your '+nameOf(t)+' project: '+fmt(q)+(fit?' fitted ships':' hulls')+'.':'Showing '+fmt(q)+' '+nameOf(t)+(fit?' (fitted)':'')+'. Click Save as project to keep it.');}
   else if(act==='fit-save'){const ta=document.getElementById('fit-paste'),f=parseEft(ta&&ta.value);if(!f){toast('That doesn’t look like an EFT fit. It should start with [Ship, Fit name].');return}
     const ks=fitsFor(f.hull),same=ks.find(k=>String(S.fits[k].title||'').trim().toLowerCase()===String(f.title||'').trim().toLowerCase());
     let key=same||(ks.length?f.hull+' · '+(f.title||'fit '+(ks.length+1)):f.hull);for(let i=2;!same&&S.fits&&S.fits[key];i++)key=f.hull+' · '+(f.title||'fit')+' ('+i+')';
-    S.fits=Object.assign({},S.fits||{},{[key]:{hull:f.hull,title:f.title,items:f.items,unknown:f.unknown,saved:new Date().toISOString()}});S.fitOpen=key;render();await saveFits();
+    S.fits=Object.assign({},S.fits||{},{[key]:{hull:f.hull,title:f.title,items:f.items,unknown:f.unknown,unknownQ:f.unknownQ,eft:f.eft,saved:new Date().toISOString()}});S.fitOpen=key;render();await saveFits();
+    if(f.unknown.length&&window.ledgerEve&&window.ledgerEve.addItems){toast('Saved. Looking up '+f.unknown.length+' item'+(f.unknown.length>1?'s':'')+' the ledger doesn’t have yet…');await lookUpFitItems([key]);return}
     toast((same?'Replaced ':ks.length?'Added another ':'Saved ')+f.hull+' fit'+(f.title?' “'+f.title+'”':'')+(ks.length&&!same?' · '+(ks.length+1)+' fits for this ship now':'')+(f.unknown.length?' · '+f.unknown.length+' item'+(f.unknown.length>1?'s aren’t':' isn’t')+' in the ledger yet':''));}
+  else if(act==='fit-look'){await lookUpFitItems([b.dataset.n]);}
   else if(act==='fit-main'){const n=b.dataset.n,h=fitHull(n),F=Object.assign({},S.fits||{}),cur=F[h];
     F[h]=Object.assign({},F[n],{hull:h});delete F[n];
     if(cur){let k=h+' · '+(cur.title||'fit');for(let i=2;F[k];i++)k=h+' · '+(cur.title||'fit')+' ('+i+')';F[k]=Object.assign({},cur,{hull:h});
@@ -2450,7 +2476,8 @@ render();
   db.doc(U()+'/bp').onSnapshot(d=>{S.bpMan=(d.exists&&Object.assign({},d.data().have))||{};render();},fail);
   db.doc(U()+'/pickfit').onSnapshot(d=>{S.pkFit=(d.exists&&Object.assign({},d.data().fit))||{};render();},fail);
   db.doc(U()+'/bpcost').onSnapshot(d=>{S.bpcost=(d.exists&&Object.assign({},d.data().cost))||{};render();},fail);
-  db.doc(U()+'/fits').onSnapshot(d=>{S.fits=(d.exists&&JSON.parse(JSON.stringify(d.data().fits||{})))||{};render();},fail);
+  db.doc(U()+'/fits').onSnapshot(d=>{S.fits=(d.exists&&JSON.parse(JSON.stringify(d.data().fits||{})))||{};render();
+    if(!S.fitAuto){S.fitAuto=true;setTimeout(function go(){if(!S.ready.l)return setTimeout(go,2000);lookUpFitItems(null,true);},4000);}},fail);
   db.doc(U()+'/stations').onSnapshot(d=>{if(d.exists){const x=d.data();if(x.rx)S.rxSt=x.rx;S.stCfg={tax:Object.assign({},x.tax||{}),bonus:Object.assign({},x.bonus||{})};}render();},fail);
   db.doc(U()+'/facilities').onSnapshot(d=>{const x=d.exists?d.data():null;
     if(window.claude&&window.claude.desktop&&(!x||(!x.seeded&&!(x.list||[]).length))){myDoc('facilities').set(Object.assign({},x||{},{seeded:true,list:wqhCopy()})).catch(()=>{});return;}
