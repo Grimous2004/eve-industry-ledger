@@ -5,6 +5,10 @@
 (function () {
   'use strict';
   const NOTES = [
+    { v: '0.5.37', items: [
+      '<b>Ammo &amp; charges</b> on What can I make: ammo, missiles, crystals, cap boosters, scripts, command burst charges, mining crystals and probes at HY-RWO or UALX-3, marked <b>Out of stock</b>, <b>Running low</b> (under two weeks left) or <b>Not sold there</b>, with build cost, profit and a Plan button sized to two weeks of sales.',
+      '<b>Blueprint filter</b> on the Ships, Modules and Ammo &amp; charges sections: show what you have the blueprint for, what you don’t, or both, plus a “Blueprint I have first” sort.',
+    ] },
     { v: '0.5.36', items: [
       '<b>Several projects for the same ship.</b> Picking a ship always starts a new look, so you can save 10 Ravens with one fit and another batch with a different fit. Projects show their fit in the name (Raven · SG HD), and the search lists your saved projects under the ships.',
       '<b>New items in fits are added for you.</b> When a fit names something newer than the game data, the ledger looks it up in EVE’s item list and adds it with its Jita price. Fits you saved before get the same check when the app starts.',
