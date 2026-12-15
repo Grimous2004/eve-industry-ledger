@@ -1752,6 +1752,7 @@ function buyAtCell(p,r){const b=r.bs||buySrc(p,r.t,r.need),j=price(r.t,p.basis||
 /* ---------- What can I make ---------- */
 const MK_DEF={mfg:1,rx:0,basis:'sell',sellAs:'list',sellAt:'jita',hySort:'day',hyAll:false,nlAll:false,nlSort:'contracts',nlMark:15,nlMine:false,amKind:'all',amShow:'need',amAll:false,amSort:'value',shipBp:'have',modBp:'have',amBp:'all',broker:1.5,tax:3.6,sort:'profit',showAll:false};
 S.mk=(()=>{try{return Object.assign({},MK_DEF,JSON.parse(localStorage.getItem('cbl.make')||'{}'))}catch(e){return Object.assign({},MK_DEF)}})();
+if(!S.mk.amV){S.mk.amV=1;S.mk.amBp='all';}   // 0.5.37 saved “I have the blueprint”, which hides nearly all ammo
 function saveMk(){try{localStorage.setItem('cbl.make',JSON.stringify(S.mk))}catch(e){}}
 function canMake(){
   const k=S.mk,out=[];
@@ -2032,9 +2033,11 @@ const CHARGE_G=/(Capacitor Booster Charge|Command Burst Charges|Burst Charges$|S
 const ammoKind=t=>{const r=R()[t];if(!r||r.activity!=='manufacturing')return null;const g=(S.lib.items&&S.lib.items[t]&&S.lib.items[t].group)||r.group||'';if(/Launcher|Guidance Computer|Enhancer|Rig/i.test(g))return null;return AMMO_G.test(g)?'ammo':CHARGE_G.test(g)?'charge':null;};
 function ammoSection(all){const k=S.mk,U3=mkView()==='ualx',X=U3?mktU():mkt(),MK=U3?mktOfU:mktOf,hub=U3?((S.marketU&&S.marketU.name)||'UALX-3 - Mothership Bellicose'):hubNameH();
   if(!X)return '';const rdy=readyMap(all),base={basis:k.basis,mfgBonus:k.mfg,rxBonus:k.rx,mode:{},buyAt:'cheap'},C=costCtx(base),fee=((+k.tax||0)+(+k.broker||0))/100,mark=1+(+k.nlMark||0)/100,ahead=14;
-  const rows=[],cnt={out:0,low:0,none:0};for(const t of Object.keys(R())){const kind=ammoKind(t);if(!kind)continue;if(k.amKind!=='all'&&k.amKind!==kind)continue;
-    const r=R()[t],m=MK(t)||{sMin:0,sVol:0,sN:0,sold:0,perDay:0},bs=bpState(t,1),sk=skState(t),ok=!!bs&&bs.k==='ok'&&(!sk||sk.k!=='need');if(!bpPass('amBp',bs))continue;
+  const rows=[],cnt={out:0,low:0,none:0},cntAll={out:0,low:0,none:0};for(const t of Object.keys(R())){const kind=ammoKind(t);if(!kind)continue;if(k.amKind!=='all'&&k.amKind!==kind)continue;
+    const r=R()[t],m=MK(t)||{sMin:0,sVol:0,sN:0,sold:0,perDay:0},bs=bpState(t,1),sk=skState(t),ok=!!bs&&bs.k==='ok'&&(!sk||sk.k!=='need');
     const left=m.perDay>0?m.sVol/m.perDay:Infinity,st=!m.sN?(m.sold>0?'out':'none'):left<ahead?'low':'ok';
+    if(st in cntAll)cntAll[st]++;   // before the blueprint and ready filters, to explain an empty list
+    if(!bpPass('amBp',bs))continue;
     if(k.onlyReady&&!rdy[t])continue;
     if(st in cnt)cnt[st]++;
     if(k.amShow==='need'&&st!=='out'&&st!=='low')continue;if(k.amShow==='none'&&st!=='none')continue;
@@ -2065,7 +2068,11 @@ function ammoSection(all){const k=S.mk,U3=mkView()==='ualx',X=U3?mktU():mkt(),MK
       <td class="num">${!x.m.sN?(x.st==='out'?'<span class="s-warn">0</span>':'—'):isFinite(x.left)?(x.left<1?'<span class="s-warn">&lt;1</span>':sm(x.left)):'—'}</td>
       <td class="num isk">${isFinite(x.cost)?isk(x.cost):'—'}</td><td class="num isk">${pf(x.pu)}</td><td class="num">${x.margin!=null?x.margin.toFixed(0)+'%':'—'}</td>
       <td><div class="acts" style="flex-wrap:nowrap"><button class="small" data-act="mk-start" data-t="${x.t}" data-q="${x.q}" title="See what it takes to build ${fmt(x.q)}${x.gap?' (two weeks of sales there, minus what’s listed)':''}">Plan ${fmt(x.q)}</button></div></td></tr>`).join('')}
-    </tbody></table></div>${rows.length>150?`<p class="note" style="margin:6px 14px">Showing the first 150 of ${rows.length}.</p>`:''}`:`<p class="note" style="padding:0 14px 14px">${k.onlyReady?'None of these are ready to start from your hangar right now.':k.amShow==='need'?'Nothing here is out of stock or running low there right now.':'Nothing matches.'}${(k.amBp||'all')!=='all'?' Set Blueprint to “Have it or not” to see everything.':''}</p>`}
+    </tbody></table></div>${rows.length>150?`<p class="note" style="margin:6px 14px">Showing the first 150 of ${rows.length}.</p>`:''}`:`<div class="note" style="padding:0 14px 14px;max-width:none">${(()=>{const want=k.amShow==='need'?cntAll.out+cntAll.low:k.amShow==='none'?cntAll.none:cntAll.out+cntAll.low+cntAll.none;
+      const what=k.amShow==='need'?'out of stock or running low':k.amShow==='none'?'not sold':'listed';
+      if(!want)return `Nothing ${k.amKind==='ammo'?'in ammo ':k.amKind==='charge'?'in charges ':''}is ${what} at ${esc(hub)} right now.`;
+      const why=[(k.amBp||'all')!=='all'?`<b>Blueprint</b> is set to “${k.amBp==='have'?'I have the blueprint':'I don’t have it'}”`:'',k.onlyReady?'<b>Only ones ready to start</b> is ticked':''].filter(Boolean);
+      return `<b>${fmt(want)}</b> item${want===1?' is':'s are'} ${what} at ${esc(hub)}, but ${why.join(' and ')||'the filters hide them'}. <button class="small" data-act="am-all">Show them all</button>`;})()}</div>`}
     <p class="note" style="margin:6px 14px 12px">Ammo covers hybrid, projectile, laser crystals, exotic plasma, condenser packs, missiles, rockets, torpedoes and bombs; charges cover cap boosters, command burst charges, scripts, mining crystals and probes. <b>Out of stock</b> = sold there since tracking began but no sell orders now; <b>Running low</b> = under 14 days of stock at the current pace; <b>Not sold there</b> = no orders and no sales seen, so demand there is untested. Plan builds two weeks of sales minus what’s listed (at least one run).</p></section>`;}
 /* Local demand at HY-RWO for n units: market sales/day, what's listed, buy orders, contract sales (ships) */
 function localDemand(t,n){const m=mktOf(t),r=R()[t]||{},c=isShip(t)?hyContracts(r.name):null;if(!m&&!c)return null;
@@ -2321,6 +2328,7 @@ app.addEventListener('click',async e=>{
     try{const bin=atob(document.getElementById('evesync-zip').textContent.trim()),u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);
       await S.dl.save({filename:'EVE-Sync.zip',data:new Blob([u],{type:'application/zip'})});toast('Saved. Unzip it and see README.txt.');}
     catch(err){if(!err||err.code!=='declined')toast('Couldn’t save the file here.');}}
+  else if(act==='am-all'){S.mk.amBp='all';S.mk.onlyReady=false;saveMk();render();}
   else if(act==='mk-sub'){S.mk.sub=b.dataset.k;saveMk();render();}
   else if(act==='mk-start'){await openProduct(b.dataset.t,+b.dataset.q||1);if(isDraft(S.cur))await updProject({qty:Math.max(1,+b.dataset.q||1)});S.tab='steps';render();}
   else if(act==='inputs'){const t=b.dataset.t;if(S.openIn[t])delete S.openIn[t];else S.openIn[t]=true;render();}

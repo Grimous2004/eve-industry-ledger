@@ -5,8 +5,9 @@
 (function () {
   'use strict';
   const NOTES = [
-    { v: '0.5.39', items: [
+    { v: '0.5.40', items: [
       '<b>What can I make has tabs</b>, like a project: What sells at HY-RWO, Ships nobody sells, Modules nobody sells, Ammo &amp; charges, and Ready to start. The page remembers the one you were on.',
+      '<b>Ammo &amp; charges no longer looks empty.</b> It now shows every blueprint by default, and when a filter hides everything it says which one and offers <b>Show them all</b>.',
     ] },
     { v: '0.5.38', items: [
       '<b>More in the left menu.</b> What can I make, Fits, Alliance Stock, Structures and Hangar sync moved out of the project tabs into the menu, next to Ledger, Income and Ores. They open as their own pages; the project tabs keep Make or buy, Shopping list, Reactions, Build steps and Breakdown tree.',
