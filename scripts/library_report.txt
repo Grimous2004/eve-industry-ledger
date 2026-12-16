@@ -1,4 +1,4 @@
-recipes 4212 -> 4244 (+32), items 4859 -> 4891, ship packaged volumes 0
+recipes 4244 -> 4244 (+0), items 4891 -> 4891, ship packaged volumes 0
 size 1912328 bytes
 sample records (to check the static data layout):
 {
