@@ -2007,7 +2007,10 @@ function hySection(all){const k=S.mk,U3=mkView()==='ualx',X=U3?mktU():mkt(),hubN
     <p class="note" style="margin:6px 14px 12px">Profit / unit = price there (or Jita, if nobody is selling) minus broker fee and sales tax, minus build cost. Materials worth = the raw inputs for one unit sold to ${esc(hubName())} buy orders now (Jita buy where there are none); Gain over selling materials = price after fees − job fees − materials worth, so a negative number means you’d earn more just selling the materials. Profit / day = profit / unit × sold / day. Room = 14 days of sales minus what’s already listed, so it’s roughly how many you could sell without undercutting a pile of stock. Plan uses Room (at least one run).</p></section>`;}
 /* Ships nobody is selling at the HY-RWO market right now: gaps you could fill */
 const NOT_SHIP=/component|^Module|Charge|Drone|Fuel|Mining module|Mining upgrade|^Rig|Reaction|Planetary|Subsystem|Implant|Starbase|Deployable|Infrastructure|Fighter|Structure|Booster/i;
-const isShip=t=>{const r=R()[t];return !!r&&r.activity==='manufacturing'&&!NOT_SHIP.test(r.group||'');};
+/* a ship hull: its blueprint's group has to name a kind of ship (containers, skyhooks, customs offices,
+   mutaplasmids and key passes used to slip through when ships were "anything that isn't a module") */
+const SHIP_G=/frigate|destroyer|cruiser|battleship|battlecruiser|carrier|dreadnought|freighter|hauler|barge|exhumer|interceptor|interdictor|covert ops|bomber|logistics|recon|command ship|marauder|black ops|blockade runner|transport|titan|force aux|shuttle|industrial|salvage ship|yacht/i;
+const isShip=t=>{const r=R()[t];return !!r&&r.activity==='manufacturing'&&!NOT_SHIP.test(r.group||'')&&SHIP_G.test(r.group||'');};
 const isModule=t=>{const r=R()[t];return !!r&&r.activity==='manufacturing'&&/^(Module|Mining module|Mining upgrade|Rig)/i.test(r.group||'');};
 function hyContracts(name){const P=S.picks;if(!P||!P.locs)return null;const h=(P.locs['1049633275448']||{hulls:{}}).hulls[name];if(!h)return null;
   const thru=new Date((P.thru||'')+'T00:00:00Z'),from=+thru-30*864e5,s=(h.sales||[]).filter(x=>+new Date(x[0]+'T00:00:00Z')>from);
