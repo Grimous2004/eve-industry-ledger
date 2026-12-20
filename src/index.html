@@ -105,6 +105,7 @@ tr.pricier>td:first-child{box-shadow:inset 3px 0 0 var(--warn)}
 .steps-v{display:grid;gap:16px}
 /* on wide windows everything beside the project list sits in a centred column 75% wide */
 @media (min-width:1400px){.mainc>*{width:75%;justify-self:center}}
+.chip.tech-t1{opacity:.75}.chip.tech-t2{color:#6fb6ff;border-color:#6fb6ff}.chip.tech-t3{color:#c58bff;border-color:#c58bff}.chip.tech-faction{color:#e8b84a;border-color:#e8b84a}
 .cw-s{width:110px}.cw-m{width:180px}.cw-l{width:240px}.cw-xl{width:290px}
 .stage .name+div{max-width:340px}
 .inputs{display:flex;flex-wrap:wrap;gap:6px 8px}
@@ -1753,14 +1754,28 @@ function buyAtCell(p,r){const b=r.bs||buySrc(p,r.t,r.need),j=price(r.t,p.basis||
   return `${seg}<div>${tag}</div><div class="muted" style="font-size:11px;margin-top:2px">${note}</div>`;}
 
 /* ---------- What can I make ---------- */
-const MK_DEF={mfg:1,rx:0,basis:'sell',sellAs:'list',sellAt:'jita',hySort:'day',hyAll:false,nlAll:false,nlSort:'contracts',nlMark:15,nlMine:false,amKind:'all',amShow:'need',amAll:false,amSort:'value',shipBp:'have',modBp:'have',amBp:'all',broker:1.5,tax:3.6,sort:'profit',showAll:false};
+const MK_DEF={mfg:1,rx:0,basis:'sell',sellAs:'list',sellAt:'jita',hySort:'day',hyAll:false,nlAll:false,nlSort:'contracts',nlMark:15,nlMine:false,amKind:'all',tech:'all',amShow:'need',amAll:false,amSort:'value',shipBp:'have',modBp:'have',amBp:'all',broker:1.5,tax:3.6,sort:'profit',showAll:false};
 S.mk=(()=>{try{return Object.assign({},MK_DEF,JSON.parse(localStorage.getItem('cbl.make')||'{}'))}catch(e){return Object.assign({},MK_DEF)}})();
 if(!S.mk.amV){S.mk.amV=1;S.mk.amBp='all';}   // 0.5.37 saved “I have the blueprint”, which hides nearly all ammo
 function saveMk(){try{localStorage.setItem('cbl.make',JSON.stringify(S.mk))}catch(e){}}
+/* Tech level of what a blueprint makes, for the Tech filter on What can I make:
+   T3 = strategic cruisers, tactical destroyers and subsystems; T2 = invented from a T1 copy;
+   Faction = navy / fleet issue and pirate-faction items (built from faction copies); everything else T1 */
+const FACTION_N=/(Navy Issue|Fleet Issue|^Caldari Navy |^Federation Navy |^Imperial Navy |^Republic Fleet |^Dread Guristas |^Domination |^True Sansha |^Dark Blood |^Shadow Serpentis |^Khanid Navy |^Ammatar Navy |^Thukker |^Syndicate |^Guristas |^Sansha |^Blood |^Serpentis |^Angel |^Arch Angel |^Guardian-Gist |^Corpus |^Pith |^Gist |^Core |^ORE |^Sisters |^Concord )/;
+function techOf(t){const r=R()[t];if(!r)return 't1';const g=r.group||'',ig=(S.lib.items&&S.lib.items[t]&&S.lib.items[t].group)||'';
+  if(/Subsystem|Strategic cruiser|Tactical destroyer/i.test(g+' '+ig)||(r.invent&&r.invent.relic))return 't3';
+  if(r.invent||/· T2$/.test(g))return 't2';
+  if(FACTION_N.test(r.name||'')||PIRATE_HULL.test(r.name||''))return 'faction';
+  return 't1';}
+const PIRATE_HULL=/^(Worm|Gila|Rattlesnake|Garmur|Orthrus|Barghest|Dramiel|Cynabal|Machariel|Succubus|Phantasm|Nightmare|Cruor|Ashimmu|Bhaalgorn|Daredevil|Vigilant|Vindicator|Astero|Stratios|Nestor|Whiptail|Chameleon|Komodo|Vendetta|Revenant|Molok|Vehement|Caiman|Chemosh|Azariel|Sunesis|Gnosis|Praxis|Metamorphosis|Prospect|Endurance|Pacifier|Enforcer|Marshal|Monitor|Damavik|Kikimora|Vedmak|Rodiva|Drekavac|Ikitursa|Zarmazd|Leshak|Nergal|Draugur|Zirnitra|Skybreaker|Stormbringer|Thunderchild)$/;
+const TECH_L={t1:'T1',t2:'T2',t3:'T3',faction:'Faction'};
+const techOk=t=>{const v=S.mk.tech||'all';return v==='all'||techOf(t)===v;};
+const techChip=t=>{const v=techOf(t);return `<span class="chip tech-${v}" title="Tech level">${TECH_L[v]}</span>`;};
 function canMake(){
   const k=S.mk,out=[];
   for(const r of Object.values(R())){
     const t=r.typeId,react=r.activity==='reaction',pi=r.activity==='pi';
+    if(!techOk(t))continue;
     const me=meOf(t),bonus=bonusFor({mfgBonus:k.mfg,rxBonus:k.rx},t);
     const mats=r.materials.filter(m=>m.q>0);if(!mats.length)continue;
     const ok=N=>mats.every(m=>matQty(m.q,N,me,bonus)<=(+H(m.t).have||0));
@@ -1972,7 +1987,7 @@ function hySection(all){const k=S.mk,U3=mkView()==='ualx',X=U3?mktU():mkt(),hubN
       <label class="row" style="font-size:13px;align-self:center"><input type="checkbox" data-mk="hyAll" ${k.hyAll?'checked':''}> Include ones I lack blueprints or skills for</label>${readyBox(k)}</div>
     ${young?`<p class="note" style="margin:6px 14px">Sales are worked out from how sell orders shrink between syncs, so they get more reliable each day. Until a couple of days are in, lean on <b>Profit per unit</b> and the supply columns.</p>`:''}
     ${top.length?`<div class="tbl"><table style="min-width:1580px"><thead><tr><th>Item</th><th style="text-align:left">Blueprint & skills</th><th title="Lowest sell order there now">Price there</th><th title="Price there compared with Jita sell">vs Jita</th><th>Sellers</th><th>On market</th><th title="Units bought from sell orders there, per day">Sold / day</th><th title="How long what’s listed lasts at that pace">Days of supply</th><th title="Full chain, each input bought where it’s cheaper: Jita, HY-RWO, UALX-3 or Amarr, shipping included. Your ME, bonuses and job fees.">Build cost</th><th title="After broker fee and sales tax">Profit / unit</th><th>Margin</th><th title="What the materials you’d buy for one unit (raw inputs at the bottom of the chain) would fetch sold to ${U3?'UALX-3':'HY-RWO'} buy orders now, or Jita buy if there are none">Materials worth</th><th title="Price there after fees, minus job fees, minus what the materials would fetch: how much more you make building it than selling the materials as they are">Gain over selling materials</th><th>Profit / day</th><th title="Units the market should take over the next 14 days beyond what’s listed now">Room (14 d)</th><th title="What your hangar can make right now">Can make now</th><th></th></tr></thead><tbody>
-    ${top.map(x=>`<tr><td><div class="name"><span>${esc(x.r.name)}</span>${x.r.activity==='reaction'?'<span class="chip">reaction</span>':''}${!x.m.sN?'<span class="chip" title="Nobody is selling this there right now">no sellers</span>':''}${readyChip(x.rdy)}</div><div class="muted" style="font-size:12px">${esc(x.r.group||'')}</div></td>
+    ${top.map(x=>`<tr><td><div class="name"><span>${esc(x.r.name)}</span>${x.r.activity==='reaction'?'<span class="chip">reaction</span>':''}${!x.m.sN?'<span class="chip" title="Nobody is selling this there right now">no sellers</span>':''}${readyChip(x.rdy)}${techChip(x.t)}</div><div class="muted" style="font-size:12px">${esc(x.r.group||'')}</div></td>
       <td style="text-align:left"><div class="acts" style="justify-content:flex-start">${x.bs?`<span class="pill ${BPP[x.bs.k]}">${esc(x.bs.label)}</span>`:''}${x.sk&&x.sk.k==='need'?`<span class="pill s-warn">Skills: missing ${x.sk.gap.length}</span>`:''}</div>${bpWhoLine(x.t)}${x.sk&&x.sk.k==='need'&&x.sk.gap.length?`<div class="sk-gap" style="max-width:260px">${gapText(x.sk.gap)}</div>`:''}</td>
       <td class="num isk">${x.local?isk(x.local):x.ask?`<span title="Nobody selling there: Jita sell ${esc(isk(x.jita))} + ${k.nlMark}%">${isk(x.ask)} <span class="muted">(Jita +${k.nlMark}%)</span></span>`:`<span class="muted" title="No sell orders there; using Jita sell">${x.jita?isk(x.jita)+' (Jita)':'—'}</span>`}</td>
       <td class="num">${x.prem==null?'—':`<span class="${x.prem>=0?'s-done':'s-warn'}">${x.prem>=0?'+':''}${x.prem.toFixed(0)}%</span>`}</td>
@@ -1986,7 +2001,7 @@ function hySection(all){const k=S.mk,U3=mkView()==='ualx',X=U3?mktU():mkt(),hubN
     ${k.hySort==='none'?`<p class="note" style="margin:6px 14px">Showing only items with <b>no sell orders</b> at ${esc(hubName())} right now, ranked by profit per unit when listed at Jita sell + ${k.nlMark}%. “Sold / day” shows past sales if it sold out recently; otherwise there’s no sales history for it there yet.</p>`:''}
     <p class="note" style="margin:6px 14px 12px">Profit / unit = price there (or Jita, if nobody is selling) minus broker fee and sales tax, minus build cost. Materials worth = the raw inputs for one unit sold to ${esc(hubName())} buy orders now (Jita buy where there are none); Gain over selling materials = price after fees − job fees − materials worth, so a negative number means you’d earn more just selling the materials. Profit / day = profit / unit × sold / day. Room = 14 days of sales minus what’s already listed, so it’s roughly how many you could sell without undercutting a pile of stock. Plan uses Room (at least one run).</p></section>`;}
 /* Ships nobody is selling at the HY-RWO market right now: gaps you could fill */
-const NOT_SHIP=/component|^Module|Charge|Drone|Fuel|Mining module|Mining upgrade|^Rig|Reaction|Planetary/i;
+const NOT_SHIP=/component|^Module|Charge|Drone|Fuel|Mining module|Mining upgrade|^Rig|Reaction|Planetary|Subsystem|Implant|Starbase|Deployable|Infrastructure|Fighter|Structure|Booster/i;
 const isShip=t=>{const r=R()[t];return !!r&&r.activity==='manufacturing'&&!NOT_SHIP.test(r.group||'');};
 const isModule=t=>{const r=R()[t];return !!r&&r.activity==='manufacturing'&&/^(Module|Mining module|Mining upgrade|Rig)/i.test(r.group||'');};
 function hyContracts(name){const P=S.picks;if(!P||!P.locs)return null;const h=(P.locs['1049633275448']||{hulls:{}}).hulls[name];if(!h)return null;
@@ -1998,7 +2013,7 @@ function noLocalSection(kind,all){const rdy=readyMap(all);const k=S.mk,U3=mkView
   /* Mining your own minerals: they cost nothing out of pocket; "worth" is what they'd fetch sold at HY-RWO buy orders (or Jita buy) */
   const C=costCtx(mine?Object.assign({},base,{leaf:t=>isMin(t)?0:null}):base);
   const CW=mine?costCtx(Object.assign({},base,{leaf:t=>{if(!isMin(t))return null;const m=MK(t);return m&&m.bMax?m.bMax:price(t,'buy');}})):null;
-  const rows=[];for(const t of Object.keys(R())){if(!pick(t))continue;const m=MK(t);if(m&&m.sN>0)continue;
+  const rows=[];for(const t of Object.keys(R())){if(!pick(t)||!techOk(t))continue;const m=MK(t);if(m&&m.sN>0)continue;
     const r=R()[t],bs=bpState(t,1),sk=skState(t),ok=!!bs&&bs.k==='ok'&&(!sk||sk.k!=='need');if(!bpPass(ship?'shipBp':'modBp',bs))continue;
     const cost=C.buildCost(t),jita=price(t,'sell'),c=hyContracts(r.name),ask=jita*(1+(+k.nlMark||0)/100),pu=isFinite(cost)&&ask>0?ask*(1-fee)-cost:null;
     const worth=CW&&isFinite(cost)?Math.max(0,CW.buildCost(t)-cost):null;
@@ -2015,7 +2030,7 @@ function noLocalSection(kind,all){const rdy=readyMap(all);const k=S.mk,U3=mkView
       <label class="field" title="What you’d list at on the HY-RWO market, compared with the Jita sell price">Your price over Jita<span class="row" style="gap:4px"><input id="nl-mark-${noun}" type="number" step="1" min="0" value="${k.nlMark}" data-mk="nlMark" style="width:64px">%</span></label>
       ${bpSel('nl-bp-'+noun,ship?'shipBp':'modBp')}${readyBox(k)}</div>
     ${rows.length?`<div class="tbl"><table style="min-width:1180px"><thead><tr><th>${Noun}</th><th style="text-align:left">Blueprint & skills</th><th>Jita sell</th><th title="Jita sell + ${k.nlMark}%: what you’d list at on the HY-RWO market">Your price</th>${ship?'<th title="Alliance contracts at HY-RWO over the last 30 days">Contracts sold (30 d)</th><th>Per week</th><th title="Average price of those contract sales">Contract avg</th><th>On contract now</th>':''}${mine?'<th title="Out of pocket per ${noun}: job fees plus any non-mineral inputs. Your minerals count as free.">Cash cost</th>':'<th title="Full chain, each input bought where it’s cheaper: Jita, HY-RWO, UALX-3 or Amarr, shipping included. Your ME, bonuses and job fees.">Build cost</th>'}<th title="Your price minus broker fee and sales tax, minus ${mine?'cash':'build'} cost">Profit / ${noun}</th><th>Margin</th>${mine?'<th title="What the minerals in one ${noun} would fetch sold to HY-RWO buy orders right now">Minerals worth</th><th title="Profit / ship minus what the minerals would fetch: how much more you make by building instead of selling the minerals">Gain over selling minerals</th>':''}<th></th></tr></thead><tbody>
-    ${rows.map(x=>`<tr><td><div class="name"><span>${esc(x.r.name)}</span>${x.sold?`<span class="chip" title="Sold on the market since tracking began, now sold out">sold out · ${fmt(x.sold)} sold</span>`:''}${readyChip(x.rdy)}</div><div class="muted" style="font-size:12px">${esc(x.r.group||'')}</div></td>
+    ${rows.map(x=>`<tr><td><div class="name"><span>${esc(x.r.name)}</span>${x.sold?`<span class="chip" title="Sold on the market since tracking began, now sold out">sold out · ${fmt(x.sold)} sold</span>`:''}${readyChip(x.rdy)}${techChip(x.t)}</div><div class="muted" style="font-size:12px">${esc(x.r.group||'')}</div></td>
       <td style="text-align:left"><div class="acts" style="justify-content:flex-start">${x.bs?`<span class="pill ${BPP[x.bs.k]}">${esc(x.bs.label)}</span>`:''}${x.sk&&x.sk.k==='need'?`<span class="pill s-warn">Skills: missing ${x.sk.gap.length}</span>`:''}</div>${bpWhoLine(x.t)}${x.sk&&x.sk.k==='need'&&x.sk.gap.length?`<div class="sk-gap" style="max-width:260px">${gapText(x.sk.gap)}</div>`:''}</td>
       <td class="num isk">${x.jita?isk(x.jita):'—'}</td><td class="num isk"><b>${x.ask?isk(x.ask):'—'}</b></td>${ship?`
       <td class="num">${x.c?(x.c.n?'<b>'+fmt(x.c.n)+'</b>':'0'):'<span class="muted">—</span>'}</td>
@@ -2036,7 +2051,7 @@ const CHARGE_G=/(Capacitor Booster Charge|Command Burst Charges|Burst Charges$|S
 const ammoKind=t=>{const r=R()[t];if(!r||r.activity!=='manufacturing')return null;const g=(S.lib.items&&S.lib.items[t]&&S.lib.items[t].group)||r.group||'';if(/Launcher|Guidance Computer|Enhancer|Rig/i.test(g))return null;return AMMO_G.test(g)?'ammo':CHARGE_G.test(g)?'charge':null;};
 function ammoSection(all){const k=S.mk,U3=mkView()==='ualx',X=U3?mktU():mkt(),MK=U3?mktOfU:mktOf,hub=U3?((S.marketU&&S.marketU.name)||'UALX-3 - Mothership Bellicose'):hubNameH();
   if(!X)return '';const rdy=readyMap(all),base={basis:k.basis,mfgBonus:k.mfg,rxBonus:k.rx,mode:{},buyAt:'cheap'},C=costCtx(base),fee=((+k.tax||0)+(+k.broker||0))/100,mark=1+(+k.nlMark||0)/100,ahead=14;
-  const rows=[],cnt={out:0,low:0,none:0},cntAll={out:0,low:0,none:0};for(const t of Object.keys(R())){const kind=ammoKind(t);if(!kind)continue;if(k.amKind!=='all'&&k.amKind!==kind)continue;
+  const rows=[],cnt={out:0,low:0,none:0},cntAll={out:0,low:0,none:0};for(const t of Object.keys(R())){const kind=ammoKind(t);if(!kind||!techOk(t))continue;if(k.amKind!=='all'&&k.amKind!==kind)continue;
     const r=R()[t],m=MK(t)||{sMin:0,sVol:0,sN:0,sold:0,perDay:0},bs=bpState(t,1),sk=skState(t),ok=!!bs&&bs.k==='ok'&&(!sk||sk.k!=='need');
     const left=m.perDay>0?m.sVol/m.perDay:Infinity,st=!m.sN?(m.sold>0?'out':'none'):left<ahead?'low':'ok';
     if(st in cntAll)cntAll[st]++;   // before the blueprint and ready filters, to explain an empty list
@@ -2063,7 +2078,7 @@ function ammoSection(all){const k=S.mk,U3=mkView()==='ualx',X=U3?mktU():mkt(),MK
       <label class="field" title="What you’d list at where nobody is selling, compared with the Jita sell price (shared with the other “nobody sells” lists)">Your price over Jita<span class="row" style="gap:4px"><input id="am-mark" type="number" step="1" min="0" value="${k.nlMark}" data-mk="nlMark" style="width:64px">%</span></label>
       ${bpSel('am-bp','amBp')}${readyBox(k)}</div>
     ${rows.length?`<div class="tbl"><table style="min-width:1300px"><thead><tr><th>Item</th><th style="text-align:left">Stock there</th><th style="text-align:left">Blueprint &amp; skills</th><th title="Lowest sell order there now, or Jita sell + ${k.nlMark}% if nobody is selling">Price there</th><th>Jita sell</th><th>Listed</th><th>Sellers</th><th title="Units bought from sell orders there, per day">Sold / day</th><th title="How long what’s listed lasts at that pace">Days left</th><th title="Per unit: full chain, your ME, bonuses and job fees">Build cost</th><th title="After broker fee and sales tax">Profit / unit</th><th>Margin</th><th></th></tr></thead><tbody>
-    ${rows.slice(0,150).map(x=>`<tr><td><div class="name"><span>${esc(x.r.name)}</span>${readyChip(x.rdy)}</div><div class="muted" style="font-size:12px">${esc(item(x.t).group||x.r.group||'')}</div></td>
+    ${rows.slice(0,150).map(x=>`<tr><td><div class="name"><span>${esc(x.r.name)}</span>${readyChip(x.rdy)}${techChip(x.t)}</div><div class="muted" style="font-size:12px">${esc(item(x.t).group||x.r.group||'')}</div></td>
       <td style="text-align:left">${chip[x.st]}</td>
       <td style="text-align:left"><div class="acts" style="justify-content:flex-start">${x.bs?`<span class="pill ${BPP[x.bs.k]}">${esc(x.bs.label)}</span>`:''}${x.sk&&x.sk.k==='need'?`<span class="pill s-warn">Skills: missing ${x.sk.gap.length}</span>`:''}</div>${bpWhoLine(x.t)}</td>
       <td class="num isk">${x.m.sN?isk(x.m.sMin):`${isk(x.sellP)} <span class="muted">(Jita +${k.nlMark}%)</span>`}</td><td class="num isk">${x.jita?isk(x.jita):'—'}</td>
@@ -2110,6 +2125,7 @@ function makeView(){
     </div>
     <div class="controls">
       ${R2?`<label class="field">Sort by${sel('mk-sort','sort',[['profit','Total profit'],['perRun','Profit per run'],['margin','Margin'],['runs','Most units'],['demand','Local demand']])}</label>`:''}
+      <label class="field" title="Show only T1, T2, T3 or faction items on every tab here">Tech${sel('mk-tech','tech',[['all','All'],['t1','T1'],['t2','T2'],['t3','T3'],['faction','Faction']])}</label>
       <label class="field">Value inputs at${sel('mk-basis','basis',[['sell','Jita sell'],['buy','Jita buy']])}</label>
       ${R2?`<label class="field">Sell at${sel('mk-at','sellAt',[['jita','Jita prices'],['jita15','Jita +15%'],['hy','HY-RWO prices'],['ualx','UALX-3 prices']])}</label>
       <label class="field">Sell as${sel('mk-sell','sellAs',[['list','Sell order'],['instant','Sell instantly']])}</label>`:''}
@@ -2122,7 +2138,7 @@ function makeView(){
   ${sub==='sells'?hySection(all):sub==='ships'?noLocalSection('ship',all):sub==='mods'?noLocalSection('module',all):sub==='ammo'?ammoSection(all):''}
   ${R2?`<section class="stage"><header><h2>Ready to start</h2><span class="muted">${ready.length} item${ready.length===1?'':'s'} · ${(()=>{const best=ready.filter(x=>x.have&&x.value).sort((a,b)=>b.profit-a.profit)[0];return best?'best right now: '+esc(best.r.name)+' for '+pf(best.profit)+' ISK':'';})()} · rows share the same materials, so pick one</span></header>
     ${ready.length?`<div class="tbl"><table style="min-width:1250px"><thead><tr><th>Item</th><th style="text-align:left">Blueprint</th><th style="text-align:left">Skills</th><th>Runs</th><th>Units</th><th>Inputs used</th><th>Sells for</th><th>Profit</th><th>Margin</th><th>Per run</th><th style="text-align:left;min-width:190px" title="How fast this sells at HY-RWO: market sales per day (plus alliance contract sales for ships), what's already listed, buy orders, and how long until your units would sell at that pace">Local demand</th><th></th></tr></thead><tbody>
-    ${ready.map(x=>`<tr><td><div class="name"><span>${esc(x.r.name)}</span>${x.react?'<span class="chip">reaction</span>':''}${x.pi?'<span class="chip">planetary</span>':''}</div><div class="muted" style="font-size:12px">${esc(x.r.group||'')}</div></td>
+    ${ready.map(x=>`<tr><td><div class="name"><span>${esc(x.r.name)}</span>${x.react?'<span class="chip">reaction</span>':''}${x.pi?'<span class="chip">planetary</span>':''}${x.react||x.pi?'':techChip(x.r.typeId)}</div><div class="muted" style="font-size:12px">${esc(x.r.group||'')}</div></td>
       <td style="text-align:left"><span class="pill ${BPP[x.bs?x.bs.k:'unknown']}">${esc(x.bs?x.bs.label:'—')}</span>${bpWhoLine(x.t)}${x.capped?'<div class="muted" style="font-size:12px">limited by copy runs</div>':''}</td>
       <td style="text-align:left;max-width:220px">${x.pi?'<span class="muted">—</span>':skCell(x.t)}</td>
       <td class="num">${fmt(x.runs)}</td><td class="num">${fmt(x.units)}</td><td class="num isk">${isk(x.inCost)}</td><td class="num isk">${x.value?isk(x.value):'no price'}</td>
