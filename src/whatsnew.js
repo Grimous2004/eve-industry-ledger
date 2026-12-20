@@ -5,6 +5,10 @@
 (function () {
   'use strict';
   const NOTES = [
+    { v: '0.5.44', items: [
+      '<b>Tech filter on What can I make.</b> Click T1, T2, T3 or Faction (one or several, like T1 + T2) and every tab shows only those; each row is tagged with its tech level. Ships nobody sells now lists only ships: no more subsystems, containers, skyhooks, customs office gantries or mutaplasmids.',
+      '<b>Only ones ready to start</b> now sits next to the Tech filter and works on every tab, so you can show, say, only T2 you can start right now.',
+    ] },
     { v: '0.5.41', items: [
       '<b>Tabs stand out.</b> The project tabs and the What can I make tabs are now a bar of clear buttons, with the open one filled in your look’s colour.',
     ] },
