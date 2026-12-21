@@ -5,6 +5,9 @@
 (function () {
   'use strict';
   const NOTES = [
+    { v: '0.5.45', items: [
+      '<b>Ship class and size filters on What can I make.</b> Next to Tech you can now pick ship classes (Frigate, Destroyer, Cruiser, Battlecruiser, Battleship, Capital, Industrial, Mining) and sizes (S, M, L, XL, Capital) for ammo, charges and modules. Pick several at once; <b>All</b> clears them. They stack with Tech and <b>Only ones ready to start</b>.',
+    ] },
     { v: '0.5.44', items: [
       '<b>Tech filter on What can I make.</b> Click T1, T2, T3 or Faction (one or several, like T1 + T2) and every tab shows only those; each row is tagged with its tech level. Ships nobody sells now lists only ships: no more subsystems, containers, skyhooks, customs office gantries or mutaplasmids.',
       '<b>Only ones ready to start</b> now sits next to the Tech filter and works on every tab, so you can show, say, only T2 you can start right now.',

@@ -1758,7 +1758,7 @@ function buyAtCell(p,r){const b=r.bs||buySrc(p,r.t,r.need),j=price(r.t,p.basis||
   return `${seg}<div>${tag}</div><div class="muted" style="font-size:11px;margin-top:2px">${note}</div>`;}
 
 /* ---------- What can I make ---------- */
-const MK_DEF={mfg:1,rx:0,basis:'sell',sellAs:'list',sellAt:'jita',hySort:'day',hyAll:false,nlAll:false,nlSort:'contracts',nlMark:15,nlMine:false,amKind:'all',techs:[],amShow:'need',amAll:false,amSort:'value',shipBp:'have',modBp:'have',amBp:'all',broker:1.5,tax:3.6,sort:'profit',showAll:false};
+const MK_DEF={mfg:1,rx:0,basis:'sell',sellAs:'list',sellAt:'jita',hySort:'day',hyAll:false,nlAll:false,nlSort:'contracts',nlMark:15,nlMine:false,amKind:'all',techs:[],classes:[],sizes:[],amShow:'need',amAll:false,amSort:'value',shipBp:'have',modBp:'have',amBp:'all',broker:1.5,tax:3.6,sort:'profit',showAll:false};
 S.mk=(()=>{try{return Object.assign({},MK_DEF,JSON.parse(localStorage.getItem('cbl.make')||'{}'))}catch(e){return Object.assign({},MK_DEF)}})();
 if(S.mk.tech&&S.mk.tech!=='all'&&!S.mk.techs.length)S.mk.techs=[S.mk.tech];delete S.mk.tech;
 if(!S.mk.amV){S.mk.amV=1;S.mk.amBp='all';}   // 0.5.37 saved “I have the blueprint”, which hides nearly all ammo
@@ -1766,7 +1766,7 @@ function saveMk(){try{localStorage.setItem('cbl.make',JSON.stringify(S.mk))}catc
 /* Tech level of what a blueprint makes, for the Tech filter on What can I make:
    T3 = strategic cruisers, tactical destroyers and subsystems; T2 = invented from a T1 copy;
    Faction = navy / fleet issue and pirate-faction items (built from faction copies); everything else T1 */
-const FACTION_N=/(Navy Issue|Fleet Issue|^Caldari Navy |^Federation Navy |^Imperial Navy |^Republic Fleet |^Dread Guristas |^Domination |^True Sansha |^Dark Blood |^Shadow Serpentis |^Khanid Navy |^Ammatar Navy |^Thukker |^Syndicate |^Guristas |^Sansha |^Blood |^Serpentis |^Angel |^Arch Angel |^Guardian-Gist |^Corpus |^Pith |^Gist |^Core |^ORE |^Sisters |^Concord )/;
+const FACTION_N=/(Navy Issue|Fleet Issue|^Caldari Navy |^Federation Navy |^Imperial Navy |^Republic Fleet |^Dread Guristas |^Domination |^True Sansha |^Dark Blood |^Shadow Serpentis |^Khanid Navy |^Ammatar Navy |^Thukker |^Syndicate |^Guristas |^Sansha |^Blood |^Serpentis |^Angel |^Arch Angel |^Guardian-Gist |^Corpus |^Pith |^Gist |^Core |^ORE |^Sisters |^Concord |^CONCORD )/;
 function techOf(t){const r=R()[t];if(!r)return 't1';const g=r.group||'',ig=(S.lib.items&&S.lib.items[t]&&S.lib.items[t].group)||'';
   if(/Subsystem|Strategic cruiser|Tactical destroyer/i.test(g+' '+ig)||(r.invent&&r.invent.relic))return 't3';
   if(r.invent||/· T2$/.test(g))return 't2';
@@ -1774,7 +1774,34 @@ function techOf(t){const r=R()[t];if(!r)return 't1';const g=r.group||'',ig=(S.li
   return 't1';}
 const PIRATE_HULL=/^(Worm|Gila|Rattlesnake|Garmur|Orthrus|Barghest|Dramiel|Cynabal|Machariel|Succubus|Phantasm|Nightmare|Cruor|Ashimmu|Bhaalgorn|Daredevil|Vigilant|Vindicator|Astero|Stratios|Nestor|Whiptail|Chameleon|Komodo|Vendetta|Revenant|Molok|Vehement|Caiman|Chemosh|Azariel|Sunesis|Gnosis|Praxis|Metamorphosis|Prospect|Endurance|Pacifier|Enforcer|Marshal|Monitor|Damavik|Kikimora|Vedmak|Rodiva|Drekavac|Ikitursa|Zarmazd|Leshak|Nergal|Draugur|Zirnitra|Skybreaker|Stormbringer|Thunderchild)$/;
 const TECH_L={t1:'T1',t2:'T2',t3:'T3',faction:'Faction'};
-const techOk=t=>{const v=S.mk.techs||[];return !v.length||v.includes(techOf(t));};
+/* Ship class and size, for the finer filters on What can I make */
+const SHIP_CLASS=[['frigate','Frigate'],['destroyer','Destroyer'],['cruiser','Cruiser'],['bc','Battlecruiser'],['battleship','Battleship'],['capital','Capital'],['industrial','Industrial'],['mining','Mining'],['other','Other']];
+function shipClassOf(t){if(!isShip(t))return null;const g=(R()[t].group||'').split(' · ')[0].toLowerCase();
+  if(/mining barge|exhumer|mining frigate|expedition frigate/.test(g))return 'mining';
+  if(/hauler|freighter|blockade runner|transport|industrial|capital industrial|expedition command/.test(g))return 'industrial';
+  if(/carrier|dreadnought|force aux|titan/.test(g))return 'capital';
+  if(/battlecruiser|command ship/.test(g))return 'bc';
+  if(/battleship|marauder|black ops/.test(g))return 'battleship';
+  if(/destroyer|interdictor$/.test(g))return 'destroyer';
+  if(/cruiser|recon|logistics$/.test(g))return 'cruiser';
+  if(/frigate|interceptor|covert ops|bomber|corvette/.test(g))return 'frigate';
+  return 'other';}
+const SIZES=[['S','S / Small'],['M','M / Medium'],['L','L / Large'],['XL','XL / X-Large'],['CAP','Capital']];
+function sizeOf(t){const n=(R()[t]&&R()[t].name)||'',g=(item(t).group||'')+' '+((R()[t]&&R()[t].group)||'');
+  let m=n.match(/ (S|M|L|XL)$/);if(m)return m[1];
+  if(/^(Micro|Small) /.test(n))return 'S';if(/^Medium /.test(n))return 'M';if(/^Large /.test(n))return 'L';if(/^(X-Large|Huge) /.test(n))return 'XL';if(/^Capital /.test(n))return 'CAP';
+  if(/XL (Cruise Missile|Torpedo)/i.test(g+' '+n))return 'XL';
+  if(/Light Missile|Rocket|Defender/i.test(g+' '+n))return 'S';
+  if(/Heavy Assault Missile|Heavy Missile/i.test(g+' '+n))return 'M';
+  if(/Cruise Missile|Torpedo/i.test(g+' '+n))return 'L';
+  m=n.match(/^Cap Booster (\d+)/);if(m){const c=+m[1];return c<=100?'S':c<=400?'M':c<=800?'L':'XL';}
+  return null;}
+const techOk=t=>{const v=S.mk.techs||[],c=S.mk.classes||[],z=S.mk.sizes||[];
+  if(v.length&&!v.includes(techOf(t)))return false;
+  const sub=S.mk.sub||'sells';   // ship class doesn't apply on Modules / Ammo, size doesn't on Ships
+  if(c.length&&sub!=='mods'&&sub!=='ammo'&&!c.includes(shipClassOf(t)))return false;
+  if(z.length&&sub!=='ships'&&!z.includes(sizeOf(t)))return false;
+  return true;};
 const techChip=t=>{const v=techOf(t);return `<span class="chip tech-${v}" title="Tech level">${TECH_L[v]}</span>`;};
 function canMake(){
   const k=S.mk,out=[];
@@ -2134,6 +2161,8 @@ function makeView(){
     <div class="controls">
       ${R2?`<label class="field">Sort by${sel('mk-sort','sort',[['profit','Total profit'],['perRun','Profit per run'],['margin','Margin'],['runs','Most units'],['demand','Local demand']])}</label>`:''}
       <div class="field" title="Pick one or more tech levels; none picked shows everything. Applies to every tab here.">Tech<div class="seg tech-seg" role="group" aria-label="Tech level">${Object.entries(TECH_L).map(([v,l])=>`<button type="button" data-act="mk-tech" data-v="${v}" aria-pressed="${(k.techs||[]).includes(v)}">${l}</button>`).join('')}<button type="button" data-act="mk-tech" data-v="" aria-pressed="${!(k.techs||[]).length}" title="Show every tech level">All</button></div></div>
+      ${sub!=='mods'&&sub!=='ammo'?`<div class="field" title="Only ships of these classes (hides everything that isn’t a ship). Applies to every tab that lists ships.">Ship class<div class="seg tech-seg" role="group" aria-label="Ship class">${SHIP_CLASS.map(([v,l])=>`<button type="button" data-act="mk-f" data-f="classes" data-v="${v}" aria-pressed="${(k.classes||[]).includes(v)}">${l}</button>`).join('')}<button type="button" data-act="mk-f" data-f="classes" data-v="" aria-pressed="${!(k.classes||[]).length}">All</button></div></div>`:''}
+      ${sub!=='ships'?`<div class="field" title="Only items of these sizes: ammo and charges S / M / L / XL, modules Small / Medium / Large / X-Large / Capital. Hides items with no size.">Size<div class="seg tech-seg" role="group" aria-label="Size">${SIZES.map(([v,l])=>`<button type="button" data-act="mk-f" data-f="sizes" data-v="${v}" aria-pressed="${(k.sizes||[]).includes(v)}">${l}</button>`).join('')}<button type="button" data-act="mk-f" data-f="sizes" data-v="" aria-pressed="${!(k.sizes||[]).length}">All</button></div></div>`:''}
       ${R2?'':`<label class="row ready-only" style="align-self:end" title="Only things your hangar already has the materials for. Applies to every tab here."><input type="checkbox" data-mk="onlyReady" ${k.onlyReady?'checked':''}> Only ones ready to start</label>`}
       <label class="field">Value inputs at${sel('mk-basis','basis',[['sell','Jita sell'],['buy','Jita buy']])}</label>
       ${R2?`<label class="field">Sell at${sel('mk-at','sellAt',[['jita','Jita prices'],['jita15','Jita +15%'],['hy','HY-RWO prices'],['ualx','UALX-3 prices']])}</label>
@@ -2357,6 +2386,7 @@ app.addEventListener('click',async e=>{
       await S.dl.save({filename:'EVE-Sync.zip',data:new Blob([u],{type:'application/zip'})});toast('Saved. Unzip it and see README.txt.');}
     catch(err){if(!err||err.code!=='declined')toast('Couldn’t save the file here.');}}
   else if(act==='am-all'){S.mk.amBp='all';S.mk.onlyReady=false;saveMk();render();}
+  else if(act==='mk-f'){const f=b.dataset.f,v=b.dataset.v,cur=new Set(S.mk[f]||[]);if(!v)cur.clear();else if(cur.has(v))cur.delete(v);else cur.add(v);S.mk[f]=[...cur];saveMk();render();}
   else if(act==='mk-tech'){const v=b.dataset.v,cur=new Set(S.mk.techs||[]);if(!v)cur.clear();else if(cur.has(v))cur.delete(v);else cur.add(v);S.mk.techs=[...cur];saveMk();render();}
   else if(act==='mk-sub'){S.mk.sub=b.dataset.k;saveMk();render();}
   else if(act==='mk-start'){await openProduct(b.dataset.t,+b.dataset.q||1);if(isDraft(S.cur))await updProject({qty:Math.max(1,+b.dataset.q||1)});S.tab='steps';render();}
