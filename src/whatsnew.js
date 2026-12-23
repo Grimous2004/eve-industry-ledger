@@ -5,6 +5,9 @@
 (function () {
   'use strict';
   const NOTES = [
+    { v: '0.5.46', items: [
+      '<b>Search fix:</b> typing “cap” or “Cap Booster” in the Project box now finds Cap Booster charges. The “cap” shorthand used to only find Capital items.',
+    ] },
     { v: '0.5.45', items: [
       '<b>Ship class and size filters on What can I make.</b> Next to Tech you can now pick ship classes (Frigate, Destroyer, Cruiser, Battlecruiser, Battleship, Capital, Industrial, Mining) and sizes (S, M, L, XL, Capital) for ammo, charges and modules. Pick several at once; <b>All</b> clears them. They stack with Tech and <b>Only ones ready to start</b>.',
     ] },

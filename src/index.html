@@ -716,17 +716,19 @@ let BPIDX=null,BPIDX_SRC=null;
 function bpIndex(){if(BPIDX_SRC!==S.lib.recipes){BPIDX_SRC=S.lib.recipes;
   BPIDX=Object.values(R()).map(r=>({t:r.typeId,r,cat:catOf(r.group),name:norm(r.name),hay:norm(r.name+' '+(r.group||'')),mats:r.materials.map(m=>norm(nameOf(m.t)))}));}
   return BPIDX;}
-const tokens=q=>norm(q).split(' ').filter(Boolean).map(t=>ALIAS[t]||t);
+/* a shorthand matches either way: "cap" finds Cap Booster as well as Capital ships, "frig" finds Frigate */
+const tokens=q=>norm(q).split(' ').filter(Boolean).map(t=>ALIAS[t]?t+'|'+ALIAS[t]:t);
+const tokIn=(h,t)=>t.split('|').some(x=>h.includes(x));
 function scoreName(e,toks,raw){
   if(!toks.length)return 1;
-  if(!toks.every(t=>e.hay.includes(t)))return 0;
+  if(!toks.every(t=>tokIn(e.hay,t)))return 0;
   const r=norm(raw);
   if(e.name===r)return 100;
   if(e.name.startsWith(r))return 80;
-  if(toks.every(t=>e.name.includes(t)))return (' '+e.name).includes(' '+toks[0])?60:40;
+  if(toks.every(t=>tokIn(e.name,t)))return toks[0].split('|').some(x=>(' '+e.name).includes(' '+x))?60:40;
   return 20;}
 function hl(text,toks){let out=esc(text);
-  toks.filter(t=>t.length>1).sort((a,b)=>b.length-a.length).forEach(t=>{
+  toks.flatMap(t=>t.split('|')).filter(t=>t.length>1).sort((a,b)=>b.length-a.length).forEach(t=>{
     out=out.replace(new RegExp('('+t.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+')','ig'),'<mark>$1</mark>');});
   return out;}
 let finderItems=[];
@@ -735,7 +737,7 @@ function finderSearch(c){
   const hits=pool.map(e=>({e,s:scoreName(e,toks,raw)})).filter(x=>x.s>0).sort((a,b)=>b.s-a.s||a.e.r.name.localeCompare(b.e.r.name)).map(x=>x.e);
   let uses=[];
   if(toks.length&&norm(raw).length>2){const seen=new Set(hits.map(e=>e.t));
-    uses=pool.filter(e=>!seen.has(e.t)&&e.mats.some(m=>toks.every(t=>m.includes(t)))).sort((a,b)=>a.r.name.localeCompare(b.r.name));}
+    uses=pool.filter(e=>!seen.has(e.t)&&e.mats.some(m=>toks.every(t=>tokIn(m,t)))).sort((a,b)=>a.r.name.localeCompare(b.r.name));}
   return {toks,hits,uses};}
 function finderList(){
   const F=S.F;let {toks,hits,uses}=finderSearch(F.cat),note='';
@@ -751,7 +753,7 @@ function finderList(){
       html+=Object.keys(g).map(k=>`<div class="gh">${esc(k)}</div>`+g[k].sort((a,b)=>a.r.name.localeCompare(b.r.name)).map(e=>row(e)).join('')).join('');}
   }
   /* Saved projects matching the search (a ship can have several), below the items so Enter starts a new look */
-  {const fp=Object.entries(S.projects).filter(([i,p])=>!isDraft(i)&&toks.length&&toks.every(x=>norm(projName(p)+' '+nameOf(p.product)+(p.fitOnly?' fit':'')).includes(x)));
+  {const fp=Object.entries(S.projects).filter(([i,p])=>!isDraft(i)&&toks.length&&toks.every(x=>tokIn(norm(projName(p)+' '+nameOf(p.product)+(p.fitOnly?' fit':'')),x)));
     if(fp.length)html+=`<div class="gh">Your projects</div>`+fp.map(([i,p])=>{const k=finderItems.length;finderItems.push({proj:i});
       return `<div class="opt2${k===F.act?' act':''}" role="option" id="bpo${k}" data-k="${k}" aria-selected="${k===F.act}"><span class="nm">${esc(projName(p))}${p.fitOnly?' <span class="chip">fit only</span>':' <span class="chip">project</span>'} <span class="muted">· ${fmt(+p.qty||1)} ${p.fitOnly?'ship'+((+p.qty||1)>1?'s':'')+' to fit':'to build'}</span></span><span class="px"></span></div>`;}).join('');}
   if(uses.length)html+=`<div class="gh">Uses “${esc(F.q.trim())}”</div>`+uses.slice(0,40).map(e=>row(e,` <span class="muted">· ${esc(e.r.group||'')}</span>`)).join('');
