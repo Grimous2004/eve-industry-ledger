@@ -77,7 +77,19 @@ def names(ids):
 
 def main():
     prices = json.load(open(sys.argv[1], encoding='utf-8'))
-    ids = sorted(prices.get('jita', {}), key=int)
+    ids = set(prices.get('jita', {}))
+    # plus everything with orders in The Forge, so market-only gear (faction, deadspace, implants) is covered too
+    page, pages = 1, 1
+    while page <= pages:
+        try:
+            req = urllib.request.Request(ESI + '/markets/10000002/types/?page=%d' % page, headers={'User-Agent': UA})
+            with urllib.request.urlopen(req, timeout=60) as r:
+                pages = int(r.headers.get('X-Pages') or 1)
+                ids.update(str(t) for t in json.load(r))
+        except Exception as e:
+            print('types page', page, 'failed:', e, file=sys.stderr)
+        page += 1
+    ids = sorted(ids, key=int)
     cut = (dt.date.today() - dt.timedelta(days=DAYS)).isoformat()
     out, failed = {}, 0
     with cf.ThreadPoolExecutor(max_workers=8) as ex:
