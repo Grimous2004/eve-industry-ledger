@@ -5,7 +5,7 @@
 (function () {
   'use strict';
   const NOTES = [
-    { v: '0.5.56', items: [
+    { v: '0.5.57', items: [
       '<b>Suggest to sell finds more ammo.</b> “Popular in Jita” now has its own threshold on each tab; Ammo &amp; charges starts at 2m ISK a day, since cheap T1 ammo never reached the old 100m. Change it in the box on any tab.',
       '<b>Include items already stocked here</b> box: also lists what other people already keep in stock, marked Stocked, so you can see everything for a filter.',
       'Missile launchers, missile implants and missile skills no longer show up under Ammo &amp; charges.',
