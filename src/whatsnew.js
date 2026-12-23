@@ -5,6 +5,9 @@
 (function () {
   'use strict';
   const NOTES = [
+    { v: '0.5.52', items: [
+      '<b>Building</b> column on Market stock and Suggest to sell: which character is making each item right now, how many, when it’s done, with the same progress bar as the build planner (or “Not building”).',
+    ] },
     { v: '0.5.51', items: [
       '<b>Show only</b> buttons on Market stock: Ammo, Charges, Modules, Small / Medium / Large / Capital rigs, Drones, Frigates, Destroyers, Cruisers, Battlecruisers, Battleships, Capitals, Industrials, Mining ships or Other. Pick one or several; they filter both your stock and Suggest to sell.',
     ] },
