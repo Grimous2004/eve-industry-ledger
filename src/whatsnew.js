@@ -5,6 +5,11 @@
 (function () {
   'use strict';
   const NOTES = [
+    { v: '0.5.56', items: [
+      '<b>Suggest to sell finds more ammo.</b> “Popular in Jita” now has its own threshold on each tab; Ammo &amp; charges starts at 2m ISK a day, since cheap T1 ammo never reached the old 100m. Change it in the box on any tab.',
+      '<b>Include items already stocked here</b> box: also lists what other people already keep in stock, marked Stocked, so you can see everything for a filter.',
+      'Missile launchers, missile implants and missile skills no longer show up under Ammo &amp; charges.',
+    ] },
     { v: '0.5.55', items: [
       '<b>Market stock has tabs:</b> All, Ammo &amp; charges, Modules, Rigs, Drones, Ships and Other, each with a count. Every tab has its own filters: Tech (T1, T2, T3, Faction), plus Kind and Size for ammo, Size for modules and rigs, and Class (Frigate, Cruiser, Battleship…) for ships. They filter both your stock and Suggest to sell.',
     ] },
