@@ -5,8 +5,8 @@
 (function () {
   'use strict';
   const NOTES = [
-    { v: '0.5.50', items: [
-      '<b>Show only</b> buttons on Market stock: Ammo, Charges, Modules, Drones, Frigates, Destroyers, Cruisers, Battlecruisers, Battleships, Capitals, Industrials, Mining ships or Other. Pick one or several; they filter both your stock and Suggest to sell.',
+    { v: '0.5.51', items: [
+      '<b>Show only</b> buttons on Market stock: Ammo, Charges, Modules, Small / Medium / Large / Capital rigs, Drones, Frigates, Destroyers, Cruisers, Battlecruisers, Battleships, Capitals, Industrials, Mining ships or Other. Pick one or several; they filter both your stock and Suggest to sell.',
     ] },
     { v: '0.5.49', items: [
       '<b>Suggest to sell now uses Jita.</b> Finished items that sell well in Jita but nobody sells here show up as <b>Popular in Jita</b>. Their expected sales here are scaled from Jita automatically, by comparing items that sell in both places (separately for ships, ammo and modules), or by a percentage you pick.',

@@ -1917,11 +1917,12 @@ function picksRows(){const P=S.picks;if(!P)return null;const ids=Object.keys(P.l
    estimates from the whole market's sales and your share of what's listed. */
 /* What kind of thing an item is, for the category buttons on Market stock: ammo, charges, drones, modules,
    a ship class, or other. Works for market-only items too, from their item group. */
-const OS_CATS=[['ammo','Ammo'],['charge','Charges'],['module','Modules'],['drone','Drones'],['frigate','Frigates'],['destroyer','Destroyers'],['cruiser','Cruisers'],['bc','Battlecruisers'],['battleship','Battleships'],['capital','Capitals'],['industrial','Industrials'],['mining','Mining ships'],['other','Other']];
+const OS_CATS=[['ammo','Ammo'],['charge','Charges'],['module','Modules'],['rigS','Small rigs'],['rigM','Medium rigs'],['rigL','Large rigs'],['rigC','Capital rigs'],['drone','Drones'],['frigate','Frigates'],['destroyer','Destroyers'],['cruiser','Cruisers'],['bc','Battlecruisers'],['battleship','Battleships'],['capital','Capitals'],['industrial','Industrials'],['mining','Mining ships'],['other','Other']];
 function kindOf(t){const r=R()[t],ig=item(t).group||'',rg=(r&&r.group)||'';
   if(r&&isShip(t))return shipClassOf(t)==='other'?'other':shipClassOf(t);
   const a=r?ammoKind(t):(AMMO_G.test(ig)?'ammo':CHARGE_G.test(ig)?'charge':null);if(a)return a;
-  if(/Drone|Fighter/i.test(ig+' '+rg))return 'drone';
+  if(/Drone|Fighter/i.test(ig+' '+rg)&&!/^Rig/i.test(rg)&&!/Rig /i.test(ig))return 'drone';
+  if(/^Rig/i.test(rg)||/^Rig |Rig$/i.test(ig)){const n=nameOf(t);return /^Small /.test(n)?'rigS':/^Medium /.test(n)?'rigM':/^Large /.test(n)?'rigL':/^(Capital|X-Large) /.test(n)?'rigC':'other';}
   if((r&&isModule(t))||/^Module|Rig|Subsystem|Modules \(market only\)/i.test(rg||ig))return 'module';
   if(!r&&SHIP_G.test(ig)){const g=ig.toLowerCase();return /battlecruiser|command ship/.test(g)?'bc':/battleship|marauder|black ops/.test(g)?'battleship':/destroyer|interdictor/.test(g)?'destroyer':/cruiser|recon|logistics/.test(g)?'cruiser':/carrier|dreadnought|titan|force aux/.test(g)?'capital':/barge|exhumer/.test(g)?'mining':/hauler|freighter|transport|industrial/.test(g)?'industrial':'frigate';}
   return 'other';}
