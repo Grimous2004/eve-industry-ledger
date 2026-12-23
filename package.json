@@ -1,7 +1,7 @@
 {
   "name": "eve-industry-ledger",
   "private": true,
-  "version": "0.5.57",
+  "version": "0.5.58",
   "scripts": {
     "tauri": "tauri"
   },

@@ -5,6 +5,11 @@
 (function () {
   'use strict';
   const NOTES = [
+    { v: '0.5.58', items: [
+      '<b>See every item’s local stock.</b> Set <b>Show</b> to <b>Everything</b> under Suggest to sell and it becomes <b>Local market</b>: every item of the tab and filters you picked (for example all T1 small ammo), each marked Out of stock, Running low, Not sold here or Stocked, with what’s listed, how fast it sells, days of stock, what you list and how many to make.',
+      '<b>Sales speed:</b> uses this market’s own sales whenever there’s any record of the item here, and only projects from Jita (marked Jita est.) when there’s none.',
+      'Hybrid charges, light missiles and other ammo whose blueprint only says “Charge” now show up under Ammo &amp; charges (here and on What can I make).',
+    ] },
     { v: '0.5.57', items: [
       '<b>Suggest to sell finds more ammo.</b> “Popular in Jita” now has its own threshold on each tab; Ammo &amp; charges starts at 2m ISK a day, since cheap T1 ammo never reached the old 100m. Change it in the box on any tab.',
       '<b>Include items already stocked here</b> box: also lists what other people already keep in stock, marked Stocked, so you can see everything for a filter.',
