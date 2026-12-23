@@ -1,0 +1,33 @@
+# Once a day: how much of each item trades in The Forge (Jita), published as volume.json on the "prices" release.
+# The app's "Suggest to sell" uses it to spot popular items nobody sells at your local market.
+name: Shared trade volumes
+
+on:
+  schedule:
+    - cron: '23 11 * * *'
+  workflow_dispatch:
+  push:
+    branches: [main, test]
+    paths: ['scripts/fetch_volume.py', '.github/workflows/volume.yml']
+
+permissions:
+  contents: write
+
+concurrency:
+  group: volume
+  cancel-in-progress: false
+
+jobs:
+  volume:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - name: Get the item list
+        run: curl -sSL -o prices.json https://github.com/${{ github.repository }}/releases/download/prices/prices.json
+      - name: Fetch trade volumes
+        run: python3 scripts/fetch_volume.py prices.json volume.json
+      - name: Publish volume.json
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload prices volume.json --clobber
