@@ -5,6 +5,9 @@
 (function () {
   'use strict';
   const NOTES = [
+    { v: '0.5.49', items: [
+      '<b>Suggest to sell now uses Jita.</b> Finished items that sell well in Jita but nobody sells here show up as <b>Popular in Jita</b>. Their expected sales here are scaled from Jita automatically, by comparing items that sell in both places (separately for ships, ammo and modules), or by a percentage you pick.',
+    ] },
     { v: '0.5.48', items: [
       '<b>Suggest to sell</b> on the Market stock page: things people buy at HY-RWO or fly in your saved fits, where the market is out of stock, under a week of stock, or nobody sells them, with build cost, profit, whether you have the blueprint and a <b>Plan</b> button.',
       '<b>⇅ Market stock</b> in the menu: your sell orders at HY-RWO (or UALX-3) with how fast each sells, how many days your stock lasts, whether someone undercut you, and how many to make to stay stocked, with a <b>Plan</b> button. Items you sold there recently but have no order up for show as <b>Sold out</b>.',
