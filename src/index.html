@@ -112,6 +112,7 @@ tr.pricier>td:first-child{box-shadow:inset 3px 0 0 var(--warn)}
 /* tables fit the box on wide windows: no forced minimum width, headers wrap, a little less padding */
 @media (min-width:1200px){.tbl>table{min-width:0!important}.tbl th{white-space:normal}.tbl th,.tbl td{padding:6px 8px}.tbl td .acts{flex-wrap:wrap!important}.tbl td.isk .muted{display:block}.tbl td:not(:first-child){max-width:220px;overflow-wrap:anywhere}.stage .tbl td:first-child{min-width:170px!important}.tbl .pill{white-space:normal}}
 .ready-only{font-size:14px;font-weight:600;padding:8px 12px;border:1px solid var(--line);border-radius:8px;gap:8px}.ready-only:has(input:checked){border-color:var(--accent);color:var(--accent)}
+.tabs .tab-n{font:600 11px var(--mono);opacity:.75;margin-left:4px}
 .chip.tech-t1{opacity:.75}.chip.tech-t2{color:#6fb6ff;border-color:#6fb6ff}.chip.tech-t3{color:#c58bff;border-color:#c58bff}.chip.tech-faction{color:#e8b84a;border-color:#e8b84a}
 .cw-s{width:110px}.cw-m{width:180px}.cw-l{width:240px}.cw-xl{width:290px}
 .stage .name+div{max-width:340px}
@@ -1763,7 +1764,7 @@ function buyAtCell(p,r){const b=r.bs||buySrc(p,r.t,r.need),j=price(r.t,p.basis||
   return `${seg}<div>${tag}</div><div class="muted" style="font-size:11px;margin-top:2px">${note}</div>`;}
 
 /* ---------- What can I make ---------- */
-const MK_DEF={mfg:1,rx:0,basis:'sell',sellAs:'list',sellAt:'jita',hySort:'day',hyAll:false,nlAll:false,nlSort:'contracts',nlMark:15,nlMine:false,amKind:'all',osCats:[],sgSrc:'all',sgBp:'all',sgShare:'auto',sgMinJ:100,osMkt:'hy',osTarget:14,osWarn:5,osShow:'all',techs:[],classes:[],sizes:[],amShow:'need',amAll:false,amSort:'value',shipBp:'have',modBp:'have',amBp:'all',broker:1.5,tax:3.6,sort:'profit',showAll:false};
+const MK_DEF={mfg:1,rx:0,basis:'sell',sellAs:'list',sellAt:'jita',hySort:'day',hyAll:false,nlAll:false,nlSort:'contracts',nlMark:15,nlMine:false,amKind:'all',osTab:'all',osF:{},sgSrc:'all',sgBp:'all',sgShare:'auto',sgMinJ:100,osMkt:'hy',osTarget:14,osWarn:5,osShow:'all',techs:[],classes:[],sizes:[],amShow:'need',amAll:false,amSort:'value',shipBp:'have',modBp:'have',amBp:'all',broker:1.5,tax:3.6,sort:'profit',showAll:false};
 S.mk=(()=>{try{return Object.assign({},MK_DEF,JSON.parse(localStorage.getItem('cbl.make')||'{}'))}catch(e){return Object.assign({},MK_DEF)}})();
 if(S.mk.tech&&S.mk.tech!=='all'&&!S.mk.techs.length)S.mk.techs=[S.mk.tech];delete S.mk.tech;
 if(!S.mk.amV){S.mk.amV=1;S.mk.amBp='all';}   // 0.5.37 saved “I have the blueprint”, which hides nearly all ammo
@@ -1772,7 +1773,8 @@ function saveMk(){try{localStorage.setItem('cbl.make',JSON.stringify(S.mk))}catc
    T3 = strategic cruisers, tactical destroyers and subsystems; T2 = invented from a T1 copy;
    Faction = navy / fleet issue and pirate-faction items (built from faction copies); everything else T1 */
 const FACTION_N=/(Navy Issue|Fleet Issue|^Caldari Navy |^Federation Navy |^Imperial Navy |^Republic Fleet |^Dread Guristas |^Domination |^True Sansha |^Dark Blood |^Shadow Serpentis |^Khanid Navy |^Ammatar Navy |^Thukker |^Syndicate |^Guristas |^Sansha |^Blood |^Serpentis |^Angel |^Arch Angel |^Guardian-Gist |^Corpus |^Pith |^Gist |^Core |^ORE |^Sisters |^Concord |^CONCORD )/;
-function techOf(t){const r=R()[t];if(!r)return 't1';const g=r.group||'',ig=(S.lib.items&&S.lib.items[t]&&S.lib.items[t].group)||'';
+const DEADSPACE_N=/^(A-Type|B-Type|C-Type|X-Type|Gist|Gistii|Gistum|Gistatis|Pith|Pithi|Pithum|Pithatis|Corpus|Corpii|Corpum|Corpatis|Core|Coreli|Corelum|Corelatis|Centii|Centum|Centus|Centatis|Mordu's|Sansha's|Imperial Navy|Federation Navy|Republic Fleet|Caldari Navy|Ammatar Navy|Khanid Navy|Dread Guristas|Domination|True Sansha|Dark Blood|Shadow Serpentis|Syndicate|Thukker|Sisters|ORE|CONCORD|Guristas|Blood|Serpentis|Angel|Arch Angel|Shadow|Dark|True|Dread|Unit|Hardwiring|Genolution|Ascendancy|Asklepian|High-grade|Mid-grade|Low-grade)\b/;
+function techOf(t){const r=R()[t];if(!r){const n=nameOf(t);return / II$/.test(n)?'t2':DEADSPACE_N.test(n)||/Navy|Fleet Issue/.test(n)?'faction':'t1';}const g=r.group||'',ig=(S.lib.items&&S.lib.items[t]&&S.lib.items[t].group)||'';
   if(/Subsystem|Strategic cruiser|Tactical destroyer/i.test(g+' '+ig)||(r.invent&&r.invent.relic))return 't3';
   if(r.invent||/· T2$/.test(g))return 't2';
   if(FACTION_N.test(r.name||'')||PIRATE_HULL.test(r.name||''))return 'faction';
@@ -1792,7 +1794,7 @@ function shipClassOf(t){if(!isShip(t))return null;const g=(R()[t].group||'').spl
   if(/frigate|interceptor|covert ops|bomber|corvette/.test(g))return 'frigate';
   return 'other';}
 const SIZES=[['S','S / Small'],['M','M / Medium'],['L','L / Large'],['XL','XL / X-Large'],['CAP','Capital']];
-function sizeOf(t){const n=(R()[t]&&R()[t].name)||'',g=(item(t).group||'')+' '+((R()[t]&&R()[t].group)||'');
+function sizeOf(t){const n=nameOf(t),vm=(S.vol&&S.vol.meta&&S.vol.meta[t])||[],g=(item(t).group||vm[1]||'')+' '+((R()[t]&&R()[t].group)||'');
   let m=n.match(/ (S|M|L|XL)$/);if(m)return m[1];
   if(/^(Micro|Small) /.test(n))return 'S';if(/^Medium /.test(n))return 'M';if(/^Large /.test(n))return 'L';if(/^(X-Large|Huge) /.test(n))return 'XL';if(/^Capital /.test(n))return 'CAP';
   if(/XL (Cruise Missile|Torpedo)/i.test(g+' '+n))return 'XL';
@@ -1920,7 +1922,8 @@ function picksRows(){const P=S.picks;if(!P)return null;const ids=Object.keys(P.l
    estimates from the whole market's sales and your share of what's listed. */
 /* What kind of thing an item is, for the category buttons on Market stock: ammo, charges, drones, modules,
    a ship class, or other. Works for market-only items too, from their item group. */
-const OS_CATS=[['ammo','Ammo'],['charge','Charges'],['module','Modules'],['rigS','Small rigs'],['rigM','Medium rigs'],['rigL','Large rigs'],['rigC','Capital rigs'],['drone','Drones'],['frigate','Frigates'],['destroyer','Destroyers'],['cruiser','Cruisers'],['bc','Battlecruisers'],['battleship','Battleships'],['capital','Capitals'],['industrial','Industrials'],['mining','Mining ships'],['other','Other']];
+/* What kind of thing an item is: ammo, charges, drones, modules, a rig size, a ship class, or other.
+   Works for market-only items too, from their item group. */
 function kindOf(t){const r=R()[t],vm=(S.vol&&S.vol.meta&&S.vol.meta[t])||[],ig=item(t).group||vm[1]||'',rg=(r&&r.group)||'',cat=vm[2]||'';
   if(!r&&!item(t).group&&cat){if(cat==='Ship'){} else if(cat==='Charge')return CHARGE_G.test(ig)?'charge':'ammo';else if(cat==='Drone'||cat==='Fighter')return 'drone';else if(cat==='Module')return /^Rig /.test(ig)?(/^Small /.test(nameOf(t))?'rigS':/^Medium /.test(nameOf(t))?'rigM':/^Large /.test(nameOf(t))?'rigL':'rigC'):'module';else return 'other';}
   if(r&&isShip(t))return shipClassOf(t)==='other'?'other':shipClassOf(t);
@@ -1935,19 +1938,36 @@ function buildingCell(t){const js=jobsOf(t).filter(j=>j.act===1||j.act===11||j.a
   if(!js.length)return '<span class="muted" style="font-size:12px">Not building</span>';
   return `<div style="font-size:12px;line-height:1.45;min-width:130px">${js.map(j=>{const fin=j.status==='ready'||Date.parse(j.end)<=Date.now();
     return `<div><b>${esc(j.char||'You')}</b> <span class="${fin?'s-done':'muted'}">· ${fmt(+j.units||+j.runs||0)} ${fin?'ready to deliver':'done '+esc(dayFmt(Date.parse(j.end)))}</span></div>`+jobBar(j);}).join('')}</div>`;}
-const osCatOk=t=>{const c=S.mk.osCats||[];return !c.length||c.includes(kindOf(t));};
-const osCatBar=()=>{const c=S.mk.osCats||[];return `<div class="field" style="flex-basis:100%" title="Show only these kinds of items in both lists below. Pick several, or All.">Show only<div class="seg tech-seg" role="group" aria-label="Item kinds" style="flex-wrap:wrap">${OS_CATS.map(([v,l])=>`<button type="button" data-act="mk-f" data-f="osCats" data-v="${v}" aria-pressed="${c.includes(v)}">${l}</button>`).join('')}<button type="button" data-act="mk-f" data-f="osCats" data-v="" aria-pressed="${!c.length}">All</button></div></div>`;};
+/* Market stock is split into tabs by kind of item, each with the filters that make sense for it */
+const OS_TABS=[['all','All'],['ammo','Ammo & charges'],['module','Modules'],['rig','Rigs'],['drone','Drones'],['ship','Ships'],['other','Other']];
+const osTabOf=t=>{const k=kindOf(t);return k==='ammo'||k==='charge'?'ammo':k==='module'?'module':/^rig/.test(k)?'rig':k==='drone'?'drone':k==='other'?'other':'ship';};
+const OS_TECH=[['t1','T1'],['t2','T2'],['t3','T3'],['faction','Faction']];
+const OS_SUB={all:[['tech','Tech',OS_TECH]],
+  ammo:[['kind','Kind',[['ammo','Ammo'],['charge','Charges']]],['tech','Tech',OS_TECH.filter(x=>x[0]!=='t3')],['size','Size',[['S','S'],['M','M'],['L','L'],['XL','XL']]]],
+  module:[['tech','Tech',OS_TECH.filter(x=>x[0]!=='t3')],['size','Size',[['S','Small'],['M','Medium'],['L','Large'],['XL','X-Large'],['CAP','Capital']]]],
+  rig:[['tech','Tech',[['t1','T1'],['t2','T2']]],['rsize','Size',[['rigS','Small'],['rigM','Medium'],['rigL','Large'],['rigC','Capital']]]],
+  drone:[['tech','Tech',OS_TECH.filter(x=>x[0]!=='t3')]],
+  ship:[['tech','Tech',OS_TECH],['cls','Class',SHIP_CLASS.filter(c=>c[0]!=='other')]],
+  other:[['tech','Tech',OS_TECH]]};
+const osVal={tech:t=>techOf(t),size:t=>sizeOf(t),kind:t=>kindOf(t),rsize:t=>kindOf(t),cls:t=>kindOf(t)};
+const osTab=()=>OS_TABS.some(x=>x[0]===S.mk.osTab)?S.mk.osTab:'all';
+const osF=()=>((S.mk.osF||{})[osTab()])||{};
+const osPass=t=>{const tab=osTab();if(tab!=='all'&&osTabOf(t)!==tab)return false;for(const [key,vals] of Object.entries(osF()))if(vals&&vals.length&&!vals.includes(osVal[key](t)))return false;return true;};
+const osTabsBar=counts=>`<div class="tabs" role="tablist" style="margin-top:4px">${OS_TABS.map(([v,l])=>`<button role="tab" data-act="os-tab" data-k="${v}" aria-selected="${osTab()===v}">${l}${counts&&counts[v]!=null?` <span class="tab-n">${fmt(counts[v])}</span>`:''}</button>`).join('')}</div>`;
+const osSubBar=()=>{const f=osF();return OS_SUB[osTab()].map(([key,label,opts])=>`<div class="field" title="Pick one or more; All clears them">${label}<div class="seg tech-seg" role="group" aria-label="${label}">${opts.map(([v,l])=>`<button type="button" data-act="os-f" data-f="${key}" data-v="${v}" aria-pressed="${(f[key]||[]).includes(v)}">${l}</button>`).join('')}<button type="button" data-act="os-f" data-f="${key}" data-v="" aria-pressed="${!(f[key]||[]).length}">All</button></div></div>`).join('');};
 function ordersView(){const k=S.mk,O=S.orders,U3=k.osMkt==='ualx',M=U3?S.marketU:S.market,MK=U3?mktOfU:mktOf;
   const hub=(M&&M.name)||(U3?'UALX-3':'HY-RWO'),loc=M&&String(M.loc);
   const sel=(id,key,opts)=>`<select id="${id}" data-mk="${key}">${opts.map(([a,l])=>`<option value="${a}" ${String(k[key])===a?'selected':''}>${l}</option>`).join('')}</select>`;
-  const head=`<div class="card"><div class="controls">
+  let counts=null;const head0=()=>`<div class="card"><div class="controls">
       <label class="field">Market${sel('os-mkt','osMkt',[['hy','HY-RWO'],['ualx','UALX-3']])}</label>
       <label class="field" title="How many days of sales to keep listed">Keep in stock for<span class="row" style="gap:4px"><input type="number" min="1" step="1" value="${k.osTarget}" data-mk="osTarget" style="width:70px"> days</span></label>
       <label class="field" title="Flag an item when what you have listed lasts less than this">Restock when under<span class="row" style="gap:4px"><input type="number" min="1" step="1" value="${k.osWarn}" data-mk="osWarn" style="width:70px"> days</span></label>
-      <label class="field">Show${sel('os-show','osShow',[['all','Everything'],['need','Needs restocking'],['under','Undercut']])}</label>${osCatBar()}</div>
+      <label class="field">Show${sel('os-show','osShow',[['all','Everything'],['need','Needs restocking'],['under','Undercut']])}</label></div>
+    <div class="controls" style="margin-top:10px">${osSubBar()}</div>
     <p class="note" style="margin:8px 0 0">Your sell orders at ${esc(hub)}, how fast each one sells and when to make more. <b>Make</b> covers ${k.osTarget} days of sales minus what’s listed, in your hangar and being built. Refreshed with Sync.</p></div>`;
-  if(!loc)return head+`<div class="empty" style="padding:16px">Pick the ${U3?'UALX-3':'HY-RWO'} market under <b>Markets</b> in the menu first.</div>`;
-  if(!O)return head+`<div class="empty" style="padding:16px"><h2>No market orders read yet</h2><p>Click <b>Sync</b> in the menu. If it says a character needs permission, use <b>⚠ Update permissions</b> in the bottom bar to let the app read market orders.</p></div>`+suggestSection(loc,hub,MK,new Set());
+  const head=()=>osTabsBar(counts)+head0();
+  if(!loc)return head()+`<div class="empty" style="padding:16px">Pick the ${U3?'UALX-3':'HY-RWO'} market under <b>Markets</b> in the menu first.</div>`;
+  if(!O){const sg=suggestSection(loc,hub,MK,new Set());counts=sg.counts;return head()+`<div class="empty" style="padding:16px"><h2>No market orders read yet</h2><p>Click <b>Sync</b> in the menu. If it says a character needs permission, use <b>⚠ Update permissions</b> in the bottom bar to let the app read market orders.</p></div>`+sg.html;}
   const today=Math.floor(Date.now()/864e5),win=14,sales=(O.sales||{})[loc]||{};
   const by={};for(const o of O.orders||[]){if(o.buy||o.loc!==loc)continue;const x=by[o.t]=by[o.t]||{t:o.t,r:0,n:0,p:Infinity,orders:0,chars:new Set(),isk:0,oldest:o.at};x.r+=o.r;x.n+=o.n;x.p=Math.min(x.p,o.p);x.orders++;x.chars.add(o.c);x.isk+=o.r*o.p;if(o.at<x.oldest)x.oldest=o.at;}
   for(const t of Object.keys(sales)){if(by[t])continue;const last=Math.max(...Object.keys(sales[t]).map(Number));if(today-last<=30)by[t]={t,r:0,n:0,p:null,orders:0,chars:new Set(),isk:0,gone:true};}
@@ -1960,13 +1980,14 @@ function ordersView(){const k=S.mk,O=S.orders,U3=k.osMkt==='ualx',M=U3?S.marketU
     const under=x.p!=null&&m.sMin>0&&m.sMin<x.p-0.001,st=x.gone||x.r===0?'out':left<k.osWarn?'now':left<k.osTarget?'soon':'ok';
     return Object.assign(x,{m,sold,mine,rate,est:mine==null,left,stock,make,under,st,canBuild:!!r});});
   const order={out:0,now:1,soon:2,ok:3};
-  let list=rows.filter(x=>osCatOk(x.t)&&(k.osShow==='need'?x.st!=='ok':k.osShow==='under'?x.under:true)).sort((a,b)=>order[a.st]-order[b.st]||(a.left-b.left)||(b.rate-a.rate));
+  let list=rows.filter(x=>osPass(x.t)&&(k.osShow==='need'?x.st!=='ok':k.osShow==='under'?x.under:true)).sort((a,b)=>order[a.st]-order[b.st]||(a.left-b.left)||(b.rate-a.rate));
   const iskOn=rows.reduce((a,x)=>a+x.isk,0),need=rows.filter(x=>x.st==='out'||x.st==='now').length,und=rows.filter(x=>x.under).length;
   const miss=(O.missing||[]).length?`<p class="note" style="border-left:3px solid var(--warn,#e0a040);padding-left:10px">Market orders couldn’t be read for <b>${esc(O.missing.join(', '))}</b>. Use <b>⚠ Update permissions</b> in the bottom bar to log ${O.missing.length>1?'them':'it'} in again.</p>`:'';
   const chip={out:'<span class="pill s-warn">Sold out</span>',now:'<span class="pill s-warn">Restock now</span>',soon:'<span class="pill s-run">Make more soon</span>',ok:'<span class="pill s-done">Stocked</span>'};
   const dd=v=>v===Infinity?'—':v<1?'<1':v<10?v.toFixed(1):fmt(v),sm=v=>v<10?v.toFixed(1):fmt(v);
   const ago=O.at?Math.round((Date.now()-Date.parse(O.at))/60000):null;
-  return head+miss+`<section class="stage"><header><h2>Your stock at ${esc(hub)}</h2><span class="muted">${rows.filter(x=>!x.gone).length} items listed · ${isk(iskOn)} ISK on the market · <b>${need}</b> to restock now · ${und} undercut${ago!=null?` · read ${ago<1?'just now':ago<120?ago+' min ago':Math.round(ago/60)+' h ago'}`:''}</span></header>
+  const sg=suggestSection(loc,hub,MK,new Set(Object.keys(by)));counts=sg.counts;for(const x of rows){counts.all++;counts[osTabOf(x.t)]++;}
+  return head()+miss+`<section class="stage"><header><h2>Your stock at ${esc(hub)}</h2><span class="muted">${rows.filter(x=>!x.gone).length} items listed · ${isk(iskOn)} ISK on the market · <b>${need}</b> to restock now · ${und} undercut${ago!=null?` · read ${ago<1?'just now':ago<120?ago+' min ago':Math.round(ago/60)+' h ago'}`:''}</span></header>
     ${list.length?`<div class="tbl"><table style="min-width:1000px"><thead><tr><th>Item</th><th style="text-align:left">Status</th><th style="text-align:left" title="Industry jobs making this item right now">Building</th><th title="What you have listed there now">Your listed</th><th>Your price</th><th title="Lowest sell order there, anyone's">Lowest there</th><th title="What everyone has listed there">All listed</th><th title="Units a day: from your own sales there over the last ${win} days, or (est.) from the market’s sales times your share of what’s listed">Sells / day</th><th title="How long what you have listed lasts at that pace">Days left</th><th title="In your hangars and in production">Hangar + building</th><th title="Enough for ${k.osTarget} days of sales, minus listed, hangar and building">Make</th><th></th></tr></thead><tbody>
     ${list.map(x=>`<tr><td><div class="name"><span>${esc(nameOf(x.t))}</span>${x.under?`<span class="pill s-warn" title="Someone is selling cheaper than you">Undercut · ${isk(x.m.sMin)}</span>`:''}</div><div class="muted" style="font-size:12px">${x.gone?'no order up · sold here in the last 30 days':`${x.orders} order${x.orders>1?'s':''} · ${esc([...x.chars].join(', '))}`}</div></td>
       <td style="text-align:left">${chip[x.st]}</td><td style="text-align:left">${buildingCell(x.t)}</td><td class="num">${fmt(x.r)}</td><td class="num isk">${x.p!=null?isk(x.p):'—'}</td>
@@ -1976,7 +1997,7 @@ function ordersView(){const k=S.mk,O=S.orders,U3=k.osMkt==='ualx',M=U3?S.marketU
       <td class="num">${fmt(x.stock)}</td><td class="num"><b>${x.make?fmt(x.make):'—'}</b></td>
       <td>${x.make&&x.canBuild?`<button class="small" data-act="mk-start" data-t="${x.t}" data-q="${x.make}" title="Plan building ${fmt(x.make)}">Plan ${fmt(x.make)}</button>`:x.make?'<span class="muted" style="font-size:12px">buy it</span>':''}</td></tr>`).join('')}
     </tbody></table></div>`:`<p class="note" style="padding:0 14px 14px">${rows.length?'Nothing matches this filter.':`You have no sell orders at ${esc(hub)} and no sales there in the last 30 days.`}</p>`}
-    <p class="note" style="margin:6px 14px 12px"><b>Sold out</b> = you sold it here in the last 30 days and have no order up now. <b>Restock now</b> = what you have listed runs out in under ${k.osWarn} days; <b>Make more soon</b> = under ${k.osTarget} days. Sales rates use your wallet transactions at this market; “est.” means you haven’t sold enough there yet, so it uses the market’s sales times your share of what’s listed.</p></section>`+suggestSection(loc,hub,MK,new Set(Object.keys(by)));}
+    <p class="note" style="margin:6px 14px 12px"><b>Sold out</b> = you sold it here in the last 30 days and have no order up now. <b>Restock now</b> = what you have listed runs out in under ${k.osWarn} days; <b>Make more soon</b> = under ${k.osTarget} days. Sales rates use your wallet transactions at this market; “est.” means you haven’t sold enough there yet, so it uses the market’s sales times your share of what’s listed.</p></section>`+sg.html;}
 /* Suggest to sell: things people buy here or fly in fits, that nobody (or hardly anybody) has on the market */
 function suggestSection(loc,hub,MK,mine){const k=S.mk,today=Math.floor(Date.now()/864e5),fee=((+k.tax||0)+(+k.broker||0))/100,mark=1+(+k.nlMark||0)/100;
   const C=costCtx({basis:k.basis,mfgBonus:k.mfg,rxBonus:k.rx,mode:{},buyAt:'cheap'}),bn=libByName();
@@ -1996,8 +2017,8 @@ function suggestSection(loc,hub,MK,mine){const k=S.mk,today=Math.floor(Date.now(
   // popular in Jita but with no blueprint in the game (faction and deadspace gear, implants…): stock them by importing
   const popNoBp=t=>{const v=VF[t];return !R()[t]&&v&&v[0]*v[1]>=minJ&&kindOf(t)!=='other';};
   for(const t of Object.keys(VF))if(popNoBp(t))cand.add(t);
-  const rows=[];
-  for(const t of cand){if(mine.has(t)||!osCatOk(t))continue;const r=R()[t],m=MK(t)||{sMin:0,sVol:0,sN:0,sold:0,perDay:0},f=inFits[t];
+  let rows=[];
+  for(const t of cand){if(mine.has(t))continue;const r=R()[t],m=MK(t)||{sMin:0,sVol:0,sN:0,sold:0,perDay:0},f=inFits[t];
     if(!r&&!f&&!popNoBp(t))continue;
     const v=VF[t],jv=v&&v[0]*v[1]>=minJ&&(r?r.activity==='manufacturing':kindOf(t)!=='other')?v[0]:0,est=jv*shareOf(t),rate=m.perDay>0?m.perDay:est;
     const left=m.perDay>0?m.sVol/m.perDay:Infinity,st=!m.sN?(m.sold>0?'out':'none'):left<7?'low':'ok';   // listed but not selling here = fine
@@ -2008,12 +2029,14 @@ function suggestSection(loc,hub,MK,mine){const k=S.mk,today=Math.floor(Date.now(
     const out=r?r.output||1:1,want=rate>0?Math.ceil(rate*k.osTarget-m.sVol):(f?f.q*5:out),q=r?Math.max(out,Math.ceil(Math.max(want,1)/out)*out):Math.max(1,want);
     const score=(m.perDay*sellP)+(m.perDay>0?0:est*sellP*0.5)+(f?f.n*sellP*2:0);
     rows.push({t,r,m,f,st,left,bs,have,jita,sellP,cost,pu,q,score,jv,est});}
+  const counts={all:0};for(const [v] of OS_TABS)counts[v]=0;for(const x of rows){counts.all++;counts[osTabOf(x.t)]++;}
+  rows=rows.filter(x=>osPass(x.t));
   rows.sort((a,b)=>({out:0,low:1,none:2}[a.st]-{out:0,low:1,none:2}[b.st])||b.score-a.score||b.m.perDay-a.m.perDay);
   const sel=(id,key,opts)=>`<select id="${id}" data-mk="${key}">${opts.map(([a,l])=>`<option value="${a}" ${String(k[key])===a?'selected':''}>${l}</option>`).join('')}</select>`;
   const chip={out:'<span class="pill s-warn" title="It sold here recently, nobody is selling it now">Out of stock</span>',low:'<span class="pill s-run" title="Under a week of stock at the current pace">Running low</span>',none:'<span class="pill s-todo" title="Nobody sells it here and no sales seen; it’s in your fits">Not sold here</span>'};
   const pf=x=>x==null?'<span class="muted">—</span>':`<span class="${x>=0?'s-done':'s-warn'}">${x<0?'−':''}${isk(Math.abs(x))}</span>`;
   const cnt={out:0,low:0,none:0};rows.forEach(x=>cnt[x.st]++);
-  return `<section class="stage"><header><h2>Suggest to sell at ${esc(hub)}</h2><span class="muted">${cnt.out} out of stock · ${cnt.low} running low · ${cnt.none} nobody sells here (in your fits or popular in Jita) · not counting what you already list${S.vol?'':' · Jita volumes load with the next Sync'}</span></header>
+  return {counts,html:`<section class="stage"><header><h2>Suggest to sell at ${esc(hub)}</h2><span class="muted">${cnt.out} out of stock · ${cnt.low} running low · ${cnt.none} nobody sells here (in your fits or popular in Jita) · not counting what you already list${S.vol?'':' · Jita volumes load with the next Sync'}</span></header>
     <div class="controls" style="padding:0 14px"><label class="field">From${sel('sg-src','sgSrc',[['all','Sells here, my fits and popular in Jita'],['fits','Only items in my fits'],['sales','Only what sells here'],['jita','Only popular in Jita']])}</label>
       <label class="field" title="For items nobody sells here: how much of the Jita sales you’d expect here. Auto compares items that sell in both places.">Expect here${sel('sg-share','sgShare',[['auto','Auto (compared with Jita)'],['0.1','0.1% of Jita'],['0.5','0.5% of Jita'],['1','1% of Jita'],['2','2% of Jita'],['5','5% of Jita']])}</label>
       <label class="field" title="Only count items that move at least this much ISK a day in Jita">Popular means<span class="row" style="gap:4px">over <input type="number" min="0" step="10" value="${k.sgMinJ}" data-mk="sgMinJ" style="width:70px">m ISK/day in Jita</span></label>
@@ -2028,7 +2051,7 @@ function suggestSection(loc,hub,MK,mine){const k=S.mk,today=Math.floor(Date.now(
       <td style="text-align:left">${!x.r?'<span class="pill s-todo" title="No blueprint exists: buy it in Jita and haul it here">Import from Jita</span>':x.have?`<span class="pill ${BPP[x.bs.k]}">${esc(x.bs.label)}</span>`:'<span class="pill s-todo">No blueprint</span>'}</td>
       <td class="num"><b>${fmt(x.q)}</b></td><td>${x.r?`<button class="small" data-act="mk-start" data-t="${x.t}" data-q="${x.q}">Plan ${fmt(x.q)}</button>`:''}</td></tr>`).join('')}
     </tbody></table></div>${rows.length>(S.sgN||120)?`<p class="note" style="margin:6px 14px">Showing the top ${fmt(S.sgN||120)} of ${fmt(rows.length)}. <button class="small" data-act="sg-more">Show ${fmt(Math.min(120,rows.length-(S.sgN||120)))} more</button></p>`:''}`:`<p class="note" style="padding:0 14px 14px">Nothing to suggest: everything people buy here or fly in your fits is stocked.</p>`}
-    <p class="note" style="margin:6px 14px 12px">Items people bought here recently (sales tracked from the market), items in your saved fits, and items that sell well in Jita (over ${k.sgMinJ}m ISK a day there, refreshed daily; with or without a blueprint, and even if nobody has ever listed them here), where this market is out, under a week of stock, or nobody sells it. For items with no sales here, the rate is Jita’s scaled to this market (marked est.)${k.sgShare==='auto'||k.sgShare==null?`: compared over items that sell in both, this market sells about ${['ships','ammo','other'].map(c=>auto[c]!=null?`${(auto[c]*100).toFixed(auto[c]<0.01?2:1)}% of Jita’s ${c==='other'?'modules and other items':c==='ammo'?'ammo and charges':'ships'}`:'').filter(Boolean).join(', ')}`:''}. Sorted out of stock first, then by how much ISK a day they move here, with fit items counted extra. Items you already list are in the table above.</p></section>`;}
+    <p class="note" style="margin:6px 14px 12px">Items people bought here recently (sales tracked from the market), items in your saved fits, and items that sell well in Jita (over ${k.sgMinJ}m ISK a day there, refreshed daily; with or without a blueprint, and even if nobody has ever listed them here), where this market is out, under a week of stock, or nobody sells it. For items with no sales here, the rate is Jita’s scaled to this market (marked est.)${k.sgShare==='auto'||k.sgShare==null?`: compared over items that sell in both, this market sells about ${['ships','ammo','other'].map(c=>auto[c]!=null?`${(auto[c]*100).toFixed(auto[c]<0.01?2:1)}% of Jita’s ${c==='other'?'modules and other items':c==='ammo'?'ammo and charges':'ships'}`:'').filter(Boolean).join(', ')}`:''}. Sorted out of stock first, then by how much ISK a day they move here, with fit items counted extra. Items you already list are in the table above.</p></section>`};}
 function fitsTab(){return `<p class="note" style="margin:0 0 10px">Paste a fit from the game (fitting window → Copy to clipboard), then plan ships with it from any project’s Also build, or from Plan on the fit.</p>`+fitsView();}
 function picksView(){
   const P=S.picks;
@@ -2505,6 +2528,8 @@ app.addEventListener('click',async e=>{
       await S.dl.save({filename:'EVE-Sync.zip',data:new Blob([u],{type:'application/zip'})});toast('Saved. Unzip it and see README.txt.');}
     catch(err){if(!err||err.code!=='declined')toast('Couldn’t save the file here.');}}
   else if(act==='am-all'){S.mk.amBp='all';S.mk.onlyReady=false;saveMk();render();}
+  else if(act==='os-tab'){S.mk.osTab=b.dataset.k;S.sgN=120;saveMk();render();}
+  else if(act==='os-f'){const tab=osTab(),f=b.dataset.f,v=b.dataset.v;S.mk.osF=Object.assign({},S.mk.osF||{});const F=S.mk.osF[tab]=Object.assign({},S.mk.osF[tab]||{});const cur=new Set(F[f]||[]);if(!v)cur.clear();else if(cur.has(v))cur.delete(v);else cur.add(v);F[f]=[...cur];saveMk();render();}
   else if(act==='sg-more'){S.sgN=(S.sgN||120)+120;render();}
   else if(act==='mk-f'){const f=b.dataset.f,v=b.dataset.v,cur=new Set(S.mk[f]||[]);if(!v)cur.clear();else if(cur.has(v))cur.delete(v);else cur.add(v);S.mk[f]=[...cur];saveMk();render();}
   else if(act==='mk-tech'){const v=b.dataset.v,cur=new Set(S.mk.techs||[]);if(!v)cur.clear();else if(cur.has(v))cur.delete(v);else cur.add(v);S.mk.techs=[...cur];saveMk();render();}

@@ -5,6 +5,9 @@
 (function () {
   'use strict';
   const NOTES = [
+    { v: '0.5.55', items: [
+      '<b>Market stock has tabs:</b> All, Ammo &amp; charges, Modules, Rigs, Drones, Ships and Other, each with a count. Every tab has its own filters: Tech (T1, T2, T3, Faction), plus Kind and Size for ammo, Size for modules and rigs, and Class (Frigate, Cruiser, Battleship…) for ships. They filter both your stock and Suggest to sell.',
+    ] },
     { v: '0.5.54', items: [
       '<b>Everything fits the window.</b> The Show only, Tech, Ship class and Size buttons wrap onto a second line instead of running off the box, and on wide screens tables squeeze their columns to fit instead of scrolling sideways.',
     ] },
