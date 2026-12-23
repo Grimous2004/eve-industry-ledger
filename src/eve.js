@@ -15,7 +15,9 @@
     'esi-assets.read_assets.v1', 'esi-industry.read_character_jobs.v1', 'esi-characters.read_blueprints.v1',
     'esi-skills.read_skills.v1', 'esi-universe.read_structures.v1', 'esi-markets.structure_markets.v1',
     'esi-wallet.read_character_wallet.v1', 'esi-industry.read_character_mining.v1',
+    'esi-markets.read_character_orders.v1',
   ];
+  const ORDERS_SCOPE = 'esi-markets.read_character_orders.v1';
   const MINING_SCOPE = 'esi-industry.read_character_mining.v1';
   const WALLET_SCOPE = 'esi-wallet.read_character_wallet.v1';
   const ESI = 'https://esi.evetech.net/latest';
@@ -113,7 +115,7 @@
     const bar = document.getElementById('desk-bar'); pn.style.bottom = ((bar ? bar.offsetHeight : 32) + 8) + 'px';
     const cs = Object.values((await authDoc()).chars), need = cs.filter(needsRelog);
     pn.innerHTML = `<div class="mk-h"><b>Update permissions</b><button type="button" data-rl="close" aria-label="Close">×</button></div>
-      <p>${need.length ? 'The app can now read wallets and mining ledgers for the Income page. EVE asks each character to allow it once: click a name, log in as that character on EVE’s page and press <b>Authorize</b>. Do them one at a time.' : 'All your characters are up to date.'}</p>
+      <p>${need.length ? 'The app can now read wallets, mining ledgers and your market orders (for the Income and Market stock pages). EVE asks each character to allow it once: click a name, log in as that character on EVE’s page and press <b>Authorize</b>. Do them one at a time.' : 'All your characters are up to date.'}</p>
       ${cs.map((c) => needsRelog(c)
         ? `<button type="button" class="rl-btn" data-rl-name="${c.name.replace(/"/g, '&quot;')}" ${relogBusy ? 'disabled' : ''}>Log in again as <b>${c.name.replace(/</g, '&lt;')}</b></button>`
         : `<div class="rl-done">✓ ${c.name.replace(/</g, '&lt;')}</div>`).join('')}
@@ -598,6 +600,45 @@
     return cache;
   }
 
+  /* ---------- Your market orders and sales, for the Market stock page ----------
+     Open orders need the market-orders permission; what you sold (and how fast) comes from wallet transactions,
+     kept for 60 days in desktop/tx_<id> so the sales rate survives ESI only returning recent ones. */
+  async function syncOrders() {
+    const a = await authDoc(), chars = Object.values(a.chars), missing = [], at = new Date().toISOString();
+    const today = Math.floor(Date.now() / 864e5), out = { at, orders: [], sales: {}, missing: [] };
+    for (const c of chars) {
+      let tok;
+      try { tok = await accessToken(c); } catch (e) { missing.push(c.name); continue; }
+      const scp = [].concat(jwtPayload(tok).scp || []);
+      if (scp.includes(ORDERS_SCOPE)) {
+        try {
+          for (const o of (await esi('/characters/' + c.id + '/orders/', tok)).data) {
+            out.orders.push({ id: o.order_id, c: c.name, t: String(o.type_id), loc: String(o.location_id), p: +o.price, r: +o.volume_remain, n: +o.volume_total, at: o.issued, d: +o.duration || 0, buy: !!o.is_buy_order });
+          }
+        } catch (e) { missing.push(c.name + ' (' + e.message + ')'); }
+      } else missing.push(c.name);
+      if (scp.includes(WALLET_SCOPE)) {
+        const store = (await getDoc('desktop/tx_' + c.id)) || { rows: {} };
+        try {
+          for (const x of (await esi('/characters/' + c.id + '/wallet/transactions/', tok)).data) {
+            store.rows[x.transaction_id] = [Math.floor(Date.parse(x.date) / 864e5), String(x.type_id), +x.quantity, +x.unit_price, String(x.location_id), x.is_buy ? 1 : 0];
+          }
+        } catch (e) { /* the wallet line in the sync note already says so */ }
+        for (const k of Object.keys(store.rows)) if (store.rows[k][0] < today - 60) delete store.rows[k];
+        store.at = at; store.name = c.name;
+        await db.doc('desktop/tx_' + c.id).set(store);
+        for (const [day, t, q, , loc, buy] of Object.values(store.rows)) {
+          if (buy) continue;
+          const L = out.sales[loc] = out.sales[loc] || {}, T = L[t] = L[t] || {};
+          T[day] = (T[day] || 0) + q;
+        }
+      }
+    }
+    out.missing = missing;
+    await db.doc(USER + '/orders').set(out);
+    return missing;
+  }
+
   /* ---------- Ore prices for the Ores page: minerals, raw and compressed ore, live from Jita and Amarr ----------
      Names are turned into type IDs once through ESI (kept in desktop/oreids); prices come from Fuzzwork's
      station aggregates and are kept for an hour in desktop/oreprices so opening the page is instant. */
@@ -681,6 +722,7 @@
       if (force || Date.now() - lastRun.markets > MARKET_EVERY - 60000) { say('Reading market prices…'); notes.push(...await syncMarkets()); lastRun.markets = Date.now(); }
       say('Reading wallets…');
       try { await syncMining(); notes.push('mining'); } catch (e) { notes.push('!mining (' + e.message + ')'); }
+      try { const miss = await syncOrders(); notes.push('market orders'); if (miss.length) notes.push('!market orders for ' + miss.join(', ') + ' (click ⚠ Update permissions)'); } catch (e) { notes.push('!market orders (' + e.message + ')'); }
       try { const miss = await syncWallet(); notes.push('wallets'); if (miss.length) notes.push('!wallet for ' + miss.join(', ') + ' (click ⚠ Update permissions)'); } catch (e) { notes.push('!wallets (' + e.message + ')'); }
       if (force || Date.now() - lastRun.fees > FEES_EVERY - 60000) { say('Reading job cost indices…'); try { await syncFees(); notes.push('job cost indices'); } catch (e) { notes.push('!job cost indices (' + e.message + ')'); } lastRun.fees = Date.now(); }
     } finally { state.busy = false; }
@@ -830,7 +872,7 @@
     permBanner(cs.filter(needsRelog).map((c) => c.name));
     if (window.ledgerNav) window.ledgerNav.update({ busy: state.busy, chars: cs.length });   // Add character, Markets and Sync live in the menu on the left
     el.innerHTML = (nRelog ? `<button type="button" data-eve="relog" class="dk-relog" title="Some characters need logging in again to allow wallet access">⚠ Update permissions (${nRelog})</button>` : '') +
-      (cs.length ? cs.map((c) => `<span class="dk-chip${needsRelog(c) ? ' dk-old' : ''}"${needsRelog(c) ? ' title="Needs logging in again for the new wallet permission"' : ''}>${needsRelog(c) ? '⚠ ' : ''}${c.name.replace(/</g, '&lt;')}<button type="button" data-eve="rm" data-id="${c.id}" title="Remove ${c.name.replace(/"/g, '')}">×</button></span>`).join('') : '') +
+      (cs.length ? cs.map((c) => `<span class="dk-chip${needsRelog(c) ? ' dk-old' : ''}"${needsRelog(c) ? ' title="Needs logging in again for new permissions"' : ''}>${needsRelog(c) ? '⚠ ' : ''}${c.name.replace(/</g, '&lt;')}<button type="button" data-eve="rm" data-id="${c.id}" title="Remove ${c.name.replace(/"/g, '')}">×</button></span>`).join('') : '') +
       `<span class="dk-msg" title="${(state.msg || '').replace(/"/g, '')}">${(state.msg || (state.last ? 'Last sync ' + new Date(state.last).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : '')).replace(/</g, '&lt;')}</span>`;
   }
 
@@ -891,6 +933,6 @@
     setInterval(checkUpdate, UPDATE_EVERY);
   }
 
-  window.ledgerEve = { orePrices, addItems, openMarkets, isBusy: () => state.busy, addCharacter, openRelog, sync, syncAll, syncWallet, syncMining, syncMarkets, syncFees, checkUpdate, removeCharacter, buildHangar };
+  window.ledgerEve = { orePrices, syncOrders, addItems, openMarkets, isBusy: () => state.busy, addCharacter, openRelog, sync, syncAll, syncWallet, syncMining, syncMarkets, syncFees, checkUpdate, removeCharacter, buildHangar };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => setTimeout(start, 300)); else setTimeout(start, 300);
 })();

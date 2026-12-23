@@ -631,7 +631,7 @@ function bbCell(p,C,t,isBuild){
 const PILL={done:['s-done','Done'],run:['s-run','Building'],part:['s-part','Partial'],todo:['s-todo','To start'],buy:['s-buy','To buy'],skip:['s-todo','Not needed']};
 const pill=(st,label)=>`<span class="pill ${PILL[st][0]}">${label||PILL[st][1]}</span>`;
 
-const GLOBAL_TABS={make:'What can I make',fits:'Fits',picks:'Alliance Stock',fac:'Structures',sync:'Hangar sync'};
+const GLOBAL_TABS={orders:'Market stock',make:'What can I make',fits:'Fits',picks:'Alliance Stock',fac:'Structures',sync:'Hangar sync'};
 /* the menu on the left switches between the ledger (project tabs) and these pages */
 window.ledgerTab=k=>{S.tab=GLOBAL_TABS[k]?k:(S.ptab||'mvb');S.confirm=null;render();window.scrollTo({top:0});};
 window.ledgerTabNow=()=>GLOBAL_TABS[S.tab]?S.tab:'ledger';
@@ -654,7 +654,7 @@ function mainView(p,ids){
   const head=headView(p,ids);
   const tabBar=tabs=>`<div class="tabs" role="tablist">${tabs.map(([k,l])=>`<button role="tab" data-act="tab" data-k="${k}" aria-selected="${S.tab===k}">${l}</button>`).join('')}</div>`;
   /* pages that don't belong to one project open from the menu on the left, on their own */
-  if(GLOBAL_TABS[S.tab]){const body=S.tab==='fits'?fitsTab():S.tab==='picks'?picksView():S.tab==='make'?makeView():S.tab==='fac'?facView():syncView();
+  if(GLOBAL_TABS[S.tab]){const body=S.tab==='orders'?ordersView():S.tab==='fits'?fitsTab():S.tab==='picks'?picksView():S.tab==='make'?makeView():S.tab==='fac'?facView():syncView();
     return `<div class="head"><div class="title"><span class="eyebrow">Industry</span><h1>${GLOBAL_TABS[S.tab]}</h1></div></div>`+pasteHint()+body;}
   if(!p||!R()[p.product]){
     const msg=!p?`<div class="empty" style="padding:16px"><h2>No projects yet</h2><p>Click Project and pick the blueprint you want to build, or open <b>What can I make</b> in the menu on the left to see what you can build right now.</p></div>`
@@ -1760,7 +1760,7 @@ function buyAtCell(p,r){const b=r.bs||buySrc(p,r.t,r.need),j=price(r.t,p.basis||
   return `${seg}<div>${tag}</div><div class="muted" style="font-size:11px;margin-top:2px">${note}</div>`;}
 
 /* ---------- What can I make ---------- */
-const MK_DEF={mfg:1,rx:0,basis:'sell',sellAs:'list',sellAt:'jita',hySort:'day',hyAll:false,nlAll:false,nlSort:'contracts',nlMark:15,nlMine:false,amKind:'all',techs:[],classes:[],sizes:[],amShow:'need',amAll:false,amSort:'value',shipBp:'have',modBp:'have',amBp:'all',broker:1.5,tax:3.6,sort:'profit',showAll:false};
+const MK_DEF={mfg:1,rx:0,basis:'sell',sellAs:'list',sellAt:'jita',hySort:'day',hyAll:false,nlAll:false,nlSort:'contracts',nlMark:15,nlMine:false,amKind:'all',osMkt:'hy',osTarget:14,osWarn:5,osShow:'all',techs:[],classes:[],sizes:[],amShow:'need',amAll:false,amSort:'value',shipBp:'have',modBp:'have',amBp:'all',broker:1.5,tax:3.6,sort:'profit',showAll:false};
 S.mk=(()=>{try{return Object.assign({},MK_DEF,JSON.parse(localStorage.getItem('cbl.make')||'{}'))}catch(e){return Object.assign({},MK_DEF)}})();
 if(S.mk.tech&&S.mk.tech!=='all'&&!S.mk.techs.length)S.mk.techs=[S.mk.tech];delete S.mk.tech;
 if(!S.mk.amV){S.mk.amV=1;S.mk.amBp='all';}   // 0.5.37 saved “I have the blueprint”, which hides nearly all ammo
@@ -1912,6 +1912,49 @@ function picksRows(){const P=S.picks;if(!P)return null;const ids=Object.keys(P.l
   const key={isk:'isk',short:'short',speed:'perDay',profit:'total',unit:'profit'}[S.pk.sort]||'isk',v=x=>x==null?-1e18:x;
   rows.sort((a,b)=>v(b[key])-v(a[key])||b.isk-a.isk);return {l,rows};}
 /* Fits tab: save doctrine fits (EFT paste) and see what each costs to build or buy, with or without contract data */
+/* Market stock: your sell orders at HY-RWO (or UALX-3) against how fast they sell, so you know when to make more
+   and how much. Sales speed comes from your wallet transactions there (last 14 days); without enough of those it
+   estimates from the whole market's sales and your share of what's listed. */
+function ordersView(){const k=S.mk,O=S.orders,U3=k.osMkt==='ualx',M=U3?S.marketU:S.market,MK=U3?mktOfU:mktOf;
+  const hub=(M&&M.name)||(U3?'UALX-3':'HY-RWO'),loc=M&&String(M.loc);
+  const sel=(id,key,opts)=>`<select id="${id}" data-mk="${key}">${opts.map(([a,l])=>`<option value="${a}" ${String(k[key])===a?'selected':''}>${l}</option>`).join('')}</select>`;
+  const head=`<div class="card"><div class="controls">
+      <label class="field">Market${sel('os-mkt','osMkt',[['hy','HY-RWO'],['ualx','UALX-3']])}</label>
+      <label class="field" title="How many days of sales to keep listed">Keep in stock for<span class="row" style="gap:4px"><input type="number" min="1" step="1" value="${k.osTarget}" data-mk="osTarget" style="width:70px"> days</span></label>
+      <label class="field" title="Flag an item when what you have listed lasts less than this">Restock when under<span class="row" style="gap:4px"><input type="number" min="1" step="1" value="${k.osWarn}" data-mk="osWarn" style="width:70px"> days</span></label>
+      <label class="field">Show${sel('os-show','osShow',[['all','Everything'],['need','Needs restocking'],['under','Undercut']])}</label></div>
+    <p class="note" style="margin:8px 0 0">Your sell orders at ${esc(hub)}, how fast each one sells and when to make more. <b>Make</b> covers ${k.osTarget} days of sales minus what’s listed, in your hangar and being built. Refreshed with Sync.</p></div>`;
+  if(!O)return head+`<div class="empty" style="padding:16px"><h2>No market orders read yet</h2><p>Click <b>Sync</b> in the menu. If it says a character needs permission, use <b>⚠ Update permissions</b> in the bottom bar to let the app read market orders.</p></div>`;
+  if(!loc)return head+`<div class="empty" style="padding:16px">Pick the ${U3?'UALX-3':'HY-RWO'} market under <b>Markets</b> in the menu first.</div>`;
+  const today=Math.floor(Date.now()/864e5),win=14,sales=(O.sales||{})[loc]||{};
+  const by={};for(const o of O.orders||[]){if(o.buy||o.loc!==loc)continue;const x=by[o.t]=by[o.t]||{t:o.t,r:0,n:0,p:Infinity,orders:0,chars:new Set(),isk:0,oldest:o.at};x.r+=o.r;x.n+=o.n;x.p=Math.min(x.p,o.p);x.orders++;x.chars.add(o.c);x.isk+=o.r*o.p;if(o.at<x.oldest)x.oldest=o.at;}
+  for(const t of Object.keys(sales)){if(by[t])continue;const last=Math.max(...Object.keys(sales[t]).map(Number));if(today-last<=30)by[t]={t,r:0,n:0,p:null,orders:0,chars:new Set(),isk:0,gone:true};}
+  const rows=Object.values(by).map(x=>{const s=sales[x.t]||{},sold=Object.entries(s).filter(([d])=>today-d<win).reduce((a,[,q])=>a+q,0),days=Object.keys(s).filter(d=>today-d<win).length;
+    const m=MK(x.t)||{sMin:0,sVol:0,sN:0,perDay:0};
+    const mine=days>=2?sold/win:null,share=m.sVol>0?Math.min(1,x.r/m.sVol):1,est=m.perDay*share;
+    const rate=mine!=null?mine:est,left=rate>0?x.r/rate:(x.r?Infinity:0);
+    const h=H(x.t),stock=(h.have||0)+(h.building||0),r=R()[x.t],out=r?r.output||1:1;
+    let make=Math.max(0,Math.ceil(rate*k.osTarget-x.r-stock));if(make&&r)make=Math.ceil(make/out)*out;
+    const under=x.p!=null&&m.sMin>0&&m.sMin<x.p-0.001,st=x.gone||x.r===0?'out':left<k.osWarn?'now':left<k.osTarget?'soon':'ok';
+    return Object.assign(x,{m,sold,mine,rate,est:mine==null,left,stock,make,under,st,canBuild:!!r});});
+  const order={out:0,now:1,soon:2,ok:3};
+  let list=rows.filter(x=>k.osShow==='need'?x.st!=='ok':k.osShow==='under'?x.under:true).sort((a,b)=>order[a.st]-order[b.st]||(a.left-b.left)||(b.rate-a.rate));
+  const iskOn=rows.reduce((a,x)=>a+x.isk,0),need=rows.filter(x=>x.st==='out'||x.st==='now').length,und=rows.filter(x=>x.under).length;
+  const miss=(O.missing||[]).length?`<p class="note" style="border-left:3px solid var(--warn,#e0a040);padding-left:10px">Market orders couldn’t be read for <b>${esc(O.missing.join(', '))}</b>. Use <b>⚠ Update permissions</b> in the bottom bar to log ${O.missing.length>1?'them':'it'} in again.</p>`:'';
+  const chip={out:'<span class="pill s-warn">Sold out</span>',now:'<span class="pill s-warn">Restock now</span>',soon:'<span class="pill s-run">Make more soon</span>',ok:'<span class="pill s-done">Stocked</span>'};
+  const dd=v=>v===Infinity?'—':v<1?'<1':v<10?v.toFixed(1):fmt(v),sm=v=>v<10?v.toFixed(1):fmt(v);
+  const ago=O.at?Math.round((Date.now()-Date.parse(O.at))/60000):null;
+  return head+miss+`<section class="stage"><header><h2>Your stock at ${esc(hub)}</h2><span class="muted">${rows.filter(x=>!x.gone).length} items listed · ${isk(iskOn)} ISK on the market · <b>${need}</b> to restock now · ${und} undercut${ago!=null?` · read ${ago<1?'just now':ago<120?ago+' min ago':Math.round(ago/60)+' h ago'}`:''}</span></header>
+    ${list.length?`<div class="tbl"><table style="min-width:1000px"><thead><tr><th>Item</th><th style="text-align:left">Status</th><th title="What you have listed there now">Your listed</th><th>Your price</th><th title="Lowest sell order there, anyone's">Lowest there</th><th title="What everyone has listed there">All listed</th><th title="Units a day: from your own sales there over the last ${win} days, or (est.) from the market’s sales times your share of what’s listed">Sells / day</th><th title="How long what you have listed lasts at that pace">Days left</th><th title="In your hangars and in production">Hangar + building</th><th title="Enough for ${k.osTarget} days of sales, minus listed, hangar and building">Make</th><th></th></tr></thead><tbody>
+    ${list.map(x=>`<tr><td><div class="name"><span>${esc(nameOf(x.t))}</span>${x.under?`<span class="pill s-warn" title="Someone is selling cheaper than you">Undercut · ${isk(x.m.sMin)}</span>`:''}</div><div class="muted" style="font-size:12px">${x.gone?'no order up · sold here in the last 30 days':`${x.orders} order${x.orders>1?'s':''} · ${esc([...x.chars].join(', '))}`}</div></td>
+      <td style="text-align:left">${chip[x.st]}</td><td class="num">${fmt(x.r)}</td><td class="num isk">${x.p!=null?isk(x.p):'—'}</td>
+      <td class="num isk">${x.m.sMin?isk(x.m.sMin):'—'}</td><td class="num">${fmt(x.m.sVol||0)}${x.m.sN?` <span class="muted">(${x.m.sN})</span>`:''}</td>
+      <td class="num">${x.rate?sm(x.rate):'—'}${x.est&&x.rate?' <span class="muted" title="Estimated from the whole market">est.</span>':''}</td>
+      <td class="num">${x.st==='out'?'<span class="s-warn">0</span>':x.left<k.osWarn?`<span class="s-warn">${dd(x.left)}</span>`:dd(x.left)}</td>
+      <td class="num">${fmt(x.stock)}</td><td class="num"><b>${x.make?fmt(x.make):'—'}</b></td>
+      <td>${x.make&&x.canBuild?`<button class="small" data-act="mk-start" data-t="${x.t}" data-q="${x.make}" title="Plan building ${fmt(x.make)}">Plan ${fmt(x.make)}</button>`:x.make?'<span class="muted" style="font-size:12px">buy it</span>':''}</td></tr>`).join('')}
+    </tbody></table></div>`:`<p class="note" style="padding:0 14px 14px">${rows.length?'Nothing matches this filter.':`You have no sell orders at ${esc(hub)} and no sales there in the last 30 days.`}</p>`}
+    <p class="note" style="margin:6px 14px 12px"><b>Sold out</b> = you sold it here in the last 30 days and have no order up now. <b>Restock now</b> = what you have listed runs out in under ${k.osWarn} days; <b>Make more soon</b> = under ${k.osTarget} days. Sales rates use your wallet transactions at this market; “est.” means you haven’t sold enough there yet, so it uses the market’s sales times your share of what’s listed.</p></section>`;}
 function fitsTab(){return `<p class="note" style="margin:0 0 10px">Paste a fit from the game (fitting window → Copy to clipboard), then plan ships with it from any project’s Also build, or from Plan on the fit.</p>`+fitsView();}
 function picksView(){
   const P=S.picks;
@@ -2614,6 +2657,7 @@ render();
   db.doc(U()+'/ship').onSnapshot(d=>{S.ship=Object.assign({m3:0,coll:0,base:0,max:350000},d.exists?d.data():{});render();},fail);
   db.doc(U()+'/market_amarr').onSnapshot(d=>{S.marketA=d.exists?JSON.parse(JSON.stringify(d.data())):null;render();},()=>{});
   db.doc(U()+'/market_ualx').onSnapshot(d=>{S.marketU=d.exists?JSON.parse(JSON.stringify(d.data())):null;render();},()=>{});
+  db.doc(U()+'/orders').onSnapshot(d=>{S.orders=d.exists?JSON.parse(JSON.stringify(d.data())):null;render();},()=>{});
   db.doc(U()+'/market').onSnapshot(d=>{S.market=d.exists?JSON.parse(JSON.stringify(d.data())):null;render();},fail);
   if(window.claude&&window.claude.desktop)db.doc('desktop/google').onSnapshot(d=>{S.gsheet=d.exists?JSON.parse(JSON.stringify(d.data())):null;if(S.tab==='picks')render();},()=>{});
   db.doc(U()+'/picks').onSnapshot(d=>{S.picks=d.exists?JSON.parse(JSON.stringify(d.data())):null;render();},fail);
