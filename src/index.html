@@ -278,7 +278,7 @@ const myDoc=name=>S.db.doc(U()+'/'+name);
 const fmt=n=>Math.round(n).toLocaleString('en-US');
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const item=t=>(S.lib.items||{})[t]||{};
-const nameOf=t=>(R()[t]&&R()[t].name)||item(t).name||(S.lib.extraNames||{})[t]||('Type '+t);
+const nameOf=t=>(R()[t]&&R()[t].name)||item(t).name||(S.lib.extraNames||{})[t]||((S.vol&&S.vol.meta&&S.vol.meta[t])||[])[0]||('Type '+t);
 const groupOf=t=>item(t).group||'Other';
 function isk(n){const a=Math.abs(n);if(!isFinite(n))return '–';
   /* two decimals: 3,623,000 → 3.62m (and 999,996 → 1.00m, not 1000.00k) */
@@ -1918,10 +1918,11 @@ function picksRows(){const P=S.picks;if(!P)return null;const ids=Object.keys(P.l
 /* What kind of thing an item is, for the category buttons on Market stock: ammo, charges, drones, modules,
    a ship class, or other. Works for market-only items too, from their item group. */
 const OS_CATS=[['ammo','Ammo'],['charge','Charges'],['module','Modules'],['rigS','Small rigs'],['rigM','Medium rigs'],['rigL','Large rigs'],['rigC','Capital rigs'],['drone','Drones'],['frigate','Frigates'],['destroyer','Destroyers'],['cruiser','Cruisers'],['bc','Battlecruisers'],['battleship','Battleships'],['capital','Capitals'],['industrial','Industrials'],['mining','Mining ships'],['other','Other']];
-function kindOf(t){const r=R()[t],ig=item(t).group||'',rg=(r&&r.group)||'';
+function kindOf(t){const r=R()[t],vm=(S.vol&&S.vol.meta&&S.vol.meta[t])||[],ig=item(t).group||vm[1]||'',rg=(r&&r.group)||'',cat=vm[2]||'';
+  if(!r&&!item(t).group&&cat){if(cat==='Ship'){} else if(cat==='Charge')return CHARGE_G.test(ig)?'charge':'ammo';else if(cat==='Drone'||cat==='Fighter')return 'drone';else if(cat==='Module')return /^Rig /.test(ig)?(/^Small /.test(nameOf(t))?'rigS':/^Medium /.test(nameOf(t))?'rigM':/^Large /.test(nameOf(t))?'rigL':'rigC'):'module';else return 'other';}
   if(r&&isShip(t))return shipClassOf(t)==='other'?'other':shipClassOf(t);
   const a=r?ammoKind(t):(AMMO_G.test(ig)?'ammo':CHARGE_G.test(ig)?'charge':null);if(a)return a;
-  if(/Drone|Fighter/i.test(ig+' '+rg)&&!/^Rig/i.test(rg)&&!/Rig /i.test(ig))return 'drone';
+  if((/Drones?$|Fighters?$|^Drone/i.test(ig)||/^Drone/i.test(rg))&&!/Component|Rig/i.test(ig+' '+rg))return 'drone';
   if(/^Rig/i.test(rg)||/^Rig |Rig$/i.test(ig)){const n=nameOf(t);return /^Small /.test(n)?'rigS':/^Medium /.test(n)?'rigM':/^Large /.test(n)?'rigL':/^(Capital|X-Large) /.test(n)?'rigC':'other';}
   if((r&&isModule(t))||/^Module|Rig|Subsystem|Modules \(market only\)/i.test(rg||ig))return 'module';
   if(!r&&SHIP_G.test(ig)){const g=ig.toLowerCase();return /battlecruiser|command ship/.test(g)?'bc':/battleship|marauder|black ops/.test(g)?'battleship':/destroyer|interdictor/.test(g)?'destroyer':/cruiser|recon|logistics/.test(g)?'cruiser':/carrier|dreadnought|titan|force aux/.test(g)?'capital':/barge|exhumer/.test(g)?'mining':/hauler|freighter|transport|industrial/.test(g)?'industrial':'frigate';}
@@ -1989,15 +1990,18 @@ function suggestSection(loc,hub,MK,mine){const k=S.mk,today=Math.floor(Date.now(
   for(const t of Object.keys(R())){const m=MK(t);if(m&&m.perDay>=0.1)cand.add(t);
     const v=VF[t],r=R()[t];   // popular in Jita: a finished item (not a component, reaction or PI) that moves enough ISK there
     if(v&&v[0]*v[1]>=minJ&&r.activity==='manufacturing'&&!/component|fuel block|^Reaction|^Planetary/i.test(r.group||''))cand.add(t);}
+  // popular in Jita but with no blueprint in the game (faction and deadspace gear, implants…): stock them by importing
+  const popNoBp=t=>{const v=VF[t];return !R()[t]&&v&&v[0]*v[1]>=minJ&&kindOf(t)!=='other';};
+  for(const t of Object.keys(VF))if(popNoBp(t))cand.add(t);
   const rows=[];
   for(const t of cand){if(mine.has(t)||!osCatOk(t))continue;const r=R()[t],m=MK(t)||{sMin:0,sVol:0,sN:0,sold:0,perDay:0},f=inFits[t];
-    if(!r&&!f)continue;
-    const v=VF[t],jv=v&&v[0]*v[1]>=minJ&&r&&r.activity==='manufacturing'?v[0]:0,est=jv*shareOf(t),rate=m.perDay>0?m.perDay:est;
+    if(!r&&!f&&!popNoBp(t))continue;
+    const v=VF[t],jv=v&&v[0]*v[1]>=minJ&&(r?r.activity==='manufacturing':kindOf(t)!=='other')?v[0]:0,est=jv*shareOf(t),rate=m.perDay>0?m.perDay:est;
     const left=m.perDay>0?m.sVol/m.perDay:Infinity,st=!m.sN?(m.sold>0?'out':'none'):left<7?'low':'ok';   // listed but not selling here = fine
     if(st==='ok')continue;if(st==='none'&&!f&&!jv)continue;
     if(k.sgSrc==='fits'&&!f)continue;if(k.sgSrc==='sales'&&!(m.sold>0))continue;if(k.sgSrc==='jita'&&!jv)continue;
     const bs=r?bpState(t,1):null,have=hasBp(bs);if(k.sgBp==='have'&&!have)continue;
-    const jita=price(t,'sell'),sellP=m.sN?m.sMin:jita*mark,cost=r?C.buildCost(t):NaN,pu=isFinite(cost)&&sellP>0?sellP*(1-fee)-cost:null;
+    const jita=price(t,'sell')||(VF[t]?VF[t][1]:0),sellP=m.sN?m.sMin:jita*mark,cost=r?C.buildCost(t):(jita||NaN),pu=isFinite(cost)&&sellP>0?sellP*(1-fee)-cost:null;
     const out=r?r.output||1:1,want=rate>0?Math.ceil(rate*k.osTarget-m.sVol):(f?f.q*5:out),q=r?Math.max(out,Math.ceil(Math.max(want,1)/out)*out):Math.max(1,want);
     const score=(m.perDay*sellP)+(m.perDay>0?0:est*sellP*0.5)+(f?f.n*sellP*2:0);
     rows.push({t,r,m,f,st,left,bs,have,jita,sellP,cost,pu,q,score,jv,est});}
@@ -2011,17 +2015,17 @@ function suggestSection(loc,hub,MK,mine){const k=S.mk,today=Math.floor(Date.now(
       <label class="field" title="For items nobody sells here: how much of the Jita sales you’d expect here. Auto compares items that sell in both places.">Expect here${sel('sg-share','sgShare',[['auto','Auto (compared with Jita)'],['0.1','0.1% of Jita'],['0.5','0.5% of Jita'],['1','1% of Jita'],['2','2% of Jita'],['5','5% of Jita']])}</label>
       <label class="field" title="Only count items that move at least this much ISK a day in Jita">Popular means<span class="row" style="gap:4px">over <input type="number" min="0" step="10" value="${k.sgMinJ}" data-mk="sgMinJ" style="width:70px">m ISK/day in Jita</span></label>
       <label class="field">Blueprint${sel('sg-bp','sgBp',[['all','Have it or not'],['have','I have the blueprint']])}</label></div>
-    ${rows.length?`<div class="tbl"><table style="min-width:1000px"><thead><tr><th>Item</th><th style="text-align:left">Why</th><th style="text-align:left">Stock here</th><th style="text-align:left" title="Industry jobs making this item right now">Building</th><th>Listed</th><th title="Sold here a day, or (est.) what sells in Jita scaled to this market when it isn’t sold here">Sold / day</th><th title="Lowest sell order there, or Jita + ${k.nlMark}% if nobody sells it">Price here</th><th title="Per unit, full chain">Build cost</th><th title="After broker fee and sales tax">Profit / unit</th><th style="text-align:left">Blueprint</th><th title="${k.osTarget} days of sales here minus what’s listed (or 5 sets for your fits)">Make</th><th></th></tr></thead><tbody>
-    ${rows.slice(0,120).map(x=>`<tr><td><div class="name"><span>${esc(nameOf(x.t))}</span>${x.r?techChip(x.t):''}</div></td>
+    ${rows.length?`<div class="tbl"><table style="min-width:1000px"><thead><tr><th>Item</th><th style="text-align:left">Why</th><th style="text-align:left">Stock here</th><th style="text-align:left" title="Industry jobs making this item right now">Building</th><th>Listed</th><th title="Sold here a day, or (est.) what sells in Jita scaled to this market when it isn’t sold here">Sold / day</th><th title="Lowest sell order there, or Jita + ${k.nlMark}% if nobody sells it">Price here</th><th title="Per unit: building it (full chain), or buying it in Jita for items with no blueprint (hauling not included)">Build / buy cost</th><th title="After broker fee and sales tax">Profit / unit</th><th style="text-align:left">Blueprint</th><th title="${k.osTarget} days of sales here minus what’s listed (or 5 sets for your fits)">Make</th><th></th></tr></thead><tbody>
+    ${rows.slice(0,S.sgN||120).map(x=>`<tr><td><div class="name"><span>${esc(nameOf(x.t))}</span>${x.r?techChip(x.t):''}</div></td>
       <td style="text-align:left;font-size:12px">${[x.m.sold>0?`Sells ${x.m.perDay<10?x.m.perDay.toFixed(1):fmt(x.m.perDay)}/day here`:'',x.f?`<span title="${esc(x.f.fits.join(', '))}">In ${x.f.n} of your fits</span>`:'',x.jv?`<span title="Sold in The Forge (Jita) a day over the last 30 days; at this market’s rate that would be ${x.est<10?x.est.toFixed(1):fmt(x.est)} a day here">Popular in Jita: ${x.jv<10?x.jv.toFixed(1):fmt(x.jv)}/day</span>`:''].filter(Boolean).join('<br>')}</td>
       <td style="text-align:left">${chip[x.st]}</td><td style="text-align:left">${buildingCell(x.t)}</td><td class="num">${fmt(x.m.sVol||0)}${x.m.sN?` <span class="muted">(${x.m.sN})</span>`:''}</td>
       <td class="num">${x.m.perDay?(x.m.perDay<10?x.m.perDay.toFixed(1):fmt(x.m.perDay)):x.est?`${x.est<10?x.est.toFixed(1):fmt(x.est)} <span class="muted">est.</span>`:'—'}</td>
       <td class="num isk">${x.m.sN?isk(x.m.sMin):x.sellP?`${isk(x.sellP)} <span class="muted">(Jita +${k.nlMark}%)</span>`:'—'}</td>
       <td class="num isk">${isFinite(x.cost)?isk(x.cost):'—'}</td><td class="num isk">${pf(x.pu)}</td>
-      <td style="text-align:left">${!x.r?'<span class="muted">market only</span>':x.have?`<span class="pill ${BPP[x.bs.k]}">${esc(x.bs.label)}</span>`:'<span class="pill s-todo">No blueprint</span>'}</td>
+      <td style="text-align:left">${!x.r?'<span class="pill s-todo" title="No blueprint exists: buy it in Jita and haul it here">Import from Jita</span>':x.have?`<span class="pill ${BPP[x.bs.k]}">${esc(x.bs.label)}</span>`:'<span class="pill s-todo">No blueprint</span>'}</td>
       <td class="num"><b>${fmt(x.q)}</b></td><td>${x.r?`<button class="small" data-act="mk-start" data-t="${x.t}" data-q="${x.q}">Plan ${fmt(x.q)}</button>`:''}</td></tr>`).join('')}
-    </tbody></table></div>${rows.length>120?`<p class="note" style="margin:6px 14px">Showing the top 120 of ${rows.length}.</p>`:''}`:`<p class="note" style="padding:0 14px 14px">Nothing to suggest: everything people buy here or fly in your fits is stocked.</p>`}
-    <p class="note" style="margin:6px 14px 12px">Items people bought here recently (sales tracked from the market), items in your saved fits, and finished items that sell well in Jita (over ${k.sgMinJ}m ISK a day there, refreshed daily), where this market is out, under a week of stock, or nobody sells it. For items with no sales here, the rate is Jita’s scaled to this market (marked est.)${k.sgShare==='auto'||k.sgShare==null?`: compared over items that sell in both, this market sells about ${['ships','ammo','other'].map(c=>auto[c]!=null?`${(auto[c]*100).toFixed(auto[c]<0.01?2:1)}% of Jita’s ${c==='other'?'modules and other items':c==='ammo'?'ammo and charges':'ships'}`:'').filter(Boolean).join(', ')}`:''}. Sorted out of stock first, then by how much ISK a day they move here, with fit items counted extra. Items you already list are in the table above.</p></section>`;}
+    </tbody></table></div>${rows.length>(S.sgN||120)?`<p class="note" style="margin:6px 14px">Showing the top ${fmt(S.sgN||120)} of ${fmt(rows.length)}. <button class="small" data-act="sg-more">Show ${fmt(Math.min(120,rows.length-(S.sgN||120)))} more</button></p>`:''}`:`<p class="note" style="padding:0 14px 14px">Nothing to suggest: everything people buy here or fly in your fits is stocked.</p>`}
+    <p class="note" style="margin:6px 14px 12px">Items people bought here recently (sales tracked from the market), items in your saved fits, and items that sell well in Jita (over ${k.sgMinJ}m ISK a day there, refreshed daily; with or without a blueprint, and even if nobody has ever listed them here), where this market is out, under a week of stock, or nobody sells it. For items with no sales here, the rate is Jita’s scaled to this market (marked est.)${k.sgShare==='auto'||k.sgShare==null?`: compared over items that sell in both, this market sells about ${['ships','ammo','other'].map(c=>auto[c]!=null?`${(auto[c]*100).toFixed(auto[c]<0.01?2:1)}% of Jita’s ${c==='other'?'modules and other items':c==='ammo'?'ammo and charges':'ships'}`:'').filter(Boolean).join(', ')}`:''}. Sorted out of stock first, then by how much ISK a day they move here, with fit items counted extra. Items you already list are in the table above.</p></section>`;}
 function fitsTab(){return `<p class="note" style="margin:0 0 10px">Paste a fit from the game (fitting window → Copy to clipboard), then plan ships with it from any project’s Also build, or from Plan on the fit.</p>`+fitsView();}
 function picksView(){
   const P=S.picks;
@@ -2498,6 +2502,7 @@ app.addEventListener('click',async e=>{
       await S.dl.save({filename:'EVE-Sync.zip',data:new Blob([u],{type:'application/zip'})});toast('Saved. Unzip it and see README.txt.');}
     catch(err){if(!err||err.code!=='declined')toast('Couldn’t save the file here.');}}
   else if(act==='am-all'){S.mk.amBp='all';S.mk.onlyReady=false;saveMk();render();}
+  else if(act==='sg-more'){S.sgN=(S.sgN||120)+120;render();}
   else if(act==='mk-f'){const f=b.dataset.f,v=b.dataset.v,cur=new Set(S.mk[f]||[]);if(!v)cur.clear();else if(cur.has(v))cur.delete(v);else cur.add(v);S.mk[f]=[...cur];saveMk();render();}
   else if(act==='mk-tech'){const v=b.dataset.v,cur=new Set(S.mk.techs||[]);if(!v)cur.clear();else if(cur.has(v))cur.delete(v);else cur.add(v);S.mk.techs=[...cur];saveMk();render();}
   else if(act==='mk-sub'){S.mk.sub=b.dataset.k;saveMk();render();}

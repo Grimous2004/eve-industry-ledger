@@ -5,6 +5,10 @@
 (function () {
   'use strict';
   const NOTES = [
+    { v: '0.5.53', items: [
+      '<b>Suggest to sell covers all of Jita now.</b> Every item that trades well in Jita and nobody sells here is suggested, even with no sales here yet, no orders of yours and no blueprint. Items with no blueprint in the game (faction drones, navy ammo, deadspace gear) are marked <b>Import from Jita</b>, with the Jita price as their cost.',
+      '<b>Show more</b> button under Suggest to sell, 120 items at a time.',
+    ] },
     { v: '0.5.52', items: [
       '<b>Building</b> column on Market stock and Suggest to sell: which character is making each item right now, how many, when it’s done, with the same progress bar as the build planner (or “Not building”).',
     ] },

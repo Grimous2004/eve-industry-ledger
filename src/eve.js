@@ -378,7 +378,7 @@
       if (!r.ok) return false;
       const j = await r.json();
       if (!j || !j.forge) return false;
-      await db.doc('desktop/volume').set({ at: j.at, got: new Date().toISOString(), days: j.days, forge: j.forge });
+      await db.doc('desktop/volume').set({ at: j.at, got: new Date().toISOString(), days: j.days, forge: j.forge, meta: j.meta || {} });
       return true;
     } catch (e) { return false; }
   }
