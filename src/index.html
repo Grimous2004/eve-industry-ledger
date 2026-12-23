@@ -105,9 +105,12 @@ tr.pricier>td:first-child{box-shadow:inset 3px 0 0 var(--warn)}
 .steps-v{display:grid;gap:16px}
 /* on wide windows everything beside the project list sits in a centred column 75% wide */
 @media (min-width:1400px){.mainc>*{width:75%;justify-self:center}}
-.seg.tech-seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden;margin-top:4px}
-.seg.tech-seg button{border:0;border-right:1px solid var(--line);border-radius:0;background:var(--panel2,var(--panel));padding:7px 14px;font:700 13px var(--display);color:var(--fg);cursor:pointer}
-.seg.tech-seg button:last-child{border-right:0}.seg.tech-seg button[aria-pressed=true]{background:var(--accent);color:var(--accent-ink,#0b0f14)}
+.seg.tech-seg{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px;max-width:100%}
+.seg.tech-seg button{border:1px solid var(--line);border-radius:7px;background:var(--panel2,var(--panel));padding:6px 12px;font:700 13px var(--display);color:var(--fg);cursor:pointer;white-space:nowrap}
+.seg.tech-seg button:hover{border-color:var(--accent)}.seg.tech-seg button[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink,#0b0f14)}
+.field:has(.tech-seg){min-width:0;max-width:100%;grid-template-columns:minmax(0,1fr)}
+/* tables fit the box on wide windows: no forced minimum width, headers wrap, a little less padding */
+@media (min-width:1200px){.tbl>table{min-width:0!important}.tbl th{white-space:normal}.tbl th,.tbl td{padding:6px 8px}.tbl td .acts{flex-wrap:wrap!important}.tbl td.isk .muted{display:block}.tbl td:not(:first-child){max-width:220px;overflow-wrap:anywhere}.stage .tbl td:first-child{min-width:170px!important}.tbl .pill{white-space:normal}}
 .ready-only{font-size:14px;font-weight:600;padding:8px 12px;border:1px solid var(--line);border-radius:8px;gap:8px}.ready-only:has(input:checked){border-color:var(--accent);color:var(--accent)}
 .chip.tech-t1{opacity:.75}.chip.tech-t2{color:#6fb6ff;border-color:#6fb6ff}.chip.tech-t3{color:#c58bff;border-color:#c58bff}.chip.tech-faction{color:#e8b84a;border-color:#e8b84a}
 .cw-s{width:110px}.cw-m{width:180px}.cw-l{width:240px}.cw-xl{width:290px}
@@ -1930,7 +1933,7 @@ function kindOf(t){const r=R()[t],vm=(S.vol&&S.vol.meta&&S.vol.meta[t])||[],ig=i
 /* Building now: the jobs making this item, with a progress bar like the build planner */
 function buildingCell(t){const js=jobsOf(t).filter(j=>j.act===1||j.act===11||j.act==null);
   if(!js.length)return '<span class="muted" style="font-size:12px">Not building</span>';
-  return `<div style="font-size:12px;line-height:1.45;min-width:170px">${js.map(j=>{const fin=j.status==='ready'||Date.parse(j.end)<=Date.now();
+  return `<div style="font-size:12px;line-height:1.45;min-width:130px">${js.map(j=>{const fin=j.status==='ready'||Date.parse(j.end)<=Date.now();
     return `<div><b>${esc(j.char||'You')}</b> <span class="${fin?'s-done':'muted'}">· ${fmt(+j.units||+j.runs||0)} ${fin?'ready to deliver':'done '+esc(dayFmt(Date.parse(j.end)))}</span></div>`+jobBar(j);}).join('')}</div>`;}
 const osCatOk=t=>{const c=S.mk.osCats||[];return !c.length||c.includes(kindOf(t));};
 const osCatBar=()=>{const c=S.mk.osCats||[];return `<div class="field" style="flex-basis:100%" title="Show only these kinds of items in both lists below. Pick several, or All.">Show only<div class="seg tech-seg" role="group" aria-label="Item kinds" style="flex-wrap:wrap">${OS_CATS.map(([v,l])=>`<button type="button" data-act="mk-f" data-f="osCats" data-v="${v}" aria-pressed="${c.includes(v)}">${l}</button>`).join('')}<button type="button" data-act="mk-f" data-f="osCats" data-v="" aria-pressed="${!c.length}">All</button></div></div>`;};

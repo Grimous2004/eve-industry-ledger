@@ -5,6 +5,9 @@
 (function () {
   'use strict';
   const NOTES = [
+    { v: '0.5.54', items: [
+      '<b>Everything fits the window.</b> The Show only, Tech, Ship class and Size buttons wrap onto a second line instead of running off the box, and on wide screens tables squeeze their columns to fit instead of scrolling sideways.',
+    ] },
     { v: '0.5.53', items: [
       '<b>Suggest to sell covers all of Jita now.</b> Every item that trades well in Jita and nobody sells here is suggested, even with no sales here yet, no orders of yours and no blueprint. Items with no blueprint in the game (faction drones, navy ammo, deadspace gear) are marked <b>Import from Jita</b>, with the Jita price as their cost.',
       '<b>Show more</b> button under Suggest to sell, 120 items at a time.',
