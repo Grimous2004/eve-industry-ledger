@@ -1794,9 +1794,17 @@ function shipClassOf(t){if(!isShip(t))return null;const g=(R()[t].group||'').spl
   if(/frigate|interceptor|covert ops|bomber|corvette/.test(g))return 'frigate';
   return 'other';}
 const SIZES=[['S','S / Small'],['M','M / Medium'],['L','L / Large'],['XL','XL / X-Large'],['CAP','Capital']];
+// turret and launcher sizes, from the gun's name (they don't say Small/Medium/Large)
+function weapSize(n){n=n.replace(/^'[^']*' */,'');
+  if(/^(Quad 3500mm|6x2500mm|Hexa 2500mm|Dual 1000mm|Ion Siege|Quad Mega Pulse|Dual Giga|Ultratidal|Capital |XL (Torpedo|Cruise))/i.test(n))return 'CAP';
+  if(/^(Rapid Heavy Missile|Cruise Missile|Torpedo) Launcher|^(Dual 425mm|Dual 650mm|800mm Repeating|1200mm|1400mm|Dual 250mm|350mm|425mm Railgun|Dual Heavy (Pulse|Beam)|Mega (Pulse|Beam)|Tachyon|Supratidal|Large )|Blaster Cannon/i.test(n))return 'L';
+  if(/^(Rapid Light Missile|Heavy Missile|Heavy Assault Missile) Launcher|^(Dual 180mm|220mm|425mm AutoCannon|650mm|720mm|Dual 150mm|200mm Railgun|250mm Railgun|Focused Medium|Heavy (Pulse|Beam) Laser|Quad Light Beam|Heavy (Electron|Ion|Neutron) Blaster|Heavy Entropic|Medium )/i.test(n))return 'M';
+  if(/^(Light Missile|Rocket) Launcher|^(125mm Gatling|150mm Light|200mm AutoCannon|250mm Light|280mm|75mm Gatling|125mm Railgun|150mm Railgun|Gatling Pulse|Dual Light (Pulse|Beam)|Light (Electron|Ion|Neutron) Blaster|Light Entropic|Small )/i.test(n))return 'S';
+  return null;}
 function sizeOf(t){const n=nameOf(t),vm=(S.vol&&S.vol.meta&&S.vol.meta[t])||[],g=(item(t).group||vm[1]||'')+' '+((R()[t]&&R()[t].group)||'');
   let m=n.match(/ (S|M|L|XL)$/);if(m)return m[1];
   if(/^(Micro|Small) /.test(n))return 'S';if(/^Medium /.test(n))return 'M';if(/^Large /.test(n))return 'L';if(/^(X-Large|Huge) /.test(n))return 'XL';if(/^Capital /.test(n))return 'CAP';
+  {const w=weapSize(n);if(w)return w;}
   if(/XL (Cruise Missile|Torpedo)/i.test(g+' '+n))return 'XL';
   if(/Light Missile|Rocket|Defender/i.test(g+' '+n))return 'S';
   if(/Heavy Assault Missile|Heavy Missile/i.test(g+' '+n))return 'M';

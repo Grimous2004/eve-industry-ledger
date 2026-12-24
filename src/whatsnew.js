@@ -5,6 +5,9 @@
 (function () {
   'use strict';
   const NOTES = [
+    { v: '0.5.62', items: [
+      'Guns and launchers now have a size, so the <b>Small / Medium / Large / Capital</b> filters find them: autocannons, artillery, railguns, blasters, lasers, disintegrators and missile launchers (for example 125mm Gatling AutoCannon, Light Ion Blaster and 75mm Gatling Rail are Small; Rapid Light Missile Launchers are Medium).',
+    ]},
     { v: '0.5.61', items: [
       'Market stock’s <b>Modules</b> tab only lists modules that can be manufactured (no officer, deadspace or event-only modules).',
     ]},
