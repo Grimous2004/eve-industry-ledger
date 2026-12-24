@@ -5,6 +5,9 @@
 (function () {
   'use strict';
   const NOTES = [
+    { v: '0.5.71', items: [
+      'Market stock: new <b>My orders</b> tab. All your active sell orders at the market (plus items you sold out of in the last 30 days), with how fast each sells, days left and a new <b>Restock by</b> date: the day what you have listed drops under your “Restock when under” days. <b>Now</b> means it’s already time. Sort them with the Market group buttons; Show → “My items that need restocking” or “undercut” narrows the list.',
+    ]},
     { v: '0.5.70', items: [
       'Market stock: new <b>Suggested to sell</b> tab. Items nobody is listing at your market right now that sell well in Jita (at least 2M ISK a day for ammo, 100M for everything else), busiest in Jita first. Sort them with the Market group buttons like the other tabs; it works with <b>Everything I have the blueprint for</b> too.',
     ]},

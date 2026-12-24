@@ -1953,7 +1953,7 @@ function buildingCell(t){const js=jobsOf(t).filter(j=>j.act===1||j.act===11||j.a
   return `<div style="font-size:12px;line-height:1.45;min-width:130px">${js.map(j=>{const fin=j.status==='ready'||Date.parse(j.end)<=Date.now();
     return `<div><b>${esc(j.char||'You')}</b> <span class="${fin?'s-done':'muted'}">· ${fmt(+j.units||+j.runs||0)} ${fin?'ready to deliver':'done '+esc(dayFmt(Date.parse(j.end)))}</span></div>`+jobBar(j);}).join('')}</div>`;}
 /* Market stock is split into tabs by kind of item, each with the filters that make sense for it */
-const OS_TABS=[['all','All'],['suggest','Suggested to sell'],['ammo','Ammo & Charges'],['module','Ship Equipment'],['drone','Drones'],['rig','Rigs'],['ship','Ships'],['other','Other']];
+const OS_TABS=[['all','All'],['mine','My orders'],['suggest','Suggested to sell'],['ammo','Ammo & Charges'],['module','Ship Equipment'],['drone','Drones'],['rig','Rigs'],['ship','Ships'],['other','Other']];
 /* the in-game market tree (markettree.json): Ammunition & Charges > Hybrid Charges > Standard Charges > Small */
 const MT=()=>S.mtree&&S.mtree.groups&&S.mtree.types?S.mtree:null;
 let _mtc={},_mtcFor=null;
@@ -1977,14 +1977,14 @@ const osVal={tech:t=>techOf(t),size:t=>sizeOf(t),kind:t=>kindOf(t),rsize:t=>kind
 const osTab=()=>OS_TABS.some(x=>x[0]===S.mk.osTab)?S.mk.osTab:'all';
 const osF=()=>((S.mk.osF||{})[osTab()])||{};
 let SUG_SET=new Set();
-const osPass=(t,noPath)=>{const tab=osTab();if(tab==='suggest'){if(!SUG_SET.has(t))return false;}else if(tab!=='all'&&osTabOf(t)!==tab)return false;
+const osPass=(t,noPath)=>{const tab=osTab();if(tab==='suggest'){if(!SUG_SET.has(t))return false;}else if(tab!=='all'&&tab!=='mine'&&osTabOf(t)!==tab)return false;
   if(!noPath){const sel=osPathSel();if(sel.length){const p=mtPath(t);if(!p||!p.includes(sel[sel.length-1]))return false;}}return true;};
 let OS_CAT_TS=[];
 // category rows like the in-game market browser: pick a group, then its sub-groups appear underneath
 function osCatBar(){const tab=osTab();if(tab==='all'||!MT())return '';
   const paths=OS_CAT_TS.map(mtPath).filter(Boolean),sel=osPathSel();if(!paths.length)return '';
   // level 0 = the groups right under this tab's top group (Rigs: under Ship and Module Modifications > Rigs)
-  const base=tab==='rig'?2:tab==='other'||tab==='suggest'?0:1;let out='';
+  const base=tab==='rig'?2:tab==='other'||tab==='suggest'||tab==='mine'?0:1;let out='';
   for(let lv=0;lv<=sel.length;lv++){const parent=lv?sel[lv-1]:null,cnt=new Map();
     for(const p of paths){const i=base+lv-1;if(lv&&p[i]!==parent)continue;const g=p[base+lv];if(g!=null)cnt.set(g,(cnt.get(g)||0)+1);}
     if(!cnt.size)break;
@@ -1994,7 +1994,7 @@ function osCatBar(){const tab=osTab();if(tab==='all'||!MT())return '';
   return out?`<div class="field" style="grid-column:1/-1">Market group${out}</div>`:'';}
 const osTabsBar=counts=>`<div class="tabs" role="tablist" style="margin-top:4px">${OS_TABS.map(([v,l])=>`<button role="tab" data-act="os-tab" data-k="${v}" aria-selected="${osTab()===v}">${l}${counts&&counts[v]!=null?` <span class="tab-n">${fmt(counts[v])}</span>`:''}</button>`).join('')}</div>`;
 const osSubBar=()=>{const f=osF();return OS_SUB[osTab()].map(([key,label,opts])=>`<div class="field" title="Pick one or more; All clears them">${label}<div class="seg tech-seg" role="group" aria-label="${label}">${opts.map(([v,l])=>`<button type="button" data-act="os-f" data-f="${key}" data-v="${v}" aria-pressed="${(f[key]||[]).includes(v)}">${l}</button>`).join('')}<button type="button" data-act="os-f" data-f="${key}" data-v="" aria-pressed="${!(f[key]||[]).length}">All</button></div></div>`).join('');};
-const everything0=()=>['all','bp'].includes(S.mk.osShow||'all')||osTab()==='suggest';
+const everything0=()=>osTab()==='mine'?false:['all','bp'].includes(S.mk.osShow||'all')||osTab()==='suggest';
 function ordersView(){const k=S.mk,O=S.orders,U3=k.osMkt==='ualx',M=U3?S.marketU:S.market,MK=U3?mktOfU:mktOf;
   const hub=(M&&M.name)||(U3?'UALX-3':'HY-RWO'),loc=M&&String(M.loc);
   const sel=(id,key,opts)=>`<select id="${id}" data-mk="${key}">${opts.map(([a,l])=>`<option value="${a}" ${String(k[key])===a?'selected':''}>${l}</option>`).join('')}</select>`;
@@ -2027,20 +2027,27 @@ function ordersView(){const k=S.mk,O=S.orders,U3=k.osMkt==='ualx',M=U3?S.marketU
   const chip={out:'<span class="pill s-warn">Sold out</span>',now:'<span class="pill s-warn">Restock now</span>',soon:'<span class="pill s-run">Make more soon</span>',ok:'<span class="pill s-done">Stocked</span>'};
   const dd=v=>v===Infinity?'—':v<1?'<1':v<10?v.toFixed(1):fmt(v),sm=v=>v<10?v.toFixed(1):fmt(v);
   const ago=O.at?Math.round((Date.now()-Date.parse(O.at))/60000):null;
+  // the day what's listed drops under the restock threshold (Restock when under N days)
+  const restockBy=x=>{if(x.st==='out'||x.st==='now')return '<b class="s-warn">Now</b>';if(!isFinite(x.left)||!x.rate)return '<span class="muted" title="Not selling yet, so no date">—</span>';
+    const g=x.left-k.osWarn,d=new Date(Date.now()+g*864e5),n=Math.floor(g);return `${d.toLocaleDateString(undefined,{month:'short',day:'numeric'})} <span class="muted">(${n<1?'within a day':n<2?'tomorrow':'in '+n+' days'})</span>`;};
   const everything=everything0();
-  const sg=suggestSection(loc,hub,MK,new Map(rows.map(x=>[x.t,x])),everything);counts=sg.counts;if(!everything)for(const x of rows){counts.all++;counts[osTabOf(x.t)]++;}
+  const mineTab=osTab()==='mine';
+  const sg=suggestSection(loc,hub,MK,new Map(rows.map(x=>[x.t,x])),mineTab?['all','bp'].includes(k.osShow||'all'):everything);counts=sg.counts;if(!everything&&!mineTab)for(const x of rows){counts.all++;counts[osTabOf(x.t)]++;}
+  counts.mine=rows.length;
+  if(mineTab)OS_CAT_TS=rows.filter(x=>osPass(x.t,true)).map(x=>x.t);
   if(everything)return head()+miss+`<p class="note" style="margin:0 0 -6px">You list ${rows.filter(x=>!x.gone).length} items here · ${isk(iskOn)} ISK on the market · <b>${need}</b> of yours to restock now · ${und} undercut${ago!=null?` · orders read ${ago<1?'just now':ago<120?ago+' min ago':Math.round(ago/60)+' h ago'}`:''}. Pick <b>Only what I list</b> above for just your orders.</p>`+sg.html;
-  return head()+miss+`<section class="stage"><header><h2>Your stock at ${esc(hub)}</h2><span class="muted">${rows.filter(x=>!x.gone).length} items listed · ${isk(iskOn)} ISK on the market · <b>${need}</b> to restock now · ${und} undercut${ago!=null?` · read ${ago<1?'just now':ago<120?ago+' min ago':Math.round(ago/60)+' h ago'}`:''}</span></header>
-    ${list.length?`<div class="tbl"><table style="min-width:1000px"><thead><tr><th>Item</th><th style="text-align:left">Status</th><th style="text-align:left" title="Industry jobs making this item right now">Building</th><th title="What you have listed there now">Your listed</th><th>Your price</th><th title="Lowest sell order there, anyone's">Lowest there</th><th title="What everyone has listed there">All listed</th><th title="Units a day: from your own sales there over the last ${win} days, or (est.) from the market’s sales times your share of what’s listed">Sells / day</th><th title="How long what you have listed lasts at that pace">Days left</th><th title="In your hangars and in production">Hangar + building</th><th title="Enough for ${k.osTarget} days of sales, minus listed, hangar and building">Make</th><th></th></tr></thead><tbody>
+  return head()+miss+`<section class="stage"><header><h2>${mineTab?'My orders':'Your stock'} at ${esc(hub)}</h2><span class="muted">${rows.filter(x=>!x.gone).length} items listed · ${isk(iskOn)} ISK on the market · <b>${need}</b> to restock now · ${und} undercut${ago!=null?` · read ${ago<1?'just now':ago<120?ago+' min ago':Math.round(ago/60)+' h ago'}`:''}</span></header>
+    ${list.length?`<div class="tbl"><table style="min-width:1000px"><thead><tr><th>Item</th><th style="text-align:left">Status</th><th style="text-align:left" title="Industry jobs making this item right now">Building</th><th title="What you have listed there now">Your listed</th><th>Your price</th><th title="Lowest sell order there, anyone's">Lowest there</th><th title="What everyone has listed there">All listed</th><th title="Units a day: from your own sales there over the last ${win} days, or (est.) from the market’s sales times your share of what’s listed">Sells / day</th><th title="How long what you have listed lasts at that pace">Days left</th><th title="When to put more up: the day what you have listed drops under ${k.osWarn} days of sales">Restock by</th><th title="In your hangars and in production">Hangar + building</th><th title="Enough for ${k.osTarget} days of sales, minus listed, hangar and building">Make</th><th></th></tr></thead><tbody>
     ${list.map(x=>`<tr><td><div class="name"><span>${esc(nameOf(x.t))}</span>${x.under?`<span class="pill s-warn" title="Someone is selling cheaper than you">Undercut · ${isk(x.m.sMin)}</span>`:''}</div><div class="muted" style="font-size:12px">${x.gone?'no order up · sold here in the last 30 days':`${x.orders} order${x.orders>1?'s':''} · ${esc([...x.chars].join(', '))}`}</div></td>
       <td style="text-align:left">${chip[x.st]}</td><td style="text-align:left">${buildingCell(x.t)}</td><td class="num">${fmt(x.r)}</td><td class="num isk">${x.p!=null?isk(x.p):'—'}</td>
       <td class="num isk">${x.m.sMin?isk(x.m.sMin):'—'}</td><td class="num">${fmt(x.m.sVol||0)}${x.m.sN?` <span class="muted">(${x.m.sN})</span>`:''}</td>
       <td class="num">${x.rate?sm(x.rate):'—'}${x.est&&x.rate?' <span class="muted" title="Estimated from the whole market">est.</span>':''}</td>
       <td class="num">${x.st==='out'?'<span class="s-warn">0</span>':x.left<k.osWarn?`<span class="s-warn">${dd(x.left)}</span>`:dd(x.left)}</td>
+      <td class="num">${restockBy(x)}</td>
       <td class="num">${fmt(x.stock)}</td><td class="num"><b>${x.make?fmt(x.make):'—'}</b></td>
       <td>${x.make&&x.canBuild?`<button class="small" data-act="mk-start" data-t="${x.t}" data-q="${x.make}" title="Plan building ${fmt(x.make)}">Plan ${fmt(x.make)}</button>`:x.make?'<span class="muted" style="font-size:12px">buy it</span>':''}</td></tr>`).join('')}
     </tbody></table></div>`:`<p class="note" style="padding:0 14px 14px">${rows.length?'Nothing matches this filter.':`You have no sell orders at ${esc(hub)} and no sales there in the last 30 days.`}</p>`}
-    <p class="note" style="margin:6px 14px 12px"><b>Sold out</b> = you sold it here in the last 30 days and have no order up now. <b>Restock now</b> = what you have listed runs out in under ${k.osWarn} days; <b>Make more soon</b> = under ${k.osTarget} days. Sales rates use your wallet transactions at this market; “est.” means you haven’t sold enough there yet, so it uses the market’s sales times your share of what’s listed.</p></section>`+sg.html;}
+    <p class="note" style="margin:6px 14px 12px"><b>Sold out</b> = you sold it here in the last 30 days and have no order up now. <b>Restock now</b> = what you have listed runs out in under ${k.osWarn} days; <b>Make more soon</b> = under ${k.osTarget} days. Sales rates use your wallet transactions at this market; “est.” means you haven’t sold enough there yet, so it uses the market’s sales times your share of what’s listed. <b>Restock by</b> is the day what you have listed drops under ${k.osWarn} days of sales.</p></section>`+(mineTab?'':sg.html);}
 /* Suggest to sell: things people buy here or fly in fits, that nobody (or hardly anybody) has on the market */
 function suggestSection(loc,hub,MK,mine,everything){const k=S.mk,fee=((+k.tax||0)+(+k.broker||0))/100,mark=1+(+k.nlMark||0)/100,all=everything!=null?everything:['all','bp'].includes(k.osShow||'all');
   const C=costCtx({basis:k.basis,mfgBonus:k.mfg,rxBonus:k.rx,mode:{},buyAt:'cheap'}),bn=libByName();
