@@ -5,6 +5,9 @@
 (function () {
   'use strict';
   const NOTES = [
+    { v: '0.5.63', items: [
+      '<b>Module sizes now go by the hull they’re made for:</b> Small = frigates &amp; destroyers, Medium = cruisers &amp; battlecruisers, Large = battleships, XL = capitals. So X-Large shield boosters count as Large, Capital modules as XL, and propulsion (1MN/5MN, 10MN/50MN, 100MN/500MN, 10000MN/50000MN) and armor plates are sized too.',
+    ]},
     { v: '0.5.62', items: [
       'Guns and launchers now have a size, so the <b>Small / Medium / Large / Capital</b> filters find them: autocannons, artillery, railguns, blasters, lasers, disintegrators and missile launchers (for example 125mm Gatling AutoCannon, Light Ion Blaster and 75mm Gatling Rail are Small; Rapid Light Missile Launchers are Medium).',
     ]},

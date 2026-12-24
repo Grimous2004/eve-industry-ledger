@@ -1793,18 +1793,23 @@ function shipClassOf(t){if(!isShip(t))return null;const g=(R()[t].group||'').spl
   if(/cruiser|recon|logistics$/.test(g))return 'cruiser';
   if(/frigate|interceptor|covert ops|bomber|corvette/.test(g))return 'frigate';
   return 'other';}
-const SIZES=[['S','S / Small'],['M','M / Medium'],['L','L / Large'],['XL','XL / X-Large'],['CAP','Capital']];
+const SIZES=[['S','S / Small'],['M','M / Medium'],['L','L / Large'],['XL','XL / Capital']];
 // turret and launcher sizes, from the gun's name (they don't say Small/Medium/Large)
 function weapSize(n){n=n.replace(/^'[^']*' */,'');
-  if(/^(Quad 3500mm|6x2500mm|Hexa 2500mm|Dual 1000mm|Ion Siege|Quad Mega Pulse|Dual Giga|Ultratidal|Capital |XL (Torpedo|Cruise))/i.test(n))return 'CAP';
+  // sizes by hull: frigates & destroyers = S, cruisers & battlecruisers = M, battleships = L, capitals = XL
+  if(/^(Quad 3500mm|6x2500mm|Hexa 2500mm|Dual 1000mm|Ion Siege|Quad Mega Pulse|Dual Giga|Ultratidal|Capital |XL (Torpedo|Cruise)|50000MN|10000MN)/i.test(n))return 'XL';
+  let m=n.match(/^(\d+)mm .*Plates?\b/);if(m){const v=+m[1];return v<=200?'S':v<=400?'M':v<=1600?'L':'XL';}
+  if(/^(500MN|100MN)|^Heavy Energy (Neutralizer|Nosferatu)|^X-Large |^Micro Jump Field/i.test(n))return 'L';
+  if(/^(50MN|10MN)/i.test(n))return 'M';
+  if(/^(5MN|1MN)|^Micro /i.test(n))return 'S';
   if(/^(Rapid Heavy Missile|Cruise Missile|Torpedo) Launcher|^(Dual 425mm|Dual 650mm|800mm Repeating|1200mm|1400mm|Dual 250mm|350mm|425mm Railgun|Dual Heavy (Pulse|Beam)|Mega (Pulse|Beam)|Tachyon|Supratidal|Large )|Blaster Cannon/i.test(n))return 'L';
   if(/^(Rapid Light Missile|Heavy Missile|Heavy Assault Missile) Launcher|^(Dual 180mm|220mm|425mm AutoCannon|650mm|720mm|Dual 150mm|200mm Railgun|250mm Railgun|Focused Medium|Heavy (Pulse|Beam) Laser|Quad Light Beam|Heavy (Electron|Ion|Neutron) Blaster|Heavy Entropic|Medium )/i.test(n))return 'M';
   if(/^(Light Missile|Rocket) Launcher|^(125mm Gatling|150mm Light|200mm AutoCannon|250mm Light|280mm|75mm Gatling|125mm Railgun|150mm Railgun|Gatling Pulse|Dual Light (Pulse|Beam)|Light (Electron|Ion|Neutron) Blaster|Light Entropic|Small )/i.test(n))return 'S';
   return null;}
 function sizeOf(t){const n=nameOf(t),vm=(S.vol&&S.vol.meta&&S.vol.meta[t])||[],g=(item(t).group||vm[1]||'')+' '+((R()[t]&&R()[t].group)||'');
   let m=n.match(/ (S|M|L|XL)$/);if(m)return m[1];
-  if(/^(Micro|Small) /.test(n))return 'S';if(/^Medium /.test(n))return 'M';if(/^Large /.test(n))return 'L';if(/^(X-Large|Huge) /.test(n))return 'XL';if(/^Capital /.test(n))return 'CAP';
   {const w=weapSize(n);if(w)return w;}
+  if(/^(Micro|Small) /.test(n))return 'S';if(/^Medium /.test(n))return 'M';if(/^Large /.test(n))return 'L';if(/^X-Large /.test(n))return 'L';if(/^Huge /.test(n))return 'XL';if(/^Capital /.test(n))return 'XL';
   if(/XL (Cruise Missile|Torpedo)/i.test(g+' '+n))return 'XL';
   if(/Light Missile|Rocket|Defender/i.test(g+' '+n))return 'S';
   if(/Heavy Assault Missile|Heavy Missile/i.test(g+' '+n))return 'M';
@@ -1953,7 +1958,7 @@ const osTabOf=t=>{const k=kindOf(t);return k==='ammo'||k==='charge'?'ammo':k==='
 const OS_TECH=[['t1','T1'],['t2','T2'],['t3','T3'],['faction','Faction']];
 const OS_SUB={all:[['tech','Tech',OS_TECH]],
   ammo:[['kind','Kind',[['ammo','Ammo'],['charge','Charges']]],['tech','Tech',OS_TECH.filter(x=>x[0]!=='t3')],['size','Size',[['S','S'],['M','M'],['L','L'],['XL','XL']]]],
-  module:[['tech','Tech',OS_TECH.filter(x=>x[0]!=='t3')],['size','Size',[['S','Small'],['M','Medium'],['L','Large'],['XL','X-Large'],['CAP','Capital']]]],
+  module:[['tech','Tech',OS_TECH.filter(x=>x[0]!=='t3')],['size','Size',[['S','Small (frigate, destroyer)'],['M','Medium (cruiser, battlecruiser)'],['L','Large (battleship)'],['XL','XL (capital)']]]],
   rig:[['tech','Tech',[['t1','T1'],['t2','T2']]],['rsize','Size',[['rigS','Small'],['rigM','Medium'],['rigL','Large'],['rigC','Capital']]]],
   drone:[['tech','Tech',OS_TECH.filter(x=>x[0]!=='t3')]],
   ship:[['tech','Tech',OS_TECH],['cls','Class',SHIP_CLASS.filter(c=>c[0]!=='other')]],
@@ -2332,7 +2337,7 @@ function makeView(){
       ${R2?`<label class="field">Sort by${sel('mk-sort','sort',[['profit','Total profit'],['perRun','Profit per run'],['margin','Margin'],['runs','Most units'],['demand','Local demand']])}</label>`:''}
       <div class="field" title="Pick one or more tech levels; none picked shows everything. Applies to every tab here.">Tech<div class="seg tech-seg" role="group" aria-label="Tech level">${Object.entries(TECH_L).map(([v,l])=>`<button type="button" data-act="mk-tech" data-v="${v}" aria-pressed="${(k.techs||[]).includes(v)}">${l}</button>`).join('')}<button type="button" data-act="mk-tech" data-v="" aria-pressed="${!(k.techs||[]).length}" title="Show every tech level">All</button></div></div>
       ${sub!=='mods'&&sub!=='ammo'?`<div class="field" title="Only ships of these classes (hides everything that isn’t a ship). Applies to every tab that lists ships.">Ship class<div class="seg tech-seg" role="group" aria-label="Ship class">${SHIP_CLASS.map(([v,l])=>`<button type="button" data-act="mk-f" data-f="classes" data-v="${v}" aria-pressed="${(k.classes||[]).includes(v)}">${l}</button>`).join('')}<button type="button" data-act="mk-f" data-f="classes" data-v="" aria-pressed="${!(k.classes||[]).length}">All</button></div></div>`:''}
-      ${sub!=='ships'?`<div class="field" title="Only items of these sizes: ammo and charges S / M / L / XL, modules Small / Medium / Large / X-Large / Capital. Hides items with no size.">Size<div class="seg tech-seg" role="group" aria-label="Size">${SIZES.map(([v,l])=>`<button type="button" data-act="mk-f" data-f="sizes" data-v="${v}" aria-pressed="${(k.sizes||[]).includes(v)}">${l}</button>`).join('')}<button type="button" data-act="mk-f" data-f="sizes" data-v="" aria-pressed="${!(k.sizes||[]).length}">All</button></div></div>`:''}
+      ${sub!=='ships'?`<div class="field" title="Only items of these sizes: ammo and charges S / M / L / XL, modules Small (frigates, destroyers) / Medium (cruisers, battlecruisers) / Large (battleships) / XL (capitals). Hides items with no size.">Size<div class="seg tech-seg" role="group" aria-label="Size">${SIZES.map(([v,l])=>`<button type="button" data-act="mk-f" data-f="sizes" data-v="${v}" aria-pressed="${(k.sizes||[]).includes(v)}">${l}</button>`).join('')}<button type="button" data-act="mk-f" data-f="sizes" data-v="" aria-pressed="${!(k.sizes||[]).length}">All</button></div></div>`:''}
       ${R2?'':`<label class="row ready-only" style="align-self:end" title="Only things your hangar already has the materials for. Applies to every tab here."><input type="checkbox" data-mk="onlyReady" ${k.onlyReady?'checked':''}> Only ones ready to start</label>`}
       <label class="field">Value inputs at${sel('mk-basis','basis',[['sell','Jita sell'],['buy','Jita buy']])}</label>
       ${R2?`<label class="field">Sell at${sel('mk-at','sellAt',[['jita','Jita prices'],['jita15','Jita +15%'],['hy','HY-RWO prices'],['ualx','UALX-3 prices']])}</label>
