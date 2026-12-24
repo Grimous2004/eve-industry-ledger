@@ -5,6 +5,9 @@
 (function () {
   'use strict';
   const NOTES = [
+    { v: '0.5.68', items: [
+      'Market stock’s <b>Other</b> tab now holds everything else that can be built, sorted by the in-game top-level groups: Structure Equipment, Structure Modifications (structure rigs), Structures, Manufacture &amp; Research (components, fuel blocks), Implants &amp; Boosters, Mutaplasmids &amp; Subsystems, Filaments and more.',
+    ]},
     { v: '0.5.67', items: [
       '<b>Ship Equipment</b> lists every module that can be manufactured in the game again, so every in-game group is there (Compressors, Electronic Warfare, Engineering Equipment, Smartbombs…). Officer, deadspace and other loot-only modules stay out. Set <b>Blueprint</b> to “I have the blueprint” to see only what you can make; T2 modules you can invent show <b>Invent · from …</b>.',
     ]},

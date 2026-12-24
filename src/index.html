@@ -1983,7 +1983,7 @@ let OS_CAT_TS=[];
 function osCatBar(){const tab=osTab();if(tab==='all'||!MT())return '';
   const paths=OS_CAT_TS.map(mtPath).filter(Boolean),sel=osPathSel();if(!paths.length)return '';
   // level 0 = the groups right under this tab's top group (Rigs: under Ship and Module Modifications > Rigs)
-  const base=tab==='rig'?2:1;let out='';
+  const base=tab==='rig'?2:tab==='other'?0:1;let out='';
   for(let lv=0;lv<=sel.length;lv++){const parent=lv?sel[lv-1]:null,cnt=new Map();
     for(const p of paths){const i=base+lv-1;if(lv&&p[i]!==parent)continue;const g=p[base+lv];if(g!=null)cnt.set(g,(cnt.get(g)||0)+1);}
     if(!cnt.size)break;
@@ -2058,7 +2058,7 @@ function suggestSection(loc,hub,MK,mine,everything){const k=S.mk,fee=((+k.tax||0
   const goods=r=>r&&r.activity==='manufacturing'&&!/component|fuel block|^Reaction|^Planetary/i.test(r.group||'');
   // which items to look at: Everything = every item of these kinds; Needs stock = what sells here, your fits, and what's popular in Jita
   const cand=new Set(Object.keys(inFits));
-  for(const [t,r] of Object.entries(R())){if(all){if(goods(r))cand.add(t);continue;}const m=MK(t);if(m&&m.perDay>=0.1)cand.add(t);const v=VF[t];if(v&&v[0]*v[1]>=minJt(t)&&goods(r))cand.add(t);}
+  for(const [t,r] of Object.entries(R())){if(all){if(goods(r)||(r&&(r.activity==='manufacturing'||r.activity==='reaction')&&osTabOf(t)==='other'))cand.add(t);continue;}const m=MK(t);if(m&&m.perDay>=0.1)cand.add(t);const v=VF[t];if(v&&v[0]*v[1]>=minJt(t)&&goods(r))cand.add(t);}
   for(const t of Object.keys(VF)){if(R()[t]||kindOf(t)==='other')continue;const v=VF[t];if(all||v[0]*v[1]>=minJt(t))cand.add(t);}
   if(all)for(const t of mine.keys())cand.add(t);
   let rows=[];
