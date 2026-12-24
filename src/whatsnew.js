@@ -5,6 +5,10 @@
 (function () {
   'use strict';
   const NOTES = [
+    { v: '0.5.59', items: [
+      '<b>Market stock now opens on everything.</b> The <b>Show</b> box at the top starts on <b>Everything here</b>: one list of every item in the tab and filters you picked (for example all T1 small ammo), your own listings included, with its stock status here. Your listings show your amount, price and an Undercut tag in <b>You list</b>.',
+      'Pick <b>Only what I list</b>, <b>My items that need restocking</b> or <b>My items that are undercut</b> to get back your own orders table with suggestions under it.',
+    ]},
     { v: '0.5.58', items: [
       '<b>See every item’s local stock.</b> Set <b>Show</b> to <b>Everything</b> under Suggest to sell and it becomes <b>Local market</b>: every item of the tab and filters you picked (for example all T1 small ammo), each marked Out of stock, Running low, Not sold here or Stocked, with what’s listed, how fast it sells, days of stock, what you list and how many to make.',
       '<b>Sales speed:</b> uses this market’s own sales whenever there’s any record of the item here, and only projects from Jita (marked Jita est.) when there’s none.',
