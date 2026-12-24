@@ -1994,7 +1994,7 @@ function ordersView(){const k=S.mk,O=S.orders,U3=k.osMkt==='ualx',M=U3?S.marketU
     const under=x.p!=null&&m.sMin>0&&m.sMin<x.p-0.001,st=x.gone||x.r===0?'out':left<k.osWarn?'now':left<k.osTarget?'soon':'ok';
     return Object.assign(x,{m,sold,mine,rate,est:mine==null,left,stock,make,under,st,canBuild:!!r});});
   const order={out:0,now:1,soon:2,ok:3};
-  let list=rows.filter(x=>osPass(x.t)&&(k.osShow==='need'?x.st!=='ok':k.osShow==='under'?x.under:true)).sort((a,b)=>order[a.st]-order[b.st]||(a.left-b.left)||(b.rate-a.rate));
+  let list=rows.filter(x=>osPass(x.t)&&(osTabOf(x.t)!=='module'||canMakeIt(x.t))&&(k.osShow==='need'?x.st!=='ok':k.osShow==='under'?x.under:true)).sort((a,b)=>order[a.st]-order[b.st]||(a.left-b.left)||(b.rate-a.rate));
   const iskOn=rows.reduce((a,x)=>a+x.isk,0),need=rows.filter(x=>x.st==='out'||x.st==='now').length,und=rows.filter(x=>x.under).length;
   const miss=(O.missing||[]).length?`<p class="note" style="border-left:3px solid var(--warn,#e0a040);padding-left:10px">Market orders couldn’t be read for <b>${esc(O.missing.join(', '))}</b>. Use <b>⚠ Update permissions</b> in the bottom bar to log ${O.missing.length>1?'them':'it'} in again.</p>`:'';
   const chip={out:'<span class="pill s-warn">Sold out</span>',now:'<span class="pill s-warn">Restock now</span>',soon:'<span class="pill s-run">Make more soon</span>',ok:'<span class="pill s-done">Stocked</span>'};
@@ -2037,7 +2037,7 @@ function suggestSection(loc,hub,MK,mine,everything){const k=S.mk,fee=((+k.tax||0
   if(all)for(const t of mine.keys())cand.add(t);
   let rows=[];
   for(const t of cand){const my=mine.get(t),yours=my&&!my.gone?my.r:0;if(!all&&mine.has(t))continue;
-    if(!goods(R()[t])&&osTabOf(t)==='module')continue;  // modules: only ones that can be manufactured
+    if(osTabOf(t)==='module'&&!(goods(R()[t])&&canMakeIt(t)))continue;  // modules: only ones you can make (blueprint, or invent from your T1 original)
     const r=R()[t],m=MK(t)||{sMin:0,sVol:0,sN:0,sold:0,perDay:0},f=inFits[t],v=VF[t];
     /* sales speed: this market's own sales when there's any record of it here (listed or sold), otherwise Jita's scaled down */
     const local=m.sN>0||m.sold>0,jv=v?v[0]:0,est=jv*shareOf(t),rate=local?m.perDay:est;
@@ -2078,7 +2078,7 @@ function suggestSection(loc,hub,MK,mine,everything){const k=S.mk,fee=((+k.tax||0
       ${all?`<td class="num">${x.yours?`${fmt(x.yours)}${x.my.p!=null&&isFinite(x.my.p)?` <span class="muted">@ ${isk(x.my.p)}</span>`:''}${x.my.under?`<div><span class="pill s-warn" title="Someone sells cheaper: ${isk(x.m.sMin)}">Undercut</span></div>`:''}`:'—'}</td>`:''}
       <td style="text-align:left">${buildingCell(x.t)}</td>
       <td class="num isk">${isFinite(x.cost)?isk(x.cost):'—'}</td><td class="num isk">${pf(x.pu)}</td>
-      <td style="text-align:left">${!x.r?'<span class="pill s-todo" title="No blueprint exists: buy it in Jita and haul it here">Import from Jita</span>':x.have?`<span class="pill ${BPP[x.bs.k]}">${esc(x.bs.label)}</span>`:'<span class="pill s-todo">No blueprint</span>'}</td>
+      <td style="text-align:left">${!x.r?'<span class="pill s-todo" title="No blueprint exists: buy it in Jita and haul it here">Import from Jita</span>':x.have?`<span class="pill ${BPP[x.bs.k]}">${esc(x.bs.label)}</span>`:x.r.invent&&canMakeIt(x.t)?`<span class="pill s-run" title="Invent copies from your ${esc(x.r.invent.fromName)} original">Invent · from ${esc(x.r.invent.fromName)}</span>`:'<span class="pill s-todo">No blueprint</span>'}</td>
       <td class="num"><b>${x.q?fmt(x.q):'—'}</b></td><td>${x.r&&x.q?`<button class="small" data-act="mk-start" data-t="${x.t}" data-q="${x.q}">Plan ${fmt(x.q)}</button>`:''}</td></tr>`).join('')}
     </tbody></table></div>${rows.length>lim?`<p class="note" style="margin:6px 14px">Showing ${fmt(lim)} of ${fmt(rows.length)}. <button class="small" data-act="sg-more">Show ${fmt(Math.min(300,rows.length-lim))} more</button> <button class="small" data-act="sg-more" data-all="1">Show all ${fmt(rows.length)}</button></p>`:''}`:`<p class="note" style="padding:0 14px 14px">${all?'No items of this kind.':'Nothing to suggest: everything people buy here or fly in your fits is stocked. Set Show to Everything here to see the stock of every item.'}</p>`}
     <p class="note" style="margin:6px 14px 12px"><b>Sells / day</b> uses this market's own sales whenever there's any record of the item here; with no record at all it's projected from Jita (marked Jita est.)${k.sgShare==='auto'||k.sgShare==null?`, scaled by how this market compares with Jita for items that sell in both: about ${['ships','ammo','other'].map(c=>auto[c]!=null?`${(auto[c]*100).toFixed(auto[c]<0.01?3:2)}% for ${c==='other'?'modules and other items':c==='ammo'?'ammo and charges':'ships'}`:'').filter(Boolean).join(', ')}`:''}. <b>Running low</b> = under 7 days of stock at that pace. <b>Make</b> brings this market up to ${k.osTarget} days of sales after what's listed and what's in your hangars or being built. ${all?'':'Items you already list are in the table above.'}</p></section>`};}
@@ -2250,6 +2250,12 @@ function noLocalSection(kind,all){const rdy=readyMap(all);const k=S.mk,U3=mkView
     <p class="note" style="margin:6px 14px 12px">${Noun}s from your blueprint library with no sell orders on the ${esc(hubName())} market right now.${ship?' Contract columns come from the alliance contract-tracking sheet (contracts at HY-RWO); “—” means that ship isn’t tracked there.':' Modules include rigs and mining modules.'} ${mine?'Minerals you mine count as free, so Cash cost is job fees plus anything else bought (where it’s cheaper: HY-RWO, or Jita plus shipping). Minerals worth is what they’d fetch sold to HY-RWO buy orders now; Gain over selling minerals = Profit − Minerals worth, so a negative number means you’d earn more selling the minerals.':'Build cost buys each input where it’s cheaper: the Jita, HY-RWO, UALX-3 or Amarr, shipping included.'} Your price = Jita sell + ${k.nlMark}% (change it above). Profit = your price minus broker fee (${k.broker}%) and sales tax (${k.tax}%), minus build cost.${ship?' Contract columns are for comparison only; contracts are often fitted ships.':''} These settings are shared with the ${ship?'modules':'ships'} list.</p></section>`;}
 /* Blueprint filter shared by the Ships, Modules and Ammo & charges sections */
 const hasBp=bs=>!!bs&&(bs.k==='ok'||bs.k==='short');
+// can you make it: you have its blueprint, or it's T2 and you own the T1 original to invent from
+let _byName=null,_byNameLib=null;
+function canMakeIt(t){const r=R()[t];if(!r||r.activity!=='manufacturing')return false;if(hasBp(bpState(t,1)))return true;
+  const inv=r.invent;if(!inv)return false;
+  if(_byNameLib!==R()){_byNameLib=R();_byName={};for(const [k,x] of Object.entries(R()))if(x.name)_byName[x.name]=k;}
+  const src=_byName[inv.fromName];if(!src)return false;const b=bpOwned(src);return !!(b&&b.bpo)||!!S.bpMan[src];}
 const bpPass=(key,bs)=>{const v=S.mk[key]||(key==='amBp'?'all':'have');return v==='all'||(v==='have'?hasBp(bs):!hasBp(bs));};
 const bpSel=(id,key)=>`<label class="field" title="Show what you have the blueprint (or a copy) for, what you don’t, or both">Blueprint<select id="${id}" data-mk="${key}">${[['have','I have the blueprint'],['need','I don’t have it'],['all','Have it or not']].map(([a,l])=>`<option value="${a}" ${(S.mk[key]||(key==='amBp'?'all':'have'))===a?'selected':''}>${l}</option>`).join('')}</select></label>`;
 /* Ammo & charges at the chosen market: what's out of stock but selling, what's about to run out, and what nobody sells there */

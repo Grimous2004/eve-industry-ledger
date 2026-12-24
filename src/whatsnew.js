@@ -5,6 +5,9 @@
 (function () {
   'use strict';
   const NOTES = [
+    { v: '0.5.64', items: [
+      'Market stock’s <b>Modules</b> tab only lists modules you can make: ones you have a blueprint (original or copy) for, and T2 modules you can invent from a T1 original you own (marked <b>Invent · from …</b>). This applies to your own listings too.',
+    ]},
     { v: '0.5.63', items: [
       '<b>Module sizes now go by the hull they’re made for:</b> Small = frigates &amp; destroyers, Medium = cruisers &amp; battlecruisers, Large = battleships, XL = capitals. So X-Large shield boosters count as Large, Capital modules as XL, and propulsion (1MN/5MN, 10MN/50MN, 100MN/500MN, 10000MN/50000MN) and armor plates are sized too.',
     ]},
