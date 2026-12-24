@@ -1976,7 +1976,7 @@ const OS_SUB={all:[['tech','Tech',OS_TECH]],
 const osVal={tech:t=>techOf(t),size:t=>sizeOf(t),kind:t=>kindOf(t),rsize:t=>kindOf(t),cls:t=>kindOf(t)};
 const osTab=()=>OS_TABS.some(x=>x[0]===S.mk.osTab)?S.mk.osTab:'all';
 const osF=()=>((S.mk.osF||{})[osTab()])||{};
-const osPass=(t,noPath)=>{const tab=osTab();if(tab!=='all'&&osTabOf(t)!==tab)return false;for(const [key,vals] of Object.entries(osF()))if(key!=='kind'&&vals&&vals.length&&!vals.includes(osVal[key](t)))return false;
+const osPass=(t,noPath)=>{const tab=osTab();if(tab!=='all'&&osTabOf(t)!==tab)return false;
   if(!noPath){const sel=osPathSel();if(sel.length){const p=mtPath(t);if(!p||!p.includes(sel[sel.length-1]))return false;}}return true;};
 let OS_CAT_TS=[];
 // category rows like the in-game market browser: pick a group, then its sub-groups appear underneath
@@ -2002,7 +2002,7 @@ function ordersView(){const k=S.mk,O=S.orders,U3=k.osMkt==='ualx',M=U3?S.marketU
       <label class="field" title="How many days of sales to keep listed">Keep in stock for<span class="row" style="gap:4px"><input type="number" min="1" step="1" value="${k.osTarget}" data-mk="osTarget" style="width:70px"> days</span></label>
       <label class="field" title="Flag an item when what you have listed lasts less than this">Restock when under<span class="row" style="gap:4px"><input type="number" min="1" step="1" value="${k.osWarn}" data-mk="osWarn" style="width:70px"> days</span></label>
       <label class="field" title="Everything: every item of this tab and its stock here, including what you list. The others show only your own orders, plus suggestions.">Show${sel('os-show','osShow',[['all','Everything here'],['mine','Only what I list'],['need','My items that need restocking'],['under','My items that are undercut']])}</label></div>
-    <div class="controls" style="margin-top:10px">${osCatBar()}</div><div class="controls" style="margin-top:10px">${osSubBar()}</div>
+    <div class="controls" style="margin-top:10px">${osCatBar()}</div>
     <p class="note" style="margin:8px 0 0">Your sell orders at ${esc(hub)}, how fast each one sells and when to make more. <b>Make</b> covers ${k.osTarget} days of sales minus what’s listed, in your hangar and being built. Refreshed with Sync.</p></div>`;
   const head=()=>osTabsBar(counts)+head0();
   if(!loc)return head()+`<div class="empty" style="padding:16px">Pick the ${U3?'UALX-3':'HY-RWO'} market under <b>Markets</b> in the menu first.</div>`;
