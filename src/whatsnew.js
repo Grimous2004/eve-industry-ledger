@@ -5,6 +5,9 @@
 (function () {
   'use strict';
   const NOTES = [
+    { v: '0.5.60', items: [
+      '<b>Local market lists every item.</b> It no longer stops at 120: every item of the tab and filters you picked is listed (all ammo &amp; charges, for example). Only the All tab, with thousands of items, starts at 300, with <b>Show all</b> to list the rest.',
+    ]},
     { v: '0.5.59', items: [
       '<b>Market stock now opens on everything.</b> The <b>Show</b> box at the top starts on <b>Everything here</b>: one list of every item in the tab and filters you picked (for example all T1 small ammo), your own listings included, with its stock status here. Your listings show your amount, price and an Undercut tag in <b>You list</b>.',
       'Pick <b>Only what I list</b>, <b>My items that need restocking</b> or <b>My items that are undercut</b> to get back your own orders table with suggestions under it.',
