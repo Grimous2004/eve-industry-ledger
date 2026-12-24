@@ -1953,11 +1953,21 @@ function buildingCell(t){const js=jobsOf(t).filter(j=>j.act===1||j.act===11||j.a
   return `<div style="font-size:12px;line-height:1.45;min-width:130px">${js.map(j=>{const fin=j.status==='ready'||Date.parse(j.end)<=Date.now();
     return `<div><b>${esc(j.char||'You')}</b> <span class="${fin?'s-done':'muted'}">· ${fmt(+j.units||+j.runs||0)} ${fin?'ready to deliver':'done '+esc(dayFmt(Date.parse(j.end)))}</span></div>`+jobBar(j);}).join('')}</div>`;}
 /* Market stock is split into tabs by kind of item, each with the filters that make sense for it */
-const OS_TABS=[['all','All'],['ammo','Ammo & charges'],['module','Modules'],['rig','Rigs'],['drone','Drones'],['ship','Ships'],['other','Other']];
-const osTabOf=t=>{const k=kindOf(t);return k==='ammo'||k==='charge'?'ammo':k==='module'?'module':/^rig/.test(k)?'rig':k==='drone'?'drone':k==='other'?'other':'ship';};
+const OS_TABS=[['all','All'],['ammo','Ammo & Charges'],['module','Ship Equipment'],['drone','Drones'],['rig','Rigs'],['ship','Ships'],['other','Other']];
+/* the in-game market tree (markettree.json): Ammunition & Charges > Hybrid Charges > Standard Charges > Small */
+const MT=()=>S.mtree&&S.mtree.groups&&S.mtree.types?S.mtree:null;
+let _mtc={},_mtcFor=null;
+function mtPath(t){const T=MT();if(!T)return null;if(_mtcFor!==T){_mtcFor=T;_mtc={};}if(t in _mtc)return _mtc[t];
+  let g=T.types[t],p=[],n=0;while(g&&n++<12){p.unshift(+g);g=(T.groups[g]||[])[1];}return _mtc[t]=p.length?p:null;}
+const mtName=g=>{const T=MT();return T&&T.groups[g]?T.groups[g][0]:'';};
+const MT_TAB={'Ammunition & Charges':'ammo','Ship Equipment':'module','Drones':'drone','Ships':'ship'};
+const mtTabOf=p=>MT_TAB[mtName(p[0])]||(p.length>1&&mtName(p[1])==='Rigs'?'rig':'other');
+const osPathSel=()=>((S.mk.osPath||{})[osTab()])||[];
+const osTabOf=t=>{const p=mtPath(t);if(p)return mtTabOf(p);return osTabOld(t);};
+const osTabOld=t=>{const k=kindOf(t);return k==='ammo'||k==='charge'?'ammo':k==='module'?'module':/^rig/.test(k)?'rig':k==='drone'?'drone':k==='other'?'other':'ship';};
 const OS_TECH=[['t1','T1'],['t2','T2'],['t3','T3'],['faction','Faction']];
 const OS_SUB={all:[['tech','Tech',OS_TECH]],
-  ammo:[['kind','Kind',[['ammo','Ammo'],['charge','Charges']]],['tech','Tech',OS_TECH.filter(x=>x[0]!=='t3')],['size','Size',[['S','S'],['M','M'],['L','L'],['XL','XL']]]],
+  ammo:[['tech','Tech',OS_TECH.filter(x=>x[0]!=='t3')],['size','Size',[['S','S'],['M','M'],['L','L'],['XL','XL']]]],
   module:[['tech','Tech',OS_TECH.filter(x=>x[0]!=='t3')],['size','Size',[['S','Small (frigate, destroyer)'],['M','Medium (cruiser, battlecruiser)'],['L','Large (battleship)'],['XL','XL (capital)']]]],
   rig:[['tech','Tech',[['t1','T1'],['t2','T2']]],['rsize','Size',[['rigS','Small'],['rigM','Medium'],['rigL','Large'],['rigC','Capital']]]],
   drone:[['tech','Tech',OS_TECH.filter(x=>x[0]!=='t3')]],
@@ -1966,9 +1976,24 @@ const OS_SUB={all:[['tech','Tech',OS_TECH]],
 const osVal={tech:t=>techOf(t),size:t=>sizeOf(t),kind:t=>kindOf(t),rsize:t=>kindOf(t),cls:t=>kindOf(t)};
 const osTab=()=>OS_TABS.some(x=>x[0]===S.mk.osTab)?S.mk.osTab:'all';
 const osF=()=>((S.mk.osF||{})[osTab()])||{};
-const osPass=t=>{const tab=osTab();if(tab!=='all'&&osTabOf(t)!==tab)return false;for(const [key,vals] of Object.entries(osF()))if(vals&&vals.length&&!vals.includes(osVal[key](t)))return false;return true;};
+const osPass=(t,noPath)=>{const tab=osTab();if(tab!=='all'&&osTabOf(t)!==tab)return false;for(const [key,vals] of Object.entries(osF()))if(key!=='kind'&&vals&&vals.length&&!vals.includes(osVal[key](t)))return false;
+  if(!noPath){const sel=osPathSel();if(sel.length){const p=mtPath(t);if(!p||!p.includes(sel[sel.length-1]))return false;}}return true;};
+let OS_CAT_TS=[];
+// category rows like the in-game market browser: pick a group, then its sub-groups appear underneath
+function osCatBar(){const tab=osTab();if(tab==='all'||!MT())return '';
+  const paths=OS_CAT_TS.map(mtPath).filter(Boolean),sel=osPathSel();if(!paths.length)return '';
+  // level 0 = the groups right under this tab's top group (Rigs: under Ship and Module Modifications > Rigs)
+  const base=tab==='rig'?2:1;let out='';
+  for(let lv=0;lv<=sel.length;lv++){const parent=lv?sel[lv-1]:null,cnt=new Map();
+    for(const p of paths){const i=base+lv-1;if(lv&&p[i]!==parent)continue;const g=p[base+lv];if(g!=null)cnt.set(g,(cnt.get(g)||0)+1);}
+    if(!cnt.size)break;
+    const list=[...cnt].sort((a,b)=>mtName(a[0]).localeCompare(mtName(b[0])));
+    out+=`<div class="seg tech-seg os-cat" role="group" aria-label="Market group" style="margin-top:${lv?6:0}px${lv?';padding-left:'+(lv*14)+'px':''}">${lv?'<span class="muted" style="align-self:center">↳</span>':''}<button type="button" data-act="os-cat" data-lv="${lv}" data-g="" aria-pressed="${sel.length===lv}">All${lv?' '+esc(mtName(parent)):''}</button>${list.map(([g,n])=>`<button type="button" data-act="os-cat" data-lv="${lv}" data-g="${g}" aria-pressed="${sel[lv]===g}">${esc(mtName(g))} <span class="tab-n">${fmt(n)}</span></button>`).join('')}</div>`;
+    if(sel.length===lv)break;}
+  return out?`<div class="field" style="grid-column:1/-1">Market group${out}</div>`:'';}
 const osTabsBar=counts=>`<div class="tabs" role="tablist" style="margin-top:4px">${OS_TABS.map(([v,l])=>`<button role="tab" data-act="os-tab" data-k="${v}" aria-selected="${osTab()===v}">${l}${counts&&counts[v]!=null?` <span class="tab-n">${fmt(counts[v])}</span>`:''}</button>`).join('')}</div>`;
 const osSubBar=()=>{const f=osF();return OS_SUB[osTab()].map(([key,label,opts])=>`<div class="field" title="Pick one or more; All clears them">${label}<div class="seg tech-seg" role="group" aria-label="${label}">${opts.map(([v,l])=>`<button type="button" data-act="os-f" data-f="${key}" data-v="${v}" aria-pressed="${(f[key]||[]).includes(v)}">${l}</button>`).join('')}<button type="button" data-act="os-f" data-f="${key}" data-v="" aria-pressed="${!(f[key]||[]).length}">All</button></div></div>`).join('');};
+const everything0=()=>(S.mk.osShow||'all')==='all';
 function ordersView(){const k=S.mk,O=S.orders,U3=k.osMkt==='ualx',M=U3?S.marketU:S.market,MK=U3?mktOfU:mktOf;
   const hub=(M&&M.name)||(U3?'UALX-3':'HY-RWO'),loc=M&&String(M.loc);
   const sel=(id,key,opts)=>`<select id="${id}" data-mk="${key}">${opts.map(([a,l])=>`<option value="${a}" ${String(k[key])===a?'selected':''}>${l}</option>`).join('')}</select>`;
@@ -1977,7 +2002,7 @@ function ordersView(){const k=S.mk,O=S.orders,U3=k.osMkt==='ualx',M=U3?S.marketU
       <label class="field" title="How many days of sales to keep listed">Keep in stock for<span class="row" style="gap:4px"><input type="number" min="1" step="1" value="${k.osTarget}" data-mk="osTarget" style="width:70px"> days</span></label>
       <label class="field" title="Flag an item when what you have listed lasts less than this">Restock when under<span class="row" style="gap:4px"><input type="number" min="1" step="1" value="${k.osWarn}" data-mk="osWarn" style="width:70px"> days</span></label>
       <label class="field" title="Everything: every item of this tab and its stock here, including what you list. The others show only your own orders, plus suggestions.">Show${sel('os-show','osShow',[['all','Everything here'],['mine','Only what I list'],['need','My items that need restocking'],['under','My items that are undercut']])}</label></div>
-    <div class="controls" style="margin-top:10px">${osSubBar()}</div>
+    <div class="controls" style="margin-top:10px">${osCatBar()}</div><div class="controls" style="margin-top:10px">${osSubBar()}</div>
     <p class="note" style="margin:8px 0 0">Your sell orders at ${esc(hub)}, how fast each one sells and when to make more. <b>Make</b> covers ${k.osTarget} days of sales minus what’s listed, in your hangar and being built. Refreshed with Sync.</p></div>`;
   const head=()=>osTabsBar(counts)+head0();
   if(!loc)return head()+`<div class="empty" style="padding:16px">Pick the ${U3?'UALX-3':'HY-RWO'} market under <b>Markets</b> in the menu first.</div>`;
@@ -1994,6 +2019,7 @@ function ordersView(){const k=S.mk,O=S.orders,U3=k.osMkt==='ualx',M=U3?S.marketU
     const under=x.p!=null&&m.sMin>0&&m.sMin<x.p-0.001,st=x.gone||x.r===0?'out':left<k.osWarn?'now':left<k.osTarget?'soon':'ok';
     return Object.assign(x,{m,sold,mine,rate,est:mine==null,left,stock,make,under,st,canBuild:!!r});});
   const order={out:0,now:1,soon:2,ok:3};
+  if(!everything0())OS_CAT_TS=rows.filter(x=>osPass(x.t,true)&&(osTabOf(x.t)!=='module'||canMakeIt(x.t))).map(x=>x.t);
   let list=rows.filter(x=>osPass(x.t)&&(osTabOf(x.t)!=='module'||canMakeIt(x.t))&&(k.osShow==='need'?x.st!=='ok':k.osShow==='under'?x.under:true)).sort((a,b)=>order[a.st]-order[b.st]||(a.left-b.left)||(b.rate-a.rate));
   const iskOn=rows.reduce((a,x)=>a+x.isk,0),need=rows.filter(x=>x.st==='out'||x.st==='now').length,und=rows.filter(x=>x.under).length;
   const miss=(O.missing||[]).length?`<p class="note" style="border-left:3px solid var(--warn,#e0a040);padding-left:10px">Market orders couldn’t be read for <b>${esc(O.missing.join(', '))}</b>. Use <b>⚠ Update permissions</b> in the bottom bar to log ${O.missing.length>1?'them':'it'} in again.</p>`:'';
@@ -2052,6 +2078,7 @@ function suggestSection(loc,hub,MK,mine,everything){const k=S.mk,fee=((+k.tax||0
     const score=rate*sellP+(f?f.n*sellP*2:0);
     rows.push({t,r,m,f,st,left,bs,have,jita,sellP,cost,pu,q,score,jv,est,local,rate,yours,my,stock});}
   const counts={all:0};for(const [v] of OS_TABS)counts[v]=0;for(const x of rows){counts.all++;counts[osTabOf(x.t)]++;}
+  if(all)OS_CAT_TS=rows.filter(x=>osPass(x.t,true)&&(osTabOf(x.t)!=='module'||canMakeIt(x.t))).map(x=>x.t);
   rows=rows.filter(x=>osPass(x.t));
   const ord={out:0,low:1,none:2,ok:3};
   rows.sort((a,b)=>ord[a.st]-ord[b.st]||b.score-a.score||b.rate-a.rate||nameOf(a.t).localeCompare(nameOf(b.t)));
@@ -2568,6 +2595,7 @@ app.addEventListener('click',async e=>{
     catch(err){if(!err||err.code!=='declined')toast('Couldn’t save the file here.');}}
   else if(act==='am-all'){S.mk.amBp='all';S.mk.onlyReady=false;saveMk();render();}
   else if(act==='os-tab'){S.mk.osTab=b.dataset.k;S.sgN=0;saveMk();render();}
+  else if(act==='os-cat'){const tab=osTab(),lv=+b.dataset.lv,g=b.dataset.g?+b.dataset.g:null;S.mk.osPath=Object.assign({},S.mk.osPath);const p=(S.mk.osPath[tab]||[]).slice(0,lv);if(g!=null)p.push(g);S.mk.osPath[tab]=p;S.sgN=0;saveMk();render();}
   else if(act==='os-f'){S.sgN=0;const tab=osTab(),f=b.dataset.f,v=b.dataset.v;S.mk.osF=Object.assign({},S.mk.osF||{});const F=S.mk.osF[tab]=Object.assign({},S.mk.osF[tab]||{});const cur=new Set(F[f]||[]);if(!v)cur.clear();else if(cur.has(v))cur.delete(v);else cur.add(v);F[f]=[...cur];saveMk();render();}
   else if(act==='sg-more'){S.sgN=b.dataset.all?1e9:(S.sgN||300)+300;render();}
   else if(act==='mk-f'){const f=b.dataset.f,v=b.dataset.v,cur=new Set(S.mk[f]||[]);if(!v)cur.clear();else if(cur.has(v))cur.delete(v);else cur.add(v);S.mk[f]=[...cur];saveMk();render();}
@@ -2797,6 +2825,7 @@ render();
   db.doc(U()+'/ship').onSnapshot(d=>{S.ship=Object.assign({m3:0,coll:0,base:0,max:350000},d.exists?d.data():{});render();},fail);
   db.doc(U()+'/market_amarr').onSnapshot(d=>{S.marketA=d.exists?JSON.parse(JSON.stringify(d.data())):null;render();},()=>{});
   db.doc(U()+'/market_ualx').onSnapshot(d=>{S.marketU=d.exists?JSON.parse(JSON.stringify(d.data())):null;render();},()=>{});
+  db.doc('desktop/mtree').onSnapshot(d=>{S.mtree=d.exists?d.data():null;render();},()=>{});
   db.doc('desktop/volume').onSnapshot(d=>{S.vol=d.exists?d.data():null;render();},()=>{});
   db.doc(U()+'/orders').onSnapshot(d=>{S.orders=d.exists?JSON.parse(JSON.stringify(d.data())):null;render();},()=>{});
   db.doc(U()+'/market').onSnapshot(d=>{S.market=d.exists?JSON.parse(JSON.stringify(d.data())):null;render();},fail);

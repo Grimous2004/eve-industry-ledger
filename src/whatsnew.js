@@ -5,6 +5,10 @@
 (function () {
   'use strict';
   const NOTES = [
+    { v: '0.5.65', items: [
+      '<b>Market stock is sorted like the in-game market.</b> Tabs: Ammo &amp; Charges, Ship Equipment (was Modules), Drones, Rigs, Ships. Under each tab, <b>Market group</b> buttons match the in-game market browser (Bombs, Breacher Pods, Cap Booster Charges, Hybrid Charges…). Pick one and its sub-groups appear underneath, all the way down (Hybrid Charges › Standard Charges › Small). Each button shows how many items are in it.',
+      'The market groups come from CCP’s game data and are refreshed weekly; the app downloads them by itself.',
+    ]},
     { v: '0.5.64', items: [
       'Market stock’s <b>Modules</b> tab only lists modules you can make: ones you have a blueprint (original or copy) for, and T2 modules you can invent from a T1 original you own (marked <b>Invent · from …</b>). This applies to your own listings too.',
     ]},

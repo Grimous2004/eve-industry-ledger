@@ -382,6 +382,20 @@
       return true;
     } catch (e) { return false; }
   }
+  // the in-game market browser tree (Ammunition & Charges > Hybrid Charges > ...), rebuilt weekly on GitHub
+  const SHARED_TREE = 'https://github.com/Grimous2004/eve-industry-ledger/releases/download/prices/markettree.json';
+  async function syncTree(force) {
+    const prev = await getDoc('desktop/mtree');
+    if (!force && prev && prev.got && Date.now() - Date.parse(prev.got) < 3 * 86400e3) return false;
+    try {
+      const r = await httpFetch(SHARED_TREE + '?t=' + Math.floor(Date.now() / 864e5), { headers: { 'User-Agent': UA } });
+      if (!r.ok) return false;
+      const j = await r.json();
+      if (!j || !j.groups || !j.types) return false;
+      await db.doc('desktop/mtree').set({ at: j.at, got: new Date().toISOString(), groups: j.groups, types: j.types });
+      return true;
+    } catch (e) { return false; }
+  }
   async function syncPrices() {
     const L = (await getDoc('library/main')) || { items: {}, recipes: {} };
     const ids = Object.keys(L.items || {}).filter((t) => /^\d+$/.test(t));
@@ -734,6 +748,7 @@
     const notes = [];
     try {
       if (force || Date.now() - lastRun.markets > MARKET_EVERY - 60000) { say('Reading market prices…'); notes.push(...await syncMarkets()); lastRun.markets = Date.now(); if (await syncVolume(false)) notes.push('Jita trade volumes'); }
+      syncTree(false).catch(() => {});
       say('Reading wallets…');
       try { await syncMining(); notes.push('mining'); } catch (e) { notes.push('!mining (' + e.message + ')'); }
       try { const miss = await syncOrders(); notes.push('market orders'); if (miss.length) notes.push('!market orders for ' + miss.join(', ') + ' (click ⚠ Update permissions)'); } catch (e) { notes.push('!market orders (' + e.message + ')'); }
@@ -947,6 +962,7 @@
     setInterval(checkUpdate, UPDATE_EVERY);
   }
 
-  window.ledgerEve = { orePrices, syncOrders, addItems, openMarkets, isBusy: () => state.busy, addCharacter, openRelog, sync, syncAll, syncWallet, syncMining, syncMarkets, syncFees, checkUpdate, removeCharacter, buildHangar };
+  setTimeout(() => { syncTree(false).catch(() => {}); }, 4000);
+  window.ledgerEve = { syncTree, orePrices, syncOrders, addItems, openMarkets, isBusy: () => state.busy, addCharacter, openRelog, sync, syncAll, syncWallet, syncMining, syncMarkets, syncFees, checkUpdate, removeCharacter, buildHangar };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => setTimeout(start, 300)); else setTimeout(start, 300);
 })();
