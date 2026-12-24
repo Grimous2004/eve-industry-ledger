@@ -2024,6 +2024,7 @@ function suggestSection(loc,hub,MK,mine,everything){const k=S.mk,fee=((+k.tax||0
   if(all)for(const t of mine.keys())cand.add(t);
   let rows=[];
   for(const t of cand){const my=mine.get(t),yours=my&&!my.gone?my.r:0;if(!all&&mine.has(t))continue;
+    if(!goods(R()[t])&&osTabOf(t)==='module')continue;  // modules: only ones that can be manufactured
     const r=R()[t],m=MK(t)||{sMin:0,sVol:0,sN:0,sold:0,perDay:0},f=inFits[t],v=VF[t];
     /* sales speed: this market's own sales when there's any record of it here (listed or sold), otherwise Jita's scaled down */
     const local=m.sN>0||m.sold>0,jv=v?v[0]:0,est=jv*shareOf(t),rate=local?m.perDay:est;

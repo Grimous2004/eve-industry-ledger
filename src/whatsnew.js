@@ -5,6 +5,9 @@
 (function () {
   'use strict';
   const NOTES = [
+    { v: '0.5.61', items: [
+      'Market stock’s <b>Modules</b> tab only lists modules that can be manufactured (no officer, deadspace or event-only modules).',
+    ]},
     { v: '0.5.60', items: [
       '<b>Local market lists every item.</b> It no longer stops at 120: every item of the tab and filters you picked is listed (all ammo &amp; charges, for example). Only the All tab, with thousands of items, starts at 300, with <b>Show all</b> to list the rest.',
     ]},
