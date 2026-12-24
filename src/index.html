@@ -2019,8 +2019,8 @@ function ordersView(){const k=S.mk,O=S.orders,U3=k.osMkt==='ualx',M=U3?S.marketU
     const under=x.p!=null&&m.sMin>0&&m.sMin<x.p-0.001,st=x.gone||x.r===0?'out':left<k.osWarn?'now':left<k.osTarget?'soon':'ok';
     return Object.assign(x,{m,sold,mine,rate,est:mine==null,left,stock,make,under,st,canBuild:!!r});});
   const order={out:0,now:1,soon:2,ok:3};
-  if(!everything0())OS_CAT_TS=rows.filter(x=>osPass(x.t,true)&&(osTabOf(x.t)!=='module'||canMakeIt(x.t))).map(x=>x.t);
-  let list=rows.filter(x=>osPass(x.t)&&(osTabOf(x.t)!=='module'||canMakeIt(x.t))&&(k.osShow==='need'?x.st!=='ok':k.osShow==='under'?x.under:true)).sort((a,b)=>order[a.st]-order[b.st]||(a.left-b.left)||(b.rate-a.rate));
+  if(!everything0())OS_CAT_TS=rows.filter(x=>osPass(x.t,true)&&(osTabOf(x.t)!=='module'||(R()[x.t]&&R()[x.t].activity==='manufacturing'))).map(x=>x.t);
+  let list=rows.filter(x=>osPass(x.t)&&(osTabOf(x.t)!=='module'||(R()[x.t]&&R()[x.t].activity==='manufacturing'))&&(k.osShow==='need'?x.st!=='ok':k.osShow==='under'?x.under:true)).sort((a,b)=>order[a.st]-order[b.st]||(a.left-b.left)||(b.rate-a.rate));
   const iskOn=rows.reduce((a,x)=>a+x.isk,0),need=rows.filter(x=>x.st==='out'||x.st==='now').length,und=rows.filter(x=>x.under).length;
   const miss=(O.missing||[]).length?`<p class="note" style="border-left:3px solid var(--warn,#e0a040);padding-left:10px">Market orders couldn’t be read for <b>${esc(O.missing.join(', '))}</b>. Use <b>⚠ Update permissions</b> in the bottom bar to log ${O.missing.length>1?'them':'it'} in again.</p>`:'';
   const chip={out:'<span class="pill s-warn">Sold out</span>',now:'<span class="pill s-warn">Restock now</span>',soon:'<span class="pill s-run">Make more soon</span>',ok:'<span class="pill s-done">Stocked</span>'};
@@ -2063,7 +2063,7 @@ function suggestSection(loc,hub,MK,mine,everything){const k=S.mk,fee=((+k.tax||0
   if(all)for(const t of mine.keys())cand.add(t);
   let rows=[];
   for(const t of cand){const my=mine.get(t),yours=my&&!my.gone?my.r:0;if(!all&&mine.has(t))continue;
-    if(osTabOf(t)==='module'&&!(goods(R()[t])&&canMakeIt(t)))continue;  // modules: only ones you can make (blueprint, or invent from your T1 original)
+    if(osTabOf(t)==='module'&&!goods(R()[t]))continue;  // ship equipment: only modules that can be manufactured in the game
     const r=R()[t],m=MK(t)||{sMin:0,sVol:0,sN:0,sold:0,perDay:0},f=inFits[t],v=VF[t];
     /* sales speed: this market's own sales when there's any record of it here (listed or sold), otherwise Jita's scaled down */
     const local=m.sN>0||m.sold>0,jv=v?v[0]:0,est=jv*shareOf(t),rate=local?m.perDay:est;
@@ -2078,7 +2078,7 @@ function suggestSection(loc,hub,MK,mine,everything){const k=S.mk,fee=((+k.tax||0
     const score=rate*sellP+(f?f.n*sellP*2:0);
     rows.push({t,r,m,f,st,left,bs,have,jita,sellP,cost,pu,q,score,jv,est,local,rate,yours,my,stock});}
   const counts={all:0};for(const [v] of OS_TABS)counts[v]=0;for(const x of rows){counts.all++;counts[osTabOf(x.t)]++;}
-  if(all)OS_CAT_TS=rows.filter(x=>osPass(x.t,true)&&(osTabOf(x.t)!=='module'||canMakeIt(x.t))).map(x=>x.t);
+  if(all)OS_CAT_TS=rows.filter(x=>osPass(x.t,true)&&(osTabOf(x.t)!=='module'||(R()[x.t]&&R()[x.t].activity==='manufacturing'))).map(x=>x.t);
   rows=rows.filter(x=>osPass(x.t));
   const ord={out:0,low:1,none:2,ok:3};
   rows.sort((a,b)=>ord[a.st]-ord[b.st]||b.score-a.score||b.rate-a.rate||nameOf(a.t).localeCompare(nameOf(b.t)));

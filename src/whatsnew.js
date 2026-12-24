@@ -5,6 +5,9 @@
 (function () {
   'use strict';
   const NOTES = [
+    { v: '0.5.67', items: [
+      '<b>Ship Equipment</b> lists every module that can be manufactured in the game again, so every in-game group is there (Compressors, Electronic Warfare, Engineering Equipment, Smartbombs…). Officer, deadspace and other loot-only modules stay out. Set <b>Blueprint</b> to “I have the blueprint” to see only what you can make; T2 modules you can invent show <b>Invent · from …</b>.',
+    ]},
     { v: '0.5.66', items: [
       'Market stock: the separate <b>Tech</b>, <b>Size</b> and <b>Class</b> filters are gone. The <b>Market group</b> buttons already sort by those (Standard / Advanced / Faction, Small / Medium / Large, Frigates / Cruisers…).',
     ]},
