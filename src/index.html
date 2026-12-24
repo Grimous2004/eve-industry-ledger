@@ -1993,7 +1993,7 @@ function osCatBar(){const tab=osTab();if(tab==='all'||!MT())return '';
   return out?`<div class="field" style="grid-column:1/-1">Market group${out}</div>`:'';}
 const osTabsBar=counts=>`<div class="tabs" role="tablist" style="margin-top:4px">${OS_TABS.map(([v,l])=>`<button role="tab" data-act="os-tab" data-k="${v}" aria-selected="${osTab()===v}">${l}${counts&&counts[v]!=null?` <span class="tab-n">${fmt(counts[v])}</span>`:''}</button>`).join('')}</div>`;
 const osSubBar=()=>{const f=osF();return OS_SUB[osTab()].map(([key,label,opts])=>`<div class="field" title="Pick one or more; All clears them">${label}<div class="seg tech-seg" role="group" aria-label="${label}">${opts.map(([v,l])=>`<button type="button" data-act="os-f" data-f="${key}" data-v="${v}" aria-pressed="${(f[key]||[]).includes(v)}">${l}</button>`).join('')}<button type="button" data-act="os-f" data-f="${key}" data-v="" aria-pressed="${!(f[key]||[]).length}">All</button></div></div>`).join('');};
-const everything0=()=>(S.mk.osShow||'all')==='all';
+const everything0=()=>['all','bp'].includes(S.mk.osShow||'all');
 function ordersView(){const k=S.mk,O=S.orders,U3=k.osMkt==='ualx',M=U3?S.marketU:S.market,MK=U3?mktOfU:mktOf;
   const hub=(M&&M.name)||(U3?'UALX-3':'HY-RWO'),loc=M&&String(M.loc);
   const sel=(id,key,opts)=>`<select id="${id}" data-mk="${key}">${opts.map(([a,l])=>`<option value="${a}" ${String(k[key])===a?'selected':''}>${l}</option>`).join('')}</select>`;
@@ -2001,12 +2001,12 @@ function ordersView(){const k=S.mk,O=S.orders,U3=k.osMkt==='ualx',M=U3?S.marketU
       <label class="field">Market${sel('os-mkt','osMkt',[['hy','HY-RWO'],['ualx','UALX-3']])}</label>
       <label class="field" title="How many days of sales to keep listed">Keep in stock for<span class="row" style="gap:4px"><input type="number" min="1" step="1" value="${k.osTarget}" data-mk="osTarget" style="width:70px"> days</span></label>
       <label class="field" title="Flag an item when what you have listed lasts less than this">Restock when under<span class="row" style="gap:4px"><input type="number" min="1" step="1" value="${k.osWarn}" data-mk="osWarn" style="width:70px"> days</span></label>
-      <label class="field" title="Everything: every item of this tab and its stock here, including what you list. The others show only your own orders, plus suggestions.">Show${sel('os-show','osShow',[['all','Everything here'],['mine','Only what I list'],['need','My items that need restocking'],['under','My items that are undercut']])}</label></div>
+      <label class="field" title="Everything: every item of this tab and its stock here, including what you list. The others show only your own orders, plus suggestions.">Show${sel('os-show','osShow',[['all','Everything here'],['bp','Everything I have the blueprint for'],['mine','Only what I list'],['need','My items that need restocking'],['under','My items that are undercut']])}</label></div>
     <div class="controls" style="margin-top:10px">${osCatBar()}</div>
     <p class="note" style="margin:8px 0 0">Your sell orders at ${esc(hub)}, how fast each one sells and when to make more. <b>Make</b> covers ${k.osTarget} days of sales minus what’s listed, in your hangar and being built. Refreshed with Sync.</p></div>`;
   const head=()=>osTabsBar(counts)+head0();
   if(!loc)return head()+`<div class="empty" style="padding:16px">Pick the ${U3?'UALX-3':'HY-RWO'} market under <b>Markets</b> in the menu first.</div>`;
-  if(!O){const sg=suggestSection(loc,hub,MK,new Map(),(k.osShow||'all')==='all');counts=sg.counts;return head()+`<div class="empty" style="padding:16px"><h2>No market orders read yet</h2><p>Click <b>Sync</b> in the menu. If it says a character needs permission, use <b>⚠ Update permissions</b> in the bottom bar to let the app read market orders.</p></div>`+sg.html;}
+  if(!O){const sg=suggestSection(loc,hub,MK,new Map(),['all','bp'].includes(k.osShow||'all'));counts=sg.counts;return head()+`<div class="empty" style="padding:16px"><h2>No market orders read yet</h2><p>Click <b>Sync</b> in the menu. If it says a character needs permission, use <b>⚠ Update permissions</b> in the bottom bar to let the app read market orders.</p></div>`+sg.html;}
   const today=Math.floor(Date.now()/864e5),win=14,sales=(O.sales||{})[loc]||{};
   const by={};for(const o of O.orders||[]){if(o.buy||o.loc!==loc)continue;const x=by[o.t]=by[o.t]||{t:o.t,r:0,n:0,p:Infinity,orders:0,chars:new Set(),isk:0,oldest:o.at};x.r+=o.r;x.n+=o.n;x.p=Math.min(x.p,o.p);x.orders++;x.chars.add(o.c);x.isk+=o.r*o.p;if(o.at<x.oldest)x.oldest=o.at;}
   for(const t of Object.keys(sales)){if(by[t])continue;const last=Math.max(...Object.keys(sales[t]).map(Number));if(today-last<=30)by[t]={t,r:0,n:0,p:null,orders:0,chars:new Set(),isk:0,gone:true};}
@@ -2026,7 +2026,7 @@ function ordersView(){const k=S.mk,O=S.orders,U3=k.osMkt==='ualx',M=U3?S.marketU
   const chip={out:'<span class="pill s-warn">Sold out</span>',now:'<span class="pill s-warn">Restock now</span>',soon:'<span class="pill s-run">Make more soon</span>',ok:'<span class="pill s-done">Stocked</span>'};
   const dd=v=>v===Infinity?'—':v<1?'<1':v<10?v.toFixed(1):fmt(v),sm=v=>v<10?v.toFixed(1):fmt(v);
   const ago=O.at?Math.round((Date.now()-Date.parse(O.at))/60000):null;
-  const everything=(k.osShow||'all')==='all';
+  const everything=['all','bp'].includes(k.osShow||'all');
   const sg=suggestSection(loc,hub,MK,new Map(rows.map(x=>[x.t,x])),everything);counts=sg.counts;if(!everything)for(const x of rows){counts.all++;counts[osTabOf(x.t)]++;}
   if(everything)return head()+miss+`<p class="note" style="margin:0 0 -6px">You list ${rows.filter(x=>!x.gone).length} items here · ${isk(iskOn)} ISK on the market · <b>${need}</b> of yours to restock now · ${und} undercut${ago!=null?` · orders read ${ago<1?'just now':ago<120?ago+' min ago':Math.round(ago/60)+' h ago'}`:''}. Pick <b>Only what I list</b> above for just your orders.</p>`+sg.html;
   return head()+miss+`<section class="stage"><header><h2>Your stock at ${esc(hub)}</h2><span class="muted">${rows.filter(x=>!x.gone).length} items listed · ${isk(iskOn)} ISK on the market · <b>${need}</b> to restock now · ${und} undercut${ago!=null?` · read ${ago<1?'just now':ago<120?ago+' min ago':Math.round(ago/60)+' h ago'}`:''}</span></header>
@@ -2041,7 +2041,7 @@ function ordersView(){const k=S.mk,O=S.orders,U3=k.osMkt==='ualx',M=U3?S.marketU
     </tbody></table></div>`:`<p class="note" style="padding:0 14px 14px">${rows.length?'Nothing matches this filter.':`You have no sell orders at ${esc(hub)} and no sales there in the last 30 days.`}</p>`}
     <p class="note" style="margin:6px 14px 12px"><b>Sold out</b> = you sold it here in the last 30 days and have no order up now. <b>Restock now</b> = what you have listed runs out in under ${k.osWarn} days; <b>Make more soon</b> = under ${k.osTarget} days. Sales rates use your wallet transactions at this market; “est.” means you haven’t sold enough there yet, so it uses the market’s sales times your share of what’s listed.</p></section>`+sg.html;}
 /* Suggest to sell: things people buy here or fly in fits, that nobody (or hardly anybody) has on the market */
-function suggestSection(loc,hub,MK,mine,everything){const k=S.mk,fee=((+k.tax||0)+(+k.broker||0))/100,mark=1+(+k.nlMark||0)/100,all=everything!=null?everything:(k.osShow||'all')==='all';
+function suggestSection(loc,hub,MK,mine,everything){const k=S.mk,fee=((+k.tax||0)+(+k.broker||0))/100,mark=1+(+k.nlMark||0)/100,all=everything!=null?everything:['all','bp'].includes(k.osShow||'all');
   const C=costCtx({basis:k.basis,mfgBonus:k.mfg,rxBonus:k.rx,mode:{},buyAt:'cheap'}),bn=libByName();
   // how many of your saved fits use each item (hulls included)
   const inFits={};for(const [key,f] of Object.entries(S.fits||{})){const h=bn[String(fitHull(key)).toLowerCase()];const seen=new Set();
@@ -2071,7 +2071,7 @@ function suggestSection(loc,hub,MK,mine,everything){const k=S.mk,fee=((+k.tax||0
     const st=!m.sVol?(m.sold>0?'out':'none'):rate>0&&left<7?'low':'ok';
     if(!all){if(st==='ok')continue;const pop=v&&v[0]*v[1]>=minJt(t);if(st==='none'&&!f&&!pop)continue;
       if(k.sgSrc==='fits'&&!f)continue;if(k.sgSrc==='sales'&&!(m.sold>0))continue;if(k.sgSrc==='jita'&&!pop)continue;}
-    const bs=r?bpState(t,1):null,have=hasBp(bs);if(k.sgBp==='have'&&!have)continue;
+    const bs=r?bpState(t,1):null,have=hasBp(bs);if(k.sgBp==='have'&&!have)continue;if(k.osShow==='bp'&&!have&&!canMakeIt(t))continue;
     const jita=price(t,'sell')||(v?v[1]:0),sellP=m.sN?m.sMin:jita*mark;let cost=null,pu=null;   // costs are worked out below, only for the rows shown
     const h=H(t),stock=(+h.have||0)+(+h.building||0),out=r?r.output||1:1;
     let q=Math.ceil(rate*k.osTarget-m.sVol-stock);if(q<=0&&!rate&&f&&!m.sVol)q=f.q*5-stock;q=Math.max(0,q);if(q&&r)q=Math.ceil(q/out)*out;

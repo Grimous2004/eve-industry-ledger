@@ -5,6 +5,9 @@
 (function () {
   'use strict';
   const NOTES = [
+    { v: '0.5.69', items: [
+      'Market stock: new <b>Show → Everything I have the blueprint for</b>. Same list as Everything here, but only items you have a blueprint for, or T2 items you can invent from a T1 original you own. The tab and Market group counts follow it.',
+    ]},
     { v: '0.5.68', items: [
       'Market stock’s <b>Other</b> tab now holds everything else that can be built, sorted by the in-game top-level groups: Structure Equipment, Structure Modifications (structure rigs), Structures, Manufacture &amp; Research (components, fuel blocks), Implants &amp; Boosters, Mutaplasmids &amp; Subsystems, Filaments and more.',
     ]},
