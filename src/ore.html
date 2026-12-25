@@ -119,9 +119,30 @@ td.on{box-shadow:inset 2px 0 0 var(--ac),inset -2px 0 0 var(--ac)}
 <p class="small" style="margin:-12px 0 32px">Green cells mark the best source of each mineral among the ores shown; darker means closer to the best. In the three value columns, gold marks the best way to sell each ore. Raw and compressed values are for the plain ore (1 compressed unit = 1 ore unit) and leave out the refining yield. Yields are base reprocessing per 100 units (EVE Ref / EVE University). Prismaticite isn't listed because its normal refine output is random. Locations are a rough guide.</p>
 </section>
 
+<section class="wrap" id="ice">
+<h2 style="font-family:var(--display);margin:0 0 10px">Ice</h2>
+<div class="ctl" style="margin-bottom:14px">
+  <div><label for="iamt">Ice blocks (1 block = 1,000 m³ raw, 100 m³ compressed)</label><input id="iamt" type="number" min="0" step="any" value="1"></div>
+  <div><label for="isort">Sort by</label><select id="isort"><option value="v">Refined value (high first)</option><option value="b">Best way to sell (high first)</option><option value="n">Name</option></select></div>
+</div>
+<div class="tw scroll"><table id="it"><thead></thead><tbody></tbody></table></div>
+<p class="small" style="margin:-12px 0 32px">What each block of ice refines into at the refining yield set above, and its value at the prices shown. Gold marks the best way to sell each ice. Refining data from CCP’s game data.</p>
+</section>
+
 <script>
 {
 const M=[["Tritanium",3.93],["Pyerite",15.44],["Mexallon",60.08],["Isogen",202.60],["Nocxium",799.90],["Zydrine",958.90],["Megacyte",1975.0],["Morphite",18200]];
+// ice products: name, fallback price
+const IP=[["Heavy Water",120],["Liquid Ozone",200],["Strontium Clathrates",2500],["Helium Isotopes",600],["Hydrogen Isotopes",600],["Nitrogen Isotopes",600],["Oxygen Isotopes",600]];
+const IPS=["Heavy Water","Liquid Ozone","Stront","Helium Iso.","Hydrogen Iso.","Nitrogen Iso.","Oxygen Iso."];
+// ice: name, what one block refines into [HW, LO, Stront, He, H, N, O], where it's found
+const ICE=[
+["Clear Icicle",[69,35,1,414],"Amarr space (Helium)"],["Clear Icicle IV-Grade",[104,55,1,483],"Amarr space (Helium)"],
+["White Glaze",[69,35,1,0,0,414],"Caldari space (Nitrogen)"],["White Glaze IV-Grade",[104,55,1,0,0,483],"Caldari space (Nitrogen)"],
+["Blue Ice",[69,35,1,0,0,0,414],"Gallente space (Oxygen)"],["Blue Ice IV-Grade",[104,55,1,0,0,0,483],"Gallente space (Oxygen)"],
+["Glacial Mass",[69,35,1,0,414],"Minmatar space (Hydrogen)"],["Glacial Mass IV-Grade",[104,55,1,0,483],"Minmatar space (Hydrogen)"],
+["Glare Crust",[1381,691,35],"Low- and null-sec"],["Dark Glitter",[691,1381,69],"Low- and null-sec"],
+["Gelidus",[345,691,104],"Low- and null-sec"],["Krystallos",[173,691,173],"Low- and null-sec"]];
 const C=[["Cr. Raspite",0],["Cr. Polycrase",0],["Cr. Moissanite",0],["Cr. Kangite",0]];  // shown short; looked up by their full names
 const G4=[5,10,15],G3=[5,10],G0=[];
 // name, m3/unit, yield per 100 units [T,P,Mx,I,N,Z,Mg,Mo], grades, group, locations, crystalline index
@@ -171,12 +192,14 @@ const f=(n,d)=>n.toLocaleString("en-US",{minimumFractionDigits:d,maximumFraction
 const fv=n=>n>=1e9?f(n/1e9,2)+"b":n>=1e6?f(n/1e6,2)+"m":n>=1e3?f(n/1e3,2)+"k":f(n,2);
 const live=n=>{if(!LIVE)return null;const id=LIVE.ids&&LIVE.ids[n];const r=id&&LIVE[S.mk]&&LIVE[S.mk][id];return r&&r[S.side]>0?r[S.side]:null};
 const key=(k,i)=>k+i;
-const price=(k,i)=>{const o=S.own[key(k,i)];if(o!=null)return o;const n=k==="p"?M[i][0]:CRN[i];const v=live(n);return v!=null?v:(k==="p"?M[i][1]:C[i][1])};
+const price=(k,i)=>{const o=S.own[key(k,i)];if(o!=null)return o;const n=k==="p"?M[i][0]:k==="i"?IP[i][0]:CRN[i];const v=live(n);return v!=null?v:(k==="p"?M[i][1]:k==="i"?IP[i][1]:C[i][1])};
 const oreP=n=>live(n);
 
 // price inputs
 $("#prices").innerHTML=M.map((m,i)=>`<div><label for="p${i}">${m[0]} <span id="pm${i}"></span></label><input type="number" step="any" min="0" id="p${i}" data-k="p" data-i="${i}"></div>`).join("")+C.map((c,i)=>`<div><label for="c${i}">${c[0]} <span id="cm${i}"></span></label><input type="number" step="any" min="0" id="c${i}" data-k="c" data-i="${i}"></div>`).join("");
 function fillPrices(){M.forEach((_,i)=>{const e=$("#p"+i);if(document.activeElement!==e)e.value=+price("p",i).toFixed(2);$("#pm"+i).textContent=S.own["p"+i]!=null?"✎":""});C.forEach((_,i)=>{const e=$("#c"+i);if(document.activeElement!==e)e.value=+price("c",i).toFixed(2);$("#cm"+i).textContent=S.own["c"+i]!=null?"✎":""})}
+$("#prices").insertAdjacentHTML("beforeend",IP.map((m,i)=>`<div><label for="i${i}">${m[0]} <span id="im${i}"></span></label><input type="number" step="any" min="0" id="i${i}" data-k="i" data-i="${i}"></div>`).join(""));
+const fillIce=()=>IP.forEach((_,i)=>{const e=$("#i"+i);if(document.activeElement!==e)e.value=+price("i",i).toFixed(2);$("#im"+i).textContent=S.own["i"+i]!=null?"✎":""});
 $("#prices").addEventListener("input",e=>{const t=e.target;if(!t.dataset.k)return;const v=parseFloat(t.value);if(isNaN(v))delete S.own[t.dataset.k+t.dataset.i];else S.own[t.dataset.k+t.dataset.i]=v;save();fillPrices();draw()});
 $("#reset").onclick=()=>{S.own={};save();fillPrices();draw()};
 
@@ -205,7 +228,7 @@ function status(msg,err){
   const mins=Math.max(0,Math.round((Date.now()-Date.parse(LIVE.at))/6e4));
   el.textContent=`Live ${S.mk==="jita"?"Jita 4-4":"Amarr VIII"} ${S.side?"buy order":"sell order"} prices from market.fuzzwork.co.uk, ${mins<1?"just now":mins<90?mins+" min ago":Math.round(mins/60)+" h ago"}. They refresh every hour.`+(LIVE.error?" (Last refresh failed: "+LIVE.error+")":"");
 }
-const NAMES=()=>[...M.map(m=>m[0]),...CRN,...O.flatMap(o=>[o[0],"Compressed "+o[0]])];
+const NAMES=()=>[...M.map(m=>m[0]),...CRN,...O.flatMap(o=>[o[0],"Compressed "+o[0]]),...IP.map(p=>p[0]),...ICE.flatMap(o=>[o[0],"Compressed "+o[0]])];
 async function load(force){
   const eve=parent!==window&&parent.ledgerEve;
   if(!eve||!eve.orePrices){status();return}
@@ -257,6 +280,25 @@ function draw(){
   const how=b&&(b.best===b.val?"refined":b.best===b.cmp?"sold compressed":"sold raw");
   $("#best").innerHTML=b?(mi>=0?`Richest ${M[mi][0]} source shown: <b></b> at <b></b> ${per}. Click the column again to clear.`:`Best ore by value right now: <b></b> at <b></b> ${per}, ${how}. Click a mineral column to rank ores by it.`):"";
   if(b){const bs=$("#best").querySelectorAll("b");bs[0].textContent=b.o[0];bs[1].textContent=mi>=0?f(b.per[mi],3)+" "+M[mi][0]:fv(b.best)+" ISK"}
+  if($("#ih0"))drawIce();
+}
+$("#it thead").innerHTML="<tr><th>Ice</th>"+IP.map((m,i)=>`<th>${IPS[i]}<small id="ih${i}"></small></th>`).join("")+`<th>Refined value<small id="ihy"></small></th><th>Sell raw</th><th>Sell compressed</th><th>Found in</th></tr>`;
+if(S.iamt!=null)$("#iamt").value=S.iamt;
+$("#iamt").addEventListener("input",()=>{S.iamt=parseFloat($("#iamt").value)||0;save();drawIce()});
+$("#isort").addEventListener("input",drawIce);
+function drawIce(){
+  fillIce();
+  const n=Math.max(0,parseFloat($("#iamt").value)||0),y=Math.max(0,S.yld)/100,sort=$("#isort").value,P=IP.map((_,i)=>price("i",i));
+  IP.forEach((_,i)=>$("#ih"+i).textContent=f(P[i],2)+" ISK");$("#ihy").textContent=f(S.yld,S.yld%1?1:0)+"% yield";
+  let rows=ICE.map(o=>{const per=IP.map((_,i)=>(o[1][i]||0)*n*y);const val=per.reduce((a,u,i)=>a+u*P[i],0);
+    const rp=oreP(o[0]),cp=oreP("Compressed "+o[0]);const raw=rp!=null?rp*n:null,cmp=cp!=null?cp*n:null;return {o,per,val,raw,cmp,best:Math.max(val,raw||0,cmp||0)};});
+  if(sort==="v")rows.sort((a,b)=>b.val-a.val);else if(sort==="b")rows.sort((a,b)=>b.best-a.best);else rows.sort((a,b)=>a.o[0].localeCompare(b.o[0]));
+  const mx=IP.map((_,i)=>Math.max(0,...rows.map(r=>r.per[i])));
+  const shade=(x,m)=>{if(!m||!x)return"";const a=.12+.55*(x/m)**1.5;return` style="background:rgba(98,190,90,${a.toFixed(2)})"`};
+  $("#it tbody").innerHTML=rows.map(r=>{const won=(r.raw||0)>r.val||(r.cmp||0)>r.val?((r.cmp||0)>=(r.raw||0)?"c":"r"):"v";
+    const sell=(x,w)=>x==null?`<td class="dash" title="No ${S.mk==="jita"?"Jita":"Amarr"} price">-</td>`:`<td class="v${won===w?" best":""}"><b>${fv(x)} ISK</b></td>`;
+    return `<tr><td class="nm"><b>${r.o[0]}</b></td>`+r.per.map((u,i)=>u?`<td${shade(u,mx[i])}><b>${u<10?f(u,2):f(u,0)}</b><span class="ln g">${fv(u*P[i])}</span></td>`:`<td class="dash">-</td>`).join("")
+      +`<td class="v${won==="v"&&(r.raw!=null||r.cmp!=null)?" best":""}"><b>${fv(r.val)} ISK</b></td>`+sell(r.raw,"r")+sell(r.cmp,"c")+`<td class="loc">${r.o[2]}</td></tr>`;}).join("");
 }
 segs();fillPrices();status();
 draw();load(false);
