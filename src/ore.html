@@ -126,7 +126,8 @@ td.on{box-shadow:inset 2px 0 0 var(--ac),inset -2px 0 0 var(--ac)}
   <div><label for="isort">Sort by</label><select id="isort"><option value="v">Refined value (high first)</option><option value="b">Best way to sell (high first)</option><option value="n">Name</option></select></div>
 </div>
 <div class="tw scroll"><table id="it"><thead></thead><tbody></tbody></table></div>
-<p class="small" style="margin:-12px 0 32px">What each block of ice refines into at the refining yield set above, and its value at the prices shown. Gold marks the best way to sell each ice. Refining data from CCP’s game data.</p>
+<p id="ibest" class="small" style="margin:-4px 0 18px"></p>
+<p class="small" style="margin:-12px 0 32px">Click a product (Heavy Water, Liquid Ozone…) to rank the ice that refines into the most of it; click it again to clear. What each block of ice refines into at the refining yield set above, and its value at the prices shown. Gold marks the best way to sell each ice. Refining data from CCP’s game data.</p>
 </section>
 
 <script>
@@ -282,23 +283,28 @@ function draw(){
   if(b){const bs=$("#best").querySelectorAll("b");bs[0].textContent=b.o[0];bs[1].textContent=mi>=0?f(b.per[mi],3)+" "+M[mi][0]:fv(b.best)+" ISK"}
   if($("#ih0"))drawIce();
 }
-$("#it thead").innerHTML="<tr><th>Ice</th>"+IP.map((m,i)=>`<th>${IPS[i]}<small id="ih${i}"></small></th>`).join("")+`<th>Refined value<small id="ihy"></small></th><th>Sell raw</th><th>Sell compressed</th><th>Found in</th></tr>`;
+$("#isort").insertAdjacentHTML("beforeend",IP.map((m,i)=>`<option value="p${i}">Most ${m[0]}</option>`).join(""));
+$("#it thead").innerHTML="<tr><th>Ice</th>"+IP.map((m,i)=>`<th id="ith${i}"><button type="button" data-p="${i}" title="Show the ice that refines into the most ${m[0]}">${IPS[i]}<small id="ih${i}"></small></button></th>`).join("")+`<th>Refined value<small id="ihy"></small></th><th>Sell raw</th><th>Sell compressed</th><th>Found in</th></tr>`;
 if(S.iamt!=null)$("#iamt").value=S.iamt;
 $("#iamt").addEventListener("input",()=>{S.iamt=parseFloat($("#iamt").value)||0;save();drawIce()});
 $("#isort").addEventListener("input",drawIce);
+$("#it thead").addEventListener("click",e=>{const b=e.target.closest("button[data-p]");if(!b)return;const v="p"+b.dataset.p;$("#isort").value=$("#isort").value===v?"v":v;drawIce()});
 function drawIce(){
   fillIce();
   const n=Math.max(0,parseFloat($("#iamt").value)||0),y=Math.max(0,S.yld)/100,sort=$("#isort").value,P=IP.map((_,i)=>price("i",i));
   IP.forEach((_,i)=>$("#ih"+i).textContent=f(P[i],2)+" ISK");$("#ihy").textContent=f(S.yld,S.yld%1?1:0)+"% yield";
   let rows=ICE.map(o=>{const per=IP.map((_,i)=>(o[1][i]||0)*n*y);const val=per.reduce((a,u,i)=>a+u*P[i],0);
     const rp=oreP(o[0]),cp=oreP("Compressed "+o[0]);const raw=rp!=null?rp*n:null,cmp=cp!=null?cp*n:null;return {o,per,val,raw,cmp,best:Math.max(val,raw||0,cmp||0)};});
-  if(sort==="v")rows.sort((a,b)=>b.val-a.val);else if(sort==="b")rows.sort((a,b)=>b.best-a.best);else rows.sort((a,b)=>a.o[0].localeCompare(b.o[0]));
+  const pi=sort[0]==="p"?+sort.slice(1):-1;IP.forEach((_,i)=>$("#ith"+i).classList.toggle("on",i===pi));
+  if(pi>=0)rows=rows.filter(r=>r.per[pi]>0).sort((a,b)=>b.per[pi]-a.per[pi]);
+  else if(sort==="v")rows.sort((a,b)=>b.val-a.val);else if(sort==="b")rows.sort((a,b)=>b.best-a.best);else rows.sort((a,b)=>a.o[0].localeCompare(b.o[0]));
   const mx=IP.map((_,i)=>Math.max(0,...rows.map(r=>r.per[i])));
   const shade=(x,m)=>{if(!m||!x)return"";const a=.12+.55*(x/m)**1.5;return` style="background:rgba(98,190,90,${a.toFixed(2)})"`};
   $("#it tbody").innerHTML=rows.map(r=>{const won=(r.raw||0)>r.val||(r.cmp||0)>r.val?((r.cmp||0)>=(r.raw||0)?"c":"r"):"v";
     const sell=(x,w)=>x==null?`<td class="dash" title="No ${S.mk==="jita"?"Jita":"Amarr"} price">-</td>`:`<td class="v${won===w?" best":""}"><b>${fv(x)} ISK</b></td>`;
-    return `<tr><td class="nm"><b>${r.o[0]}</b></td>`+r.per.map((u,i)=>u?`<td${shade(u,mx[i])}><b>${u<10?f(u,2):f(u,0)}</b><span class="ln g">${fv(u*P[i])}</span></td>`:`<td class="dash">-</td>`).join("")
+    return `<tr><td class="nm"><b>${r.o[0]}</b></td>`+r.per.map((u,i)=>u?`<td${i===pi?' class="on"':""}${shade(u,mx[i])}><b>${u<10?f(u,2):f(u,0)}</b><span class="ln g">${fv(u*P[i])}</span></td>`:`<td class="dash">-</td>`).join("")
       +`<td class="v${won==="v"&&(r.raw!=null||r.cmp!=null)?" best":""}"><b>${fv(r.val)} ISK</b></td>`+sell(r.raw,"r")+sell(r.cmp,"c")+`<td class="loc">${r.o[2]}</td></tr>`;}).join("");
+  const top=rows[0];$("#ibest").innerHTML="";if(top&&pi>=0){$("#ibest").append("Most "+IP[pi][0]+": ",Object.assign(document.createElement("b"),{textContent:top.o[0]})," at ",Object.assign(document.createElement("b"),{textContent:f(top.per[pi],top.per[pi]<10?2:0)})," per "+f(n,n%1?2:0)+" block"+(n===1?"":"s")+".");}
 }
 segs();fillPrices();status();
 draw();load(false);

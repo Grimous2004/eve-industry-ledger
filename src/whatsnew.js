@@ -5,6 +5,9 @@
 (function () {
   'use strict';
   const NOTES = [
+    { v: '0.5.73', items: [
+      'Ores page, Ice table: click a product (Heavy Water, Liquid Ozone, Strontium, an isotope) to rank the ice that refines into the most of it, like the mineral columns on the ore table. Click it again to clear. The same choices are in the Ice <b>Sort by</b> box.',
+    ]},
     { v: '0.5.72', items: [
       '<b>Ice on the Ores page.</b> A new Ice table under the ores: every ice type (and its IV-Grade) with what a block refines into (Heavy Water, Liquid Ozone, Strontium Clathrates and the four isotopes), its refined value at your refining yield, and what it sells for raw or compressed, with live Jita/Amarr prices. Gold marks the best way to sell each one. Ice product prices can be overridden under Mineral prices.',
     ]},
