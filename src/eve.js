@@ -386,13 +386,13 @@
   const SHARED_TREE = 'https://github.com/Grimous2004/eve-industry-ledger/releases/download/prices/markettree.json';
   async function syncTree(force) {
     const prev = await getDoc('desktop/mtree');
-    if (!force && prev && prev.got && Date.now() - Date.parse(prev.got) < 3 * 86400e3) return false;
+    if (!force && prev && prev.got && prev.ores && Date.now() - Date.parse(prev.got) < 3 * 86400e3) return false;
     try {
       const r = await httpFetch(SHARED_TREE + '?t=' + Math.floor(Date.now() / 864e5), { headers: { 'User-Agent': UA } });
       if (!r.ok) return false;
       const j = await r.json();
       if (!j || !j.groups || !j.types) return false;
-      await db.doc('desktop/mtree').set({ at: j.at, got: new Date().toISOString(), groups: j.groups, types: j.types });
+      await db.doc('desktop/mtree').set({ at: j.at, got: new Date().toISOString(), groups: j.groups, types: j.types, ores: j.ores || [], ice: j.ice || [] });
       return true;
     } catch (e) { return false; }
   }
@@ -612,7 +612,14 @@
     if (Date.now() - pricesCache.at > MARKET_EVERY) {
       try { const p = {}; for (const x of (await esi('/markets/prices/')).data) p[x.type_id] = +x.average_price || +x.adjusted_price || 0; pricesCache = { at: Date.now(), p }; } catch (e) { /* keep the last */ }
     }
-    for (const t of types) out.types[t] = { n: (info[t] || {}).n || 'Type ' + t, v: (info[t] || {}).v || 0, p: pricesCache.p[t] || 0 };
+    // Ore and ice are valued by what they refine into (at 100%), at CCP's average mineral prices.
+    // CCP's own average price for a rarely traded ore grade can be wildly off (one odd trade sets it).
+    let refine = {};
+    try { const tr = await getDoc('desktop/mtree'); if (!tr || !tr.ores) await syncTree(true); const t2 = await getDoc('desktop/mtree') || {};
+      for (const o of [...(t2.ores || []), ...(t2.ice || [])]) refine[o.id] = o; } catch (e) { /* fall back to average prices */ }
+    const refVal = (t) => { const o = refine[t]; if (!o || !o.mats) return null; let v = 0;
+      for (const [m, q] of Object.entries(o.mats)) { const mp = pricesCache.p[m]; if (!mp) return null; v += q * mp; } return v / (o.portion || 1); };
+    for (const t of types) { const rv = refVal(t); out.types[t] = { n: (info[t] || {}).n || 'Type ' + t, v: (info[t] || {}).v || 0, p: rv != null ? rv : (pricesCache.p[t] || 0), how: rv != null ? 'refined' : 'average' }; }
     const names = await systemNames(sys);
     for (const id of sys) out.systems[id] = names[id] || 'System ' + id;
     out.missing = missing;

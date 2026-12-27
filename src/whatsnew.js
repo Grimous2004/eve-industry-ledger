@@ -5,6 +5,9 @@
 (function () {
   'use strict';
   const NOTES = [
+    { v: '0.5.76', items: [
+      '<b>Mining value fixed.</b> Ore and ice in Income › Mining are now valued by what they refine into, at average mineral prices. Before, it used EVE’s own average price for each ore grade, which for rarely traded grades can be wildly wrong: Ducinium IV-Grade was counted at about 1.66M ISK a unit, so it looked like a big part of your income. Press Sync to revalue.',
+    ]},
     { v: '0.5.75', items: [
       '<b>Item pictures.</b> Every item name in the tables (Market stock, What can I make, Make or buy, Build steps, Shopping list, Fits and more) now shows its in-game icon, and the ores and ice on the Ores page do too. The pictures come from CCP’s image server; with no internet they just don’t show.',
     ]},
