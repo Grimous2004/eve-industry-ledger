@@ -71,27 +71,28 @@ def main():
             n += 1
         return False
     ice_ids = {t for t, g in types.items() if under(g, 'Ice Ores')}
+    ore_ids = {t for t, g in types.items() if under(g, 'Ore') and not under(g, 'Ice Ores')}
     names, vols, portions = {}, {}, {}
     for t in rows(z, 'types'):
         tid = int(first(t, '_key', 'typeID', 'id'))
         names[tid] = en(first(t, 'name', 'typeName'))
-        if tid in ice_ids:
+        if tid in ice_ids or tid in ore_ids:
             vols[tid] = first(t, 'volume')
             portions[tid] = first(t, 'portionSize')
-    ice = []
+    ice, ores = [], []
     for m in rows(z, 'typeMaterials'):
         tid = int(first(m, '_key', 'typeID', 'id'))
-        if tid not in ice_ids:
+        if tid not in ice_ids and tid not in ore_ids:
             continue
         mats = {}
         for x in first(m, 'materials') or []:
             mats[str(int(first(x, 'materialTypeID', 'typeID')))] = int(first(x, 'quantity'))
-        ice.append({'id': tid, 'name': names.get(tid, ''), 'vol': vols.get(tid), 'portion': portions.get(tid), 'group': groups.get(types[tid], [''])[0], 'mats': mats})
-    mat_names = {k: names.get(int(k), '') for i in ice for k in i['mats']}
+        (ice if tid in ice_ids else ores).append({'id': tid, 'name': names.get(tid, ''), 'vol': vols.get(tid), 'portion': portions.get(tid), 'group': groups.get(types[tid], [''])[0], 'mats': mats})
+    mat_names = {k: names.get(int(k), '') for i in ice + ores for k in i['mats']}
     if len(groups) < 500 or len(types) < 5000:
         raise SystemExit(f'too little data: {len(groups)} groups, {len(types)} types')
     doc = {'at': datetime.datetime.now(datetime.timezone.utc).isoformat(timespec='seconds'), 'groups': groups, 'types': types,
-           'ice': sorted(ice, key=lambda i: i['name']), 'iceMats': mat_names}
+           'ice': sorted(ice, key=lambda i: i['name']), 'ores': sorted(ores, key=lambda i: i['name']), 'iceMats': mat_names}
     with open(out, 'w') as f:
         json.dump(doc, f, separators=(',', ':'))
     tops = sorted(n for n, p in groups.values() if not p)
