@@ -71,7 +71,7 @@ def main():
             n += 1
         return False
     ice_ids = {t for t, g in types.items() if under(g, 'Ice Ores')}
-    ore_ids = {t for t, g in types.items() if under(g, 'Ore') and not under(g, 'Ice Ores')}
+    ore_ids = {t for t, g in types.items() if under(g, 'Raw Materials') and not under(g, 'Ice Ores')}
     names, vols, portions = {}, {}, {}
     for t in rows(z, 'types'):
         tid = int(first(t, '_key', 'typeID', 'id'))
