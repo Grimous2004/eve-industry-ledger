@@ -5,6 +5,9 @@
 (function () {
   'use strict';
   const NOTES = [
+    { v: '0.5.74', items: [
+      'Ores page: <b>Sell raw</b> and <b>Sell compressed</b> now show each grade’s own market price (II-, III- and IV-Grade are separate items with their own prices). Before, every grade was valued at the base ore’s price.',
+    ]},
     { v: '0.5.73', items: [
       'Ores page, Ice table: click a product (Heavy Water, Liquid Ozone, Strontium, an isotope) to rank the ice that refines into the most of it, like the mineral columns on the ore table. Click it again to clear. The same choices are in the Ice <b>Sort by</b> box.',
     ]},

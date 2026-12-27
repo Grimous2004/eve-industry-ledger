@@ -229,7 +229,7 @@ function status(msg,err){
   const mins=Math.max(0,Math.round((Date.now()-Date.parse(LIVE.at))/6e4));
   el.textContent=`Live ${S.mk==="jita"?"Jita 4-4":"Amarr VIII"} ${S.side?"buy order":"sell order"} prices from market.fuzzwork.co.uk, ${mins<1?"just now":mins<90?mins+" min ago":Math.round(mins/60)+" h ago"}. They refresh every hour.`+(LIVE.error?" (Last refresh failed: "+LIVE.error+")":"");
 }
-const NAMES=()=>[...M.map(m=>m[0]),...CRN,...O.flatMap(o=>[o[0],"Compressed "+o[0]]),...IP.map(p=>p[0]),...ICE.flatMap(o=>[o[0],"Compressed "+o[0]])];
+const NAMES=()=>[...M.map(m=>m[0]),...CRN,...O.flatMap(o=>[o[0],"Compressed "+o[0],...o[3].flatMap((_,j)=>[o[0]+" "+GN[j],"Compressed "+o[0]+" "+GN[j]])]),...IP.map(p=>p[0]),...ICE.flatMap(o=>[o[0],"Compressed "+o[0]])];
 async function load(force){
   const eve=parent!==window&&parent.ledgerEve;
   if(!eve||!eve.orePrices){status();return}
@@ -269,7 +269,11 @@ function draw(){
     const ms=mul(o[3]);
     const nm=`<b>${o[0]}</b><small>${o[1]} m³</small>`+(sg?o[3].map((p,j)=>`<span class="ln g">${GN[j]} +${p}%</span>`).join(""):"");
     const won=(r.raw||0)>r.val||(r.cmp||0)>r.val?((r.cmp||0)>=(r.raw||0)?"c":"r"):"v";
-    const sell=(x,w)=>x==null?`<td class="dash" title="No ${S.mk==="jita"?"Jita":"Amarr"} price">-</td>`:`<td class="v${won===w?" best":""}"><span class="ln"><b>${fv(x)} ISK</b></span></td>`;
+    // each grade is its own market item with its own price
+    const gp=(pre,j)=>{const v=oreP(pre+o[0]+(j?" "+GN[j-1]:""));return v!=null?v/o[1]*amt:null};
+    const sell=(x,w)=>{const pre=w==="c"?"Compressed ":"",gl=sg?o[3].map((_,j)=>gp(pre,j+1)):[];
+      if(x==null&&!gl.some(v=>v!=null))return `<td class="dash" title="No ${S.mk==="jita"?"Jita":"Amarr"} price">-</td>`;
+      return `<td class="v${won===w?" best":""}"><span class="ln"><b>${x==null?"-":fv(x)+" ISK"}</b></span>${gl.map(v=>`<span class="ln g">${v==null?"-":fv(v)+" ISK"}</span>`).join("")}</td>`;};
     h+=`<tr><td class="nm">${nm}</td>`+M.map((_,i)=>{const u=r.per[i];if(!u)return`<td class="dash">-</td>`;
       return`<td${i===mi?' class="on"':""}${shade(u,mx[i])}>`+ms.map((k,j)=>{const x=u*k;const s=pm?fv(x*P[i]):(x<10?f(x,3):f(x,1));return j?`<span class="ln g">${s}</span>`:`<span class="ln"><b>${s}</b></span>`}).join("")+"</td>"}).join("")
       +`<td class="v${won==="v"&&(r.raw!=null||r.cmp!=null)?" best":""}"${shade(r.val,mv)}>`+ms.map((k,j)=>`<span class="ln${j?" g":""}">${j?"":"<b>"}${fv(r.val*k)} ISK${j?"":"</b>"}</span>`).join("")+"</td>"
