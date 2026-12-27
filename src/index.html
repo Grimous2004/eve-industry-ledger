@@ -81,6 +81,7 @@ th:first-child,td:first-child{text-align:left}
 tr:last-child td{border-bottom:0}
 td.inp{width:120px}
 .name{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.name>img.ico{width:24px;height:24px;border-radius:4px;flex:none;background:rgba(255,255,255,.04)}
 .name small{color:var(--muted);font-size:12px}
 
 .pill{display:inline-flex;align-items:center;gap:6px;font:600 11px/1 var(--display);letter-spacing:.06em;text-transform:uppercase;padding:4px 8px;border-radius:999px;border:1px solid currentColor;white-space:nowrap}
@@ -2850,6 +2851,18 @@ render();
     S.hangarRaw=d.exists?JSON.parse(JSON.stringify(d.data())):{items:{}};if(!S.hangarRaw.items)S.hangarRaw.items={};applyIgnore();S.ready.h=true;
     if(S.rf.st==='run'&&(S.hangar.syncedAt||'')!==S.rf.from){clearTimeout(S.rf._t);S.rf={st:'done',at:Date.now()};toast('Jobs and inventory updated.');}
     render();},fail);
+  // item pictures from CCP's image server, next to every item name in the tables
+  let icoMap=null,icoFor=null;
+  const icoId=n=>{if(icoFor!==R()){icoFor=R();icoMap=new Map();
+      for(const [t,r] of Object.entries(R()))if(r.name)icoMap.set(r.name,t);
+      for(const [t,x] of Object.entries(S.lib.items||{}))if(x&&x.name&&!icoMap.has(x.name))icoMap.set(x.name,t);
+      const vm=S.vol&&S.vol.meta;if(vm)for(const [t,m] of Object.entries(vm))if(m&&m[0]&&!icoMap.has(m[0]))icoMap.set(m[0],t);}
+    return icoMap.get(n);};
+  const addIcons=()=>{for(const d of document.querySelectorAll('.name:not([data-ico])')){d.dataset.ico='1';const sp=d.querySelector(':scope>span');if(!sp)continue;
+      const t=icoId(sp.textContent.trim());if(!t)continue;
+      const im=document.createElement('img');im.className='ico';im.loading='lazy';im.alt='';im.width=im.height=24;
+      im.src=`https://images.evetech.net/types/${t}/icon?size=32`;im.onerror=()=>im.remove();d.prepend(im);}};
+  new MutationObserver(()=>{if(!addIcons._q){addIcons._q=requestAnimationFrame(()=>{addIcons._q=0;addIcons();});}}).observe(document.body,{childList:true,subtree:true});
 })();
 })();
 </script>

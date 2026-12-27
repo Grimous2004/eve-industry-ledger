@@ -5,6 +5,9 @@
 (function () {
   'use strict';
   const NOTES = [
+    { v: '0.5.75', items: [
+      '<b>Item pictures.</b> Every item name in the tables (Market stock, What can I make, Make or buy, Build steps, Shopping list, Fits and more) now shows its in-game icon, and the ores and ice on the Ores page do too. The pictures come from CCP’s image server; with no internet they just don’t show.',
+    ]},
     { v: '0.5.74', items: [
       'Ores page: <b>Sell raw</b> and <b>Sell compressed</b> now show each grade’s own market price (II-, III- and IV-Grade are separate items with their own prices). Before, every grade was valued at the base ore’s price.',
     ]},
