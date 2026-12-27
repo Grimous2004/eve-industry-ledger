@@ -1,0 +1,27 @@
+# Once a week: the in-game market browser tree, published as markettree.json on the "prices" release.
+# The app's Market stock page sorts items into the same categories as the in-game market.
+name: Market tree
+
+on:
+  schedule:
+    - cron: '41 7 * * 3'
+  workflow_dispatch:
+  push:
+    branches: [main, test]
+    paths: ['scripts/fetch_markettree.py', '.github/workflows/markettree.yml']
+
+permissions:
+  contents: write
+
+jobs:
+  tree:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the market tree from the static data
+        run: python3 scripts/fetch_markettree.py markettree.json
+      - name: Publish markettree.json
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload prices markettree.json --clobber

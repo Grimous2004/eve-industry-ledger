@@ -105,10 +105,14 @@ tr.pricier>td:first-child{box-shadow:inset 3px 0 0 var(--warn)}
 .steps-v{display:grid;gap:16px}
 /* on wide windows everything beside the project list sits in a centred column 75% wide */
 @media (min-width:1400px){.mainc>*{width:75%;justify-self:center}}
-.seg.tech-seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden;margin-top:4px}
-.seg.tech-seg button{border:0;border-right:1px solid var(--line);border-radius:0;background:var(--panel2,var(--panel));padding:7px 14px;font:700 13px var(--display);color:var(--fg);cursor:pointer}
-.seg.tech-seg button:last-child{border-right:0}.seg.tech-seg button[aria-pressed=true]{background:var(--accent);color:var(--accent-ink,#0b0f14)}
+.seg.tech-seg{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px;max-width:100%}
+.seg.tech-seg button{border:1px solid var(--line);border-radius:7px;background:var(--panel2,var(--panel));padding:6px 12px;font:700 13px var(--display);color:var(--fg);cursor:pointer;white-space:nowrap}
+.seg.tech-seg button:hover{border-color:var(--accent)}.seg.tech-seg button[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink,#0b0f14)}
+.field:has(.tech-seg){min-width:0;max-width:100%;grid-template-columns:minmax(0,1fr)}
+/* tables fit the box on wide windows: no forced minimum width, headers wrap, a little less padding */
+@media (min-width:1200px){.tbl>table{min-width:0!important}.tbl th{white-space:normal}.tbl th,.tbl td{padding:6px 8px}.tbl td .acts{flex-wrap:wrap!important}.tbl td.isk .muted{display:block}.tbl td:not(:first-child){max-width:220px;overflow-wrap:anywhere}.stage .tbl td:first-child{min-width:170px!important}.tbl .pill{white-space:normal}}
 .ready-only{font-size:14px;font-weight:600;padding:8px 12px;border:1px solid var(--line);border-radius:8px;gap:8px}.ready-only:has(input:checked){border-color:var(--accent);color:var(--accent)}
+.tabs .tab-n{font:600 11px var(--mono);opacity:.75;margin-left:4px}
 .chip.tech-t1{opacity:.75}.chip.tech-t2{color:#6fb6ff;border-color:#6fb6ff}.chip.tech-t3{color:#c58bff;border-color:#c58bff}.chip.tech-faction{color:#e8b84a;border-color:#e8b84a}
 .cw-s{width:110px}.cw-m{width:180px}.cw-l{width:240px}.cw-xl{width:290px}
 .stage .name+div{max-width:340px}
@@ -278,7 +282,7 @@ const myDoc=name=>S.db.doc(U()+'/'+name);
 const fmt=n=>Math.round(n).toLocaleString('en-US');
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const item=t=>(S.lib.items||{})[t]||{};
-const nameOf=t=>(R()[t]&&R()[t].name)||item(t).name||(S.lib.extraNames||{})[t]||('Type '+t);
+const nameOf=t=>(R()[t]&&R()[t].name)||item(t).name||(S.lib.extraNames||{})[t]||((S.vol&&S.vol.meta&&S.vol.meta[t])||[])[0]||('Type '+t);
 const groupOf=t=>item(t).group||'Other';
 function isk(n){const a=Math.abs(n);if(!isFinite(n))return '–';
   /* two decimals: 3,623,000 → 3.62m (and 999,996 → 1.00m, not 1000.00k) */
@@ -631,7 +635,7 @@ function bbCell(p,C,t,isBuild){
 const PILL={done:['s-done','Done'],run:['s-run','Building'],part:['s-part','Partial'],todo:['s-todo','To start'],buy:['s-buy','To buy'],skip:['s-todo','Not needed']};
 const pill=(st,label)=>`<span class="pill ${PILL[st][0]}">${label||PILL[st][1]}</span>`;
 
-const GLOBAL_TABS={make:'What can I make',fits:'Fits',picks:'Alliance Stock',fac:'Structures',sync:'Hangar sync'};
+const GLOBAL_TABS={orders:'Market stock',make:'What can I make',fits:'Fits',picks:'Alliance Stock',fac:'Structures',sync:'Hangar sync'};
 /* the menu on the left switches between the ledger (project tabs) and these pages */
 window.ledgerTab=k=>{S.tab=GLOBAL_TABS[k]?k:(S.ptab||'mvb');S.confirm=null;render();window.scrollTo({top:0});};
 window.ledgerTabNow=()=>GLOBAL_TABS[S.tab]?S.tab:'ledger';
@@ -654,7 +658,7 @@ function mainView(p,ids){
   const head=headView(p,ids);
   const tabBar=tabs=>`<div class="tabs" role="tablist">${tabs.map(([k,l])=>`<button role="tab" data-act="tab" data-k="${k}" aria-selected="${S.tab===k}">${l}</button>`).join('')}</div>`;
   /* pages that don't belong to one project open from the menu on the left, on their own */
-  if(GLOBAL_TABS[S.tab]){const body=S.tab==='fits'?fitsTab():S.tab==='picks'?picksView():S.tab==='make'?makeView():S.tab==='fac'?facView():syncView();
+  if(GLOBAL_TABS[S.tab]){const body=S.tab==='orders'?ordersView():S.tab==='fits'?fitsTab():S.tab==='picks'?picksView():S.tab==='make'?makeView():S.tab==='fac'?facView():syncView();
     return `<div class="head"><div class="title"><span class="eyebrow">Industry</span><h1>${GLOBAL_TABS[S.tab]}</h1></div></div>`+pasteHint()+body;}
   if(!p||!R()[p.product]){
     const msg=!p?`<div class="empty" style="padding:16px"><h2>No projects yet</h2><p>Click Project and pick the blueprint you want to build, or open <b>What can I make</b> in the menu on the left to see what you can build right now.</p></div>`
@@ -716,17 +720,19 @@ let BPIDX=null,BPIDX_SRC=null;
 function bpIndex(){if(BPIDX_SRC!==S.lib.recipes){BPIDX_SRC=S.lib.recipes;
   BPIDX=Object.values(R()).map(r=>({t:r.typeId,r,cat:catOf(r.group),name:norm(r.name),hay:norm(r.name+' '+(r.group||'')),mats:r.materials.map(m=>norm(nameOf(m.t)))}));}
   return BPIDX;}
-const tokens=q=>norm(q).split(' ').filter(Boolean).map(t=>ALIAS[t]||t);
+/* a shorthand matches either way: "cap" finds Cap Booster as well as Capital ships, "frig" finds Frigate */
+const tokens=q=>norm(q).split(' ').filter(Boolean).map(t=>ALIAS[t]?t+'|'+ALIAS[t]:t);
+const tokIn=(h,t)=>t.split('|').some(x=>h.includes(x));
 function scoreName(e,toks,raw){
   if(!toks.length)return 1;
-  if(!toks.every(t=>e.hay.includes(t)))return 0;
+  if(!toks.every(t=>tokIn(e.hay,t)))return 0;
   const r=norm(raw);
   if(e.name===r)return 100;
   if(e.name.startsWith(r))return 80;
-  if(toks.every(t=>e.name.includes(t)))return (' '+e.name).includes(' '+toks[0])?60:40;
+  if(toks.every(t=>tokIn(e.name,t)))return toks[0].split('|').some(x=>(' '+e.name).includes(' '+x))?60:40;
   return 20;}
 function hl(text,toks){let out=esc(text);
-  toks.filter(t=>t.length>1).sort((a,b)=>b.length-a.length).forEach(t=>{
+  toks.flatMap(t=>t.split('|')).filter(t=>t.length>1).sort((a,b)=>b.length-a.length).forEach(t=>{
     out=out.replace(new RegExp('('+t.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+')','ig'),'<mark>$1</mark>');});
   return out;}
 let finderItems=[];
@@ -735,7 +741,7 @@ function finderSearch(c){
   const hits=pool.map(e=>({e,s:scoreName(e,toks,raw)})).filter(x=>x.s>0).sort((a,b)=>b.s-a.s||a.e.r.name.localeCompare(b.e.r.name)).map(x=>x.e);
   let uses=[];
   if(toks.length&&norm(raw).length>2){const seen=new Set(hits.map(e=>e.t));
-    uses=pool.filter(e=>!seen.has(e.t)&&e.mats.some(m=>toks.every(t=>m.includes(t)))).sort((a,b)=>a.r.name.localeCompare(b.r.name));}
+    uses=pool.filter(e=>!seen.has(e.t)&&e.mats.some(m=>toks.every(t=>tokIn(m,t)))).sort((a,b)=>a.r.name.localeCompare(b.r.name));}
   return {toks,hits,uses};}
 function finderList(){
   const F=S.F;let {toks,hits,uses}=finderSearch(F.cat),note='';
@@ -751,7 +757,7 @@ function finderList(){
       html+=Object.keys(g).map(k=>`<div class="gh">${esc(k)}</div>`+g[k].sort((a,b)=>a.r.name.localeCompare(b.r.name)).map(e=>row(e)).join('')).join('');}
   }
   /* Saved projects matching the search (a ship can have several), below the items so Enter starts a new look */
-  {const fp=Object.entries(S.projects).filter(([i,p])=>!isDraft(i)&&toks.length&&toks.every(x=>norm(projName(p)+' '+nameOf(p.product)+(p.fitOnly?' fit':'')).includes(x)));
+  {const fp=Object.entries(S.projects).filter(([i,p])=>!isDraft(i)&&toks.length&&toks.every(x=>tokIn(norm(projName(p)+' '+nameOf(p.product)+(p.fitOnly?' fit':'')),x)));
     if(fp.length)html+=`<div class="gh">Your projects</div>`+fp.map(([i,p])=>{const k=finderItems.length;finderItems.push({proj:i});
       return `<div class="opt2${k===F.act?' act':''}" role="option" id="bpo${k}" data-k="${k}" aria-selected="${k===F.act}"><span class="nm">${esc(projName(p))}${p.fitOnly?' <span class="chip">fit only</span>':' <span class="chip">project</span>'} <span class="muted">· ${fmt(+p.qty||1)} ${p.fitOnly?'ship'+((+p.qty||1)>1?'s':'')+' to fit':'to build'}</span></span><span class="px"></span></div>`;}).join('');}
   if(uses.length)html+=`<div class="gh">Uses “${esc(F.q.trim())}”</div>`+uses.slice(0,40).map(e=>row(e,` <span class="muted">· ${esc(e.r.group||'')}</span>`)).join('');
@@ -1758,7 +1764,7 @@ function buyAtCell(p,r){const b=r.bs||buySrc(p,r.t,r.need),j=price(r.t,p.basis||
   return `${seg}<div>${tag}</div><div class="muted" style="font-size:11px;margin-top:2px">${note}</div>`;}
 
 /* ---------- What can I make ---------- */
-const MK_DEF={mfg:1,rx:0,basis:'sell',sellAs:'list',sellAt:'jita',hySort:'day',hyAll:false,nlAll:false,nlSort:'contracts',nlMark:15,nlMine:false,amKind:'all',techs:[],amShow:'need',amAll:false,amSort:'value',shipBp:'have',modBp:'have',amBp:'all',broker:1.5,tax:3.6,sort:'profit',showAll:false};
+const MK_DEF={mfg:1,rx:0,basis:'sell',sellAs:'list',sellAt:'jita',hySort:'day',hyAll:false,nlAll:false,nlSort:'contracts',nlMark:15,nlMine:false,amKind:'all',osTab:'all',osF:{},osShow:'all',sgSrc:'all',sgBp:'all',sgShare:'auto',sgMinJ:100,osMkt:'hy',osTarget:14,osWarn:5,osShow:'all',techs:[],classes:[],sizes:[],amShow:'need',amAll:false,amSort:'value',shipBp:'have',modBp:'have',amBp:'all',broker:1.5,tax:3.6,sort:'profit',showAll:false};
 S.mk=(()=>{try{return Object.assign({},MK_DEF,JSON.parse(localStorage.getItem('cbl.make')||'{}'))}catch(e){return Object.assign({},MK_DEF)}})();
 if(S.mk.tech&&S.mk.tech!=='all'&&!S.mk.techs.length)S.mk.techs=[S.mk.tech];delete S.mk.tech;
 if(!S.mk.amV){S.mk.amV=1;S.mk.amBp='all';}   // 0.5.37 saved “I have the blueprint”, which hides nearly all ammo
@@ -1766,15 +1772,56 @@ function saveMk(){try{localStorage.setItem('cbl.make',JSON.stringify(S.mk))}catc
 /* Tech level of what a blueprint makes, for the Tech filter on What can I make:
    T3 = strategic cruisers, tactical destroyers and subsystems; T2 = invented from a T1 copy;
    Faction = navy / fleet issue and pirate-faction items (built from faction copies); everything else T1 */
-const FACTION_N=/(Navy Issue|Fleet Issue|^Caldari Navy |^Federation Navy |^Imperial Navy |^Republic Fleet |^Dread Guristas |^Domination |^True Sansha |^Dark Blood |^Shadow Serpentis |^Khanid Navy |^Ammatar Navy |^Thukker |^Syndicate |^Guristas |^Sansha |^Blood |^Serpentis |^Angel |^Arch Angel |^Guardian-Gist |^Corpus |^Pith |^Gist |^Core |^ORE |^Sisters |^Concord )/;
-function techOf(t){const r=R()[t];if(!r)return 't1';const g=r.group||'',ig=(S.lib.items&&S.lib.items[t]&&S.lib.items[t].group)||'';
+const FACTION_N=/(Navy Issue|Fleet Issue|^Caldari Navy |^Federation Navy |^Imperial Navy |^Republic Fleet |^Dread Guristas |^Domination |^True Sansha |^Dark Blood |^Shadow Serpentis |^Khanid Navy |^Ammatar Navy |^Thukker |^Syndicate |^Guristas |^Sansha |^Blood |^Serpentis |^Angel |^Arch Angel |^Guardian-Gist |^Corpus |^Pith |^Gist |^Core |^ORE |^Sisters |^Concord |^CONCORD )/;
+const DEADSPACE_N=/^(Guardian|Sanshas|Legion|A-Type|B-Type|C-Type|X-Type|Gist|Gistii|Gistum|Gistatis|Pith|Pithi|Pithum|Pithatis|Corpus|Corpii|Corpum|Corpatis|Core|Coreli|Corelum|Corelatis|Centii|Centum|Centus|Centatis|Mordu's|Sansha's|Imperial Navy|Federation Navy|Republic Fleet|Caldari Navy|Ammatar Navy|Khanid Navy|Dread Guristas|Domination|True Sansha|Dark Blood|Shadow Serpentis|Syndicate|Thukker|Sisters|ORE|CONCORD|Guristas|Blood|Serpentis|Angel|Arch Angel|Shadow|Dark|True|Dread|Unit|Hardwiring|Genolution|Ascendancy|Asklepian|High-grade|Mid-grade|Low-grade)\b/;
+function techOf(t){const r=R()[t];if(!r){const n=nameOf(t);return / II$/.test(n)?'t2':DEADSPACE_N.test(n)||/Navy|Fleet Issue/.test(n)?'faction':'t1';}const g=r.group||'',ig=(S.lib.items&&S.lib.items[t]&&S.lib.items[t].group)||'';
   if(/Subsystem|Strategic cruiser|Tactical destroyer/i.test(g+' '+ig)||(r.invent&&r.invent.relic))return 't3';
   if(r.invent||/· T2$/.test(g))return 't2';
   if(FACTION_N.test(r.name||'')||PIRATE_HULL.test(r.name||''))return 'faction';
   return 't1';}
 const PIRATE_HULL=/^(Worm|Gila|Rattlesnake|Garmur|Orthrus|Barghest|Dramiel|Cynabal|Machariel|Succubus|Phantasm|Nightmare|Cruor|Ashimmu|Bhaalgorn|Daredevil|Vigilant|Vindicator|Astero|Stratios|Nestor|Whiptail|Chameleon|Komodo|Vendetta|Revenant|Molok|Vehement|Caiman|Chemosh|Azariel|Sunesis|Gnosis|Praxis|Metamorphosis|Prospect|Endurance|Pacifier|Enforcer|Marshal|Monitor|Damavik|Kikimora|Vedmak|Rodiva|Drekavac|Ikitursa|Zarmazd|Leshak|Nergal|Draugur|Zirnitra|Skybreaker|Stormbringer|Thunderchild)$/;
 const TECH_L={t1:'T1',t2:'T2',t3:'T3',faction:'Faction'};
-const techOk=t=>{const v=S.mk.techs||[];return !v.length||v.includes(techOf(t));};
+/* Ship class and size, for the finer filters on What can I make */
+const SHIP_CLASS=[['frigate','Frigate'],['destroyer','Destroyer'],['cruiser','Cruiser'],['bc','Battlecruiser'],['battleship','Battleship'],['capital','Capital'],['industrial','Industrial'],['mining','Mining'],['other','Other']];
+function shipClassOf(t){if(!isShip(t))return null;const g=(R()[t].group||'').split(' · ')[0].toLowerCase();
+  if(/mining barge|exhumer|mining frigate|expedition frigate/.test(g))return 'mining';
+  if(/hauler|freighter|blockade runner|transport|industrial|capital industrial|expedition command/.test(g))return 'industrial';
+  if(/carrier|dreadnought|force aux|titan/.test(g))return 'capital';
+  if(/battlecruiser|command ship/.test(g))return 'bc';
+  if(/battleship|marauder|black ops/.test(g))return 'battleship';
+  if(/destroyer|interdictor$/.test(g))return 'destroyer';
+  if(/cruiser|recon|logistics$/.test(g))return 'cruiser';
+  if(/frigate|interceptor|covert ops|bomber|corvette/.test(g))return 'frigate';
+  return 'other';}
+const SIZES=[['S','S / Small'],['M','M / Medium'],['L','L / Large'],['XL','XL / Capital']];
+// turret and launcher sizes, from the gun's name (they don't say Small/Medium/Large)
+function weapSize(n){n=n.replace(/^'[^']*' */,'');
+  // sizes by hull: frigates & destroyers = S, cruisers & battlecruisers = M, battleships = L, capitals = XL
+  if(/^(Quad 3500mm|6x2500mm|Hexa 2500mm|Dual 1000mm|Ion Siege|Quad Mega Pulse|Dual Giga|Ultratidal|Capital |XL (Torpedo|Cruise)|50000MN|10000MN)/i.test(n))return 'XL';
+  let m=n.match(/^(\d+)mm .*Plates?\b/);if(m){const v=+m[1];return v<=200?'S':v<=400?'M':v<=1600?'L':'XL';}
+  if(/^(500MN|100MN)|^Heavy Energy (Neutralizer|Nosferatu)|^X-Large |^Micro Jump Field/i.test(n))return 'L';
+  if(/^(50MN|10MN)/i.test(n))return 'M';
+  if(/^(5MN|1MN)|^Micro /i.test(n))return 'S';
+  if(/^(Rapid Heavy Missile|Cruise Missile|Torpedo) Launcher|^(Dual 425mm|Dual 650mm|800mm Repeating|1200mm|1400mm|Dual 250mm|350mm|425mm Railgun|Dual Heavy (Pulse|Beam)|Mega (Pulse|Beam)|Tachyon|Supratidal|Large )|Blaster Cannon/i.test(n))return 'L';
+  if(/^(Rapid Light Missile|Heavy Missile|Heavy Assault Missile) Launcher|^(Dual 180mm|220mm|425mm AutoCannon|650mm|720mm|Dual 150mm|200mm Railgun|250mm Railgun|Focused Medium|Heavy (Pulse|Beam) Laser|Quad Light Beam|Heavy (Electron|Ion|Neutron) Blaster|Heavy Entropic|Medium )/i.test(n))return 'M';
+  if(/^(Light Missile|Rocket) Launcher|^(125mm Gatling|150mm Light|200mm AutoCannon|250mm Light|280mm|75mm Gatling|125mm Railgun|150mm Railgun|Gatling Pulse|Dual Light (Pulse|Beam)|Light (Electron|Ion|Neutron) Blaster|Light Entropic|Small )/i.test(n))return 'S';
+  return null;}
+function sizeOf(t){const n=nameOf(t),vm=(S.vol&&S.vol.meta&&S.vol.meta[t])||[],g=(item(t).group||vm[1]||'')+' '+((R()[t]&&R()[t].group)||'');
+  let m=n.match(/ (S|M|L|XL)$/);if(m)return m[1];
+  {const w=weapSize(n);if(w)return w;}
+  if(/^(Micro|Small) /.test(n))return 'S';if(/^Medium /.test(n))return 'M';if(/^Large /.test(n))return 'L';if(/^X-Large /.test(n))return 'L';if(/^Huge /.test(n))return 'XL';if(/^Capital /.test(n))return 'XL';
+  if(/XL (Cruise Missile|Torpedo)/i.test(g+' '+n))return 'XL';
+  if(/Light Missile|Rocket|Defender/i.test(g+' '+n))return 'S';
+  if(/Heavy Assault Missile|Heavy Missile/i.test(g+' '+n))return 'M';
+  if(/Cruise Missile|Torpedo/i.test(g+' '+n))return 'L';
+  m=n.match(/^Cap Booster (\d+)/);if(m){const c=+m[1];return c<=100?'S':c<=400?'M':c<=800?'L':'XL';}
+  return null;}
+const techOk=t=>{const v=S.mk.techs||[],c=S.mk.classes||[],z=S.mk.sizes||[];
+  if(v.length&&!v.includes(techOf(t)))return false;
+  const sub=S.mk.sub||'sells';   // ship class doesn't apply on Modules / Ammo, size doesn't on Ships
+  if(c.length&&sub!=='mods'&&sub!=='ammo'&&!c.includes(shipClassOf(t)))return false;
+  if(z.length&&sub!=='ships'&&!z.includes(sizeOf(t)))return false;
+  return true;};
 const techChip=t=>{const v=techOf(t);return `<span class="chip tech-${v}" title="Tech level">${TECH_L[v]}</span>`;};
 function canMake(){
   const k=S.mk,out=[];
@@ -1883,6 +1930,196 @@ function picksRows(){const P=S.picks;if(!P)return null;const ids=Object.keys(P.l
   const key={isk:'isk',short:'short',speed:'perDay',profit:'total',unit:'profit'}[S.pk.sort]||'isk',v=x=>x==null?-1e18:x;
   rows.sort((a,b)=>v(b[key])-v(a[key])||b.isk-a.isk);return {l,rows};}
 /* Fits tab: save doctrine fits (EFT paste) and see what each costs to build or buy, with or without contract data */
+/* Market stock: your sell orders at HY-RWO (or UALX-3) against how fast they sell, so you know when to make more
+   and how much. Sales speed comes from your wallet transactions there (last 14 days); without enough of those it
+   estimates from the whole market's sales and your share of what's listed. */
+/* What kind of thing an item is, for the category buttons on Market stock: ammo, charges, drones, modules,
+   a ship class, or other. Works for market-only items too, from their item group. */
+/* What kind of thing an item is: ammo, charges, drones, modules, a rig size, a ship class, or other.
+   Works for market-only items too, from their item group. */
+function kindOf(t){const r=R()[t],vm=(S.vol&&S.vol.meta&&S.vol.meta[t])||[],ig=item(t).group||vm[1]||'',rg=(r&&r.group)||'',cat=vm[2]||'';
+  if(!r&&!item(t).group&&cat){if(cat==='Ship'){} else if(cat==='Charge')return CHARGE_G.test(ig)?'charge':'ammo';else if(cat==='Drone'||cat==='Fighter')return 'drone';else if(cat==='Module')return /^Rig /.test(ig)?(/^Small /.test(nameOf(t))?'rigS':/^Medium /.test(nameOf(t))?'rigM':/^Large /.test(nameOf(t))?'rigL':'rigC'):'module';else return 'other';}
+  if(r&&isShip(t))return shipClassOf(t)==='other'?'other':shipClassOf(t);
+  const notCharge=/Launcher|Cyber|Implant|Skill|Specialization|Blueprint/i.test(ig+' '+nameOf(t))||(cat&&cat!=='Charge');   // launchers, implants and skills have “Missile” in their group too
+  const a=r?ammoKind(t):notCharge?null:(AMMO_G.test(ig)?'ammo':CHARGE_G.test(ig)?'charge':null);if(a)return a;
+  if((/Drones?$|Fighters?$|^Drone/i.test(ig)||/^Drone/i.test(rg))&&!/Component|Rig/i.test(ig+' '+rg))return 'drone';
+  if(/^Rig/i.test(rg)||/^Rig |Rig$/i.test(ig)){const n=nameOf(t);return /^Small /.test(n)?'rigS':/^Medium /.test(n)?'rigM':/^Large /.test(n)?'rigL':/^(Capital|X-Large) /.test(n)?'rigC':'other';}
+  if((r&&isModule(t))||/^Module|Rig|Subsystem|Modules \(market only\)/i.test(rg||ig))return 'module';
+  if(!r&&SHIP_G.test(ig)){const g=ig.toLowerCase();return /battlecruiser|command ship/.test(g)?'bc':/battleship|marauder|black ops/.test(g)?'battleship':/destroyer|interdictor/.test(g)?'destroyer':/cruiser|recon|logistics/.test(g)?'cruiser':/carrier|dreadnought|titan|force aux/.test(g)?'capital':/barge|exhumer/.test(g)?'mining':/hauler|freighter|transport|industrial/.test(g)?'industrial':'frigate';}
+  return 'other';}
+/* Building now: the jobs making this item, with a progress bar like the build planner */
+function buildingCell(t){const js=jobsOf(t).filter(j=>j.act===1||j.act===11||j.act==null);
+  if(!js.length)return '<span class="muted" style="font-size:12px">Not building</span>';
+  return `<div style="font-size:12px;line-height:1.45;min-width:130px">${js.map(j=>{const fin=j.status==='ready'||Date.parse(j.end)<=Date.now();
+    return `<div><b>${esc(j.char||'You')}</b> <span class="${fin?'s-done':'muted'}">· ${fmt(+j.units||+j.runs||0)} ${fin?'ready to deliver':'done '+esc(dayFmt(Date.parse(j.end)))}</span></div>`+jobBar(j);}).join('')}</div>`;}
+/* Market stock is split into tabs by kind of item, each with the filters that make sense for it */
+const OS_TABS=[['all','All'],['mine','My orders'],['suggest','Suggested to sell'],['ammo','Ammo & Charges'],['module','Ship Equipment'],['drone','Drones'],['rig','Rigs'],['ship','Ships'],['other','Other']];
+/* the in-game market tree (markettree.json): Ammunition & Charges > Hybrid Charges > Standard Charges > Small */
+const MT=()=>S.mtree&&S.mtree.groups&&S.mtree.types?S.mtree:null;
+let _mtc={},_mtcFor=null;
+function mtPath(t){const T=MT();if(!T)return null;if(_mtcFor!==T){_mtcFor=T;_mtc={};}if(t in _mtc)return _mtc[t];
+  let g=T.types[t],p=[],n=0;while(g&&n++<12){p.unshift(+g);g=(T.groups[g]||[])[1];}return _mtc[t]=p.length?p:null;}
+const mtName=g=>{const T=MT();return T&&T.groups[g]?T.groups[g][0]:'';};
+const MT_TAB={'Ammunition & Charges':'ammo','Ship Equipment':'module','Drones':'drone','Ships':'ship'};
+const mtTabOf=p=>MT_TAB[mtName(p[0])]||(p.length>1&&mtName(p[1])==='Rigs'?'rig':'other');
+const osPathSel=()=>((S.mk.osPath||{})[osTab()])||[];
+const osTabOf=t=>{const p=mtPath(t);if(p)return mtTabOf(p);return osTabOld(t);};
+const osTabOld=t=>{const k=kindOf(t);return k==='ammo'||k==='charge'?'ammo':k==='module'?'module':/^rig/.test(k)?'rig':k==='drone'?'drone':k==='other'?'other':'ship';};
+const OS_TECH=[['t1','T1'],['t2','T2'],['t3','T3'],['faction','Faction']];
+const OS_SUB={all:[['tech','Tech',OS_TECH]],
+  ammo:[['tech','Tech',OS_TECH.filter(x=>x[0]!=='t3')],['size','Size',[['S','S'],['M','M'],['L','L'],['XL','XL']]]],
+  module:[['tech','Tech',OS_TECH.filter(x=>x[0]!=='t3')],['size','Size',[['S','Small (frigate, destroyer)'],['M','Medium (cruiser, battlecruiser)'],['L','Large (battleship)'],['XL','XL (capital)']]]],
+  rig:[['tech','Tech',[['t1','T1'],['t2','T2']]],['rsize','Size',[['rigS','Small'],['rigM','Medium'],['rigL','Large'],['rigC','Capital']]]],
+  drone:[['tech','Tech',OS_TECH.filter(x=>x[0]!=='t3')]],
+  ship:[['tech','Tech',OS_TECH],['cls','Class',SHIP_CLASS.filter(c=>c[0]!=='other')]],
+  other:[['tech','Tech',OS_TECH]]};
+const osVal={tech:t=>techOf(t),size:t=>sizeOf(t),kind:t=>kindOf(t),rsize:t=>kindOf(t),cls:t=>kindOf(t)};
+const osTab=()=>OS_TABS.some(x=>x[0]===S.mk.osTab)?S.mk.osTab:'all';
+const osF=()=>((S.mk.osF||{})[osTab()])||{};
+let SUG_SET=new Set();
+const osPass=(t,noPath)=>{const tab=osTab();if(tab==='suggest'){if(!SUG_SET.has(t))return false;}else if(tab!=='all'&&tab!=='mine'&&osTabOf(t)!==tab)return false;
+  if(!noPath){const sel=osPathSel();if(sel.length){const p=mtPath(t);if(!p||!p.includes(sel[sel.length-1]))return false;}}return true;};
+let OS_CAT_TS=[];
+// category rows like the in-game market browser: pick a group, then its sub-groups appear underneath
+function osCatBar(){const tab=osTab();if(tab==='all'||!MT())return '';
+  const paths=OS_CAT_TS.map(mtPath).filter(Boolean),sel=osPathSel();if(!paths.length)return '';
+  // level 0 = the groups right under this tab's top group (Rigs: under Ship and Module Modifications > Rigs)
+  const base=tab==='rig'?2:tab==='other'||tab==='suggest'||tab==='mine'?0:1;let out='';
+  for(let lv=0;lv<=sel.length;lv++){const parent=lv?sel[lv-1]:null,cnt=new Map();
+    for(const p of paths){const i=base+lv-1;if(lv&&p[i]!==parent)continue;const g=p[base+lv];if(g!=null)cnt.set(g,(cnt.get(g)||0)+1);}
+    if(!cnt.size)break;
+    const list=[...cnt].sort((a,b)=>mtName(a[0]).localeCompare(mtName(b[0])));
+    out+=`<div class="seg tech-seg os-cat" role="group" aria-label="Market group" style="margin-top:${lv?6:0}px${lv?';padding-left:'+(lv*14)+'px':''}">${lv?'<span class="muted" style="align-self:center">↳</span>':''}<button type="button" data-act="os-cat" data-lv="${lv}" data-g="" aria-pressed="${sel.length===lv}">All${lv?' '+esc(mtName(parent)):''}</button>${list.map(([g,n])=>`<button type="button" data-act="os-cat" data-lv="${lv}" data-g="${g}" aria-pressed="${sel[lv]===g}">${esc(mtName(g))} <span class="tab-n">${fmt(n)}</span></button>`).join('')}</div>`;
+    if(sel.length===lv)break;}
+  return out?`<div class="field" style="grid-column:1/-1">Market group${out}</div>`:'';}
+const osTabsBar=counts=>`<div class="tabs" role="tablist" style="margin-top:4px">${OS_TABS.map(([v,l])=>`<button role="tab" data-act="os-tab" data-k="${v}" aria-selected="${osTab()===v}">${l}${counts&&counts[v]!=null?` <span class="tab-n">${fmt(counts[v])}</span>`:''}</button>`).join('')}</div>`;
+const osSubBar=()=>{const f=osF();return OS_SUB[osTab()].map(([key,label,opts])=>`<div class="field" title="Pick one or more; All clears them">${label}<div class="seg tech-seg" role="group" aria-label="${label}">${opts.map(([v,l])=>`<button type="button" data-act="os-f" data-f="${key}" data-v="${v}" aria-pressed="${(f[key]||[]).includes(v)}">${l}</button>`).join('')}<button type="button" data-act="os-f" data-f="${key}" data-v="" aria-pressed="${!(f[key]||[]).length}">All</button></div></div>`).join('');};
+const everything0=()=>osTab()==='mine'?false:['all','bp'].includes(S.mk.osShow||'all')||osTab()==='suggest';
+function ordersView(){const k=S.mk,O=S.orders,U3=k.osMkt==='ualx',M=U3?S.marketU:S.market,MK=U3?mktOfU:mktOf;
+  const hub=(M&&M.name)||(U3?'UALX-3':'HY-RWO'),loc=M&&String(M.loc);
+  const sel=(id,key,opts)=>`<select id="${id}" data-mk="${key}">${opts.map(([a,l])=>`<option value="${a}" ${String(k[key])===a?'selected':''}>${l}</option>`).join('')}</select>`;
+  let counts=null;const head0=()=>`<div class="card"><div class="controls">
+      <label class="field">Market${sel('os-mkt','osMkt',[['hy','HY-RWO'],['ualx','UALX-3']])}</label>
+      <label class="field" title="How many days of sales to keep listed">Keep in stock for<span class="row" style="gap:4px"><input type="number" min="1" step="1" value="${k.osTarget}" data-mk="osTarget" style="width:70px"> days</span></label>
+      <label class="field" title="Flag an item when what you have listed lasts less than this">Restock when under<span class="row" style="gap:4px"><input type="number" min="1" step="1" value="${k.osWarn}" data-mk="osWarn" style="width:70px"> days</span></label>
+      <label class="field" title="Everything: every item of this tab and its stock here, including what you list. The others show only your own orders, plus suggestions.">Show${sel('os-show','osShow',[['all','Everything here'],['bp','Everything I have the blueprint for'],['mine','Only what I list'],['need','My items that need restocking'],['under','My items that are undercut']])}</label></div>
+    <div class="controls" style="margin-top:10px">${osCatBar()}</div>
+    <p class="note" style="margin:8px 0 0">Your sell orders at ${esc(hub)}, how fast each one sells and when to make more. <b>Make</b> covers ${k.osTarget} days of sales minus what’s listed, in your hangar and being built. Refreshed with Sync.</p></div>`;
+  const head=()=>osTabsBar(counts)+head0();
+  if(!loc)return head()+`<div class="empty" style="padding:16px">Pick the ${U3?'UALX-3':'HY-RWO'} market under <b>Markets</b> in the menu first.</div>`;
+  if(!O){const sg=suggestSection(loc,hub,MK,new Map(),everything0());counts=sg.counts;return head()+`<div class="empty" style="padding:16px"><h2>No market orders read yet</h2><p>Click <b>Sync</b> in the menu. If it says a character needs permission, use <b>⚠ Update permissions</b> in the bottom bar to let the app read market orders.</p></div>`+sg.html;}
+  const today=Math.floor(Date.now()/864e5),win=14,sales=(O.sales||{})[loc]||{};
+  const by={};for(const o of O.orders||[]){if(o.buy||o.loc!==loc)continue;const x=by[o.t]=by[o.t]||{t:o.t,r:0,n:0,p:Infinity,orders:0,chars:new Set(),isk:0,oldest:o.at};x.r+=o.r;x.n+=o.n;x.p=Math.min(x.p,o.p);x.orders++;x.chars.add(o.c);x.isk+=o.r*o.p;if(o.at<x.oldest)x.oldest=o.at;}
+  for(const t of Object.keys(sales)){if(by[t])continue;const last=Math.max(...Object.keys(sales[t]).map(Number));if(today-last<=30)by[t]={t,r:0,n:0,p:null,orders:0,chars:new Set(),isk:0,gone:true};}
+  const rows=Object.values(by).map(x=>{const s=sales[x.t]||{},sold=Object.entries(s).filter(([d])=>today-d<win).reduce((a,[,q])=>a+q,0),days=Object.keys(s).filter(d=>today-d<win).length;
+    const m=MK(x.t)||{sMin:0,sVol:0,sN:0,perDay:0};
+    const mine=days>=2?sold/win:null,share=m.sVol>0?Math.min(1,x.r/m.sVol):1,est=m.perDay*share;
+    const rate=mine!=null?mine:est,left=rate>0?x.r/rate:(x.r?Infinity:0);
+    const h=H(x.t),stock=(h.have||0)+(h.building||0),r=R()[x.t],out=r?r.output||1:1;
+    let make=Math.max(0,Math.ceil(rate*k.osTarget-x.r-stock));if(make&&r)make=Math.ceil(make/out)*out;
+    const under=x.p!=null&&m.sMin>0&&m.sMin<x.p-0.001,st=x.gone||x.r===0?'out':left<k.osWarn?'now':left<k.osTarget?'soon':'ok';
+    return Object.assign(x,{m,sold,mine,rate,est:mine==null,left,stock,make,under,st,canBuild:!!r});});
+  const order={out:0,now:1,soon:2,ok:3};
+  if(!everything0())OS_CAT_TS=rows.filter(x=>osPass(x.t,true)&&(osTabOf(x.t)!=='module'||(R()[x.t]&&R()[x.t].activity==='manufacturing'))).map(x=>x.t);
+  let list=rows.filter(x=>osPass(x.t)&&(osTabOf(x.t)!=='module'||(R()[x.t]&&R()[x.t].activity==='manufacturing'))&&(k.osShow==='need'?x.st!=='ok':k.osShow==='under'?x.under:true)).sort((a,b)=>order[a.st]-order[b.st]||(a.left-b.left)||(b.rate-a.rate));
+  const iskOn=rows.reduce((a,x)=>a+x.isk,0),need=rows.filter(x=>x.st==='out'||x.st==='now').length,und=rows.filter(x=>x.under).length;
+  const miss=(O.missing||[]).length?`<p class="note" style="border-left:3px solid var(--warn,#e0a040);padding-left:10px">Market orders couldn’t be read for <b>${esc(O.missing.join(', '))}</b>. Use <b>⚠ Update permissions</b> in the bottom bar to log ${O.missing.length>1?'them':'it'} in again.</p>`:'';
+  const chip={out:'<span class="pill s-warn">Sold out</span>',now:'<span class="pill s-warn">Restock now</span>',soon:'<span class="pill s-run">Make more soon</span>',ok:'<span class="pill s-done">Stocked</span>'};
+  const dd=v=>v===Infinity?'—':v<1?'<1':v<10?v.toFixed(1):fmt(v),sm=v=>v<10?v.toFixed(1):fmt(v);
+  const ago=O.at?Math.round((Date.now()-Date.parse(O.at))/60000):null;
+  // the day what's listed drops under the restock threshold (Restock when under N days)
+  const restockBy=x=>{if(x.st==='out'||x.st==='now')return '<b class="s-warn">Now</b>';if(!isFinite(x.left)||!x.rate)return '<span class="muted" title="Not selling yet, so no date">—</span>';
+    const g=x.left-k.osWarn,d=new Date(Date.now()+g*864e5),n=Math.floor(g);return `${d.toLocaleDateString(undefined,{month:'short',day:'numeric'})} <span class="muted">(${n<1?'within a day':n<2?'tomorrow':'in '+n+' days'})</span>`;};
+  const everything=everything0();
+  const mineTab=osTab()==='mine';
+  const sg=suggestSection(loc,hub,MK,new Map(rows.map(x=>[x.t,x])),mineTab?['all','bp'].includes(k.osShow||'all'):everything);counts=sg.counts;if(!everything&&!mineTab)for(const x of rows){counts.all++;counts[osTabOf(x.t)]++;}
+  counts.mine=rows.length;
+  if(mineTab)OS_CAT_TS=rows.filter(x=>osPass(x.t,true)).map(x=>x.t);
+  if(everything)return head()+miss+`<p class="note" style="margin:0 0 -6px">You list ${rows.filter(x=>!x.gone).length} items here · ${isk(iskOn)} ISK on the market · <b>${need}</b> of yours to restock now · ${und} undercut${ago!=null?` · orders read ${ago<1?'just now':ago<120?ago+' min ago':Math.round(ago/60)+' h ago'}`:''}. Pick <b>Only what I list</b> above for just your orders.</p>`+sg.html;
+  return head()+miss+`<section class="stage"><header><h2>${mineTab?'My orders':'Your stock'} at ${esc(hub)}</h2><span class="muted">${rows.filter(x=>!x.gone).length} items listed · ${isk(iskOn)} ISK on the market · <b>${need}</b> to restock now · ${und} undercut${ago!=null?` · read ${ago<1?'just now':ago<120?ago+' min ago':Math.round(ago/60)+' h ago'}`:''}</span></header>
+    ${list.length?`<div class="tbl"><table style="min-width:1000px"><thead><tr><th>Item</th><th style="text-align:left">Status</th><th style="text-align:left" title="Industry jobs making this item right now">Building</th><th title="What you have listed there now">Your listed</th><th>Your price</th><th title="Lowest sell order there, anyone's">Lowest there</th><th title="What everyone has listed there">All listed</th><th title="Units a day: from your own sales there over the last ${win} days, or (est.) from the market’s sales times your share of what’s listed">Sells / day</th><th title="How long what you have listed lasts at that pace">Days left</th><th title="When to put more up: the day what you have listed drops under ${k.osWarn} days of sales">Restock by</th><th title="In your hangars and in production">Hangar + building</th><th title="Enough for ${k.osTarget} days of sales, minus listed, hangar and building">Make</th><th></th></tr></thead><tbody>
+    ${list.map(x=>`<tr><td><div class="name"><span>${esc(nameOf(x.t))}</span>${x.under?`<span class="pill s-warn" title="Someone is selling cheaper than you">Undercut · ${isk(x.m.sMin)}</span>`:''}</div><div class="muted" style="font-size:12px">${x.gone?'no order up · sold here in the last 30 days':`${x.orders} order${x.orders>1?'s':''} · ${esc([...x.chars].join(', '))}`}</div></td>
+      <td style="text-align:left">${chip[x.st]}</td><td style="text-align:left">${buildingCell(x.t)}</td><td class="num">${fmt(x.r)}</td><td class="num isk">${x.p!=null?isk(x.p):'—'}</td>
+      <td class="num isk">${x.m.sMin?isk(x.m.sMin):'—'}</td><td class="num">${fmt(x.m.sVol||0)}${x.m.sN?` <span class="muted">(${x.m.sN})</span>`:''}</td>
+      <td class="num">${x.rate?sm(x.rate):'—'}${x.est&&x.rate?' <span class="muted" title="Estimated from the whole market">est.</span>':''}</td>
+      <td class="num">${x.st==='out'?'<span class="s-warn">0</span>':x.left<k.osWarn?`<span class="s-warn">${dd(x.left)}</span>`:dd(x.left)}</td>
+      <td class="num">${restockBy(x)}</td>
+      <td class="num">${fmt(x.stock)}</td><td class="num"><b>${x.make?fmt(x.make):'—'}</b></td>
+      <td>${x.make&&x.canBuild?`<button class="small" data-act="mk-start" data-t="${x.t}" data-q="${x.make}" title="Plan building ${fmt(x.make)}">Plan ${fmt(x.make)}</button>`:x.make?'<span class="muted" style="font-size:12px">buy it</span>':''}</td></tr>`).join('')}
+    </tbody></table></div>`:`<p class="note" style="padding:0 14px 14px">${rows.length?'Nothing matches this filter.':`You have no sell orders at ${esc(hub)} and no sales there in the last 30 days.`}</p>`}
+    <p class="note" style="margin:6px 14px 12px"><b>Sold out</b> = you sold it here in the last 30 days and have no order up now. <b>Restock now</b> = what you have listed runs out in under ${k.osWarn} days; <b>Make more soon</b> = under ${k.osTarget} days. Sales rates use your wallet transactions at this market; “est.” means you haven’t sold enough there yet, so it uses the market’s sales times your share of what’s listed. <b>Restock by</b> is the day what you have listed drops under ${k.osWarn} days of sales.</p></section>`+(mineTab?'':sg.html);}
+/* Suggest to sell: things people buy here or fly in fits, that nobody (or hardly anybody) has on the market */
+function suggestSection(loc,hub,MK,mine,everything){const k=S.mk,fee=((+k.tax||0)+(+k.broker||0))/100,mark=1+(+k.nlMark||0)/100,all=everything!=null?everything:['all','bp'].includes(k.osShow||'all');
+  const C=costCtx({basis:k.basis,mfgBonus:k.mfg,rxBonus:k.rx,mode:{},buyAt:'cheap'}),bn=libByName();
+  // how many of your saved fits use each item (hulls included)
+  const inFits={};for(const [key,f] of Object.entries(S.fits||{})){const h=bn[String(fitHull(key)).toLowerCase()];const seen=new Set();
+    for(const [t,q] of [...(h?[[h,1]]:[]),...(f.items||[])]){const id=String(t);if(seen.has(id))continue;seen.add(id);const x=inFits[id]=inFits[id]||{n:0,q:0,fits:[]};x.n++;x.q+=q;x.fits.push(fitName(key));}}
+  const VF=(S.vol&&S.vol.forge)||{};
+  /* “popular in Jita” threshold, per tab: ammo is cheap, so it gets its own (lower) one. Only used for Needs stock. */
+  const minOf=tab=>((k.sgMinT||{})[tab]??(tab==='ammo'?2:(+k.sgMinJ||100)))*1e6,mins={};const minJt=t=>{const tb=osTabOf(t);return mins[tb]??(mins[tb]=minOf(tb));};
+  /* How this market compares with Jita: for items that sell in both, the median of (sold here a day ÷ sold in Jita a day),
+     separately for ships, ammo & charges, and modules & the rest, since highsec mission ammo inflates Jita a lot */
+  const catOf2=t=>isShip(t)?'ships':ammoKind(t)?'ammo':'other',ratios={ships:[],ammo:[],other:[]};
+  for(const t of Object.keys(R())){const m=MK(t),v=VF[t];if(m&&m.perDay>=0.1&&v&&v[0]>0)ratios[catOf2(t)].push(m.perDay/v[0]);}
+  const med=a=>{if(a.length<5)return null;a.sort((x,y)=>x-y);return a[Math.floor(a.length/2)];},auto={ships:med(ratios.ships),ammo:med(ratios.ammo),other:med(ratios.other)};
+  const shareOf=t=>k.sgShare==='auto'||k.sgShare==null?(auto[catOf2(t)]??auto.other??0.02):(+k.sgShare||0)/100;
+  const goods=r=>r&&r.activity==='manufacturing'&&!/component|fuel block|^Reaction|^Planetary/i.test(r.group||'');
+  // which items to look at: Everything = every item of these kinds; Needs stock = what sells here, your fits, and what's popular in Jita
+  const cand=new Set(Object.keys(inFits));
+  for(const [t,r] of Object.entries(R())){if(all){if(goods(r)||(r&&(r.activity==='manufacturing'||r.activity==='reaction')&&osTabOf(t)==='other'))cand.add(t);continue;}const m=MK(t);if(m&&m.perDay>=0.1)cand.add(t);const v=VF[t];if(v&&v[0]*v[1]>=minJt(t)&&goods(r))cand.add(t);}
+  for(const t of Object.keys(VF)){if(R()[t]||kindOf(t)==='other')continue;const v=VF[t];if(all||v[0]*v[1]>=minJt(t))cand.add(t);}
+  if(all)for(const t of mine.keys())cand.add(t);
+  let rows=[];
+  for(const t of cand){const my=mine.get(t),yours=my&&!my.gone?my.r:0;if(!all&&mine.has(t))continue;
+    if(osTabOf(t)==='module'&&!goods(R()[t]))continue;  // ship equipment: only modules that can be manufactured in the game
+    const r=R()[t],m=MK(t)||{sMin:0,sVol:0,sN:0,sold:0,perDay:0},f=inFits[t],v=VF[t];
+    /* sales speed: this market's own sales when there's any record of it here (listed or sold), otherwise Jita's scaled down */
+    const local=m.sN>0||m.sold>0,jv=v?v[0]:0,est=jv*shareOf(t),rate=local?m.perDay:est;
+    const left=rate>0?m.sVol/rate:Infinity;
+    const st=!m.sVol?(m.sold>0?'out':'none'):rate>0&&left<7?'low':'ok';
+    if(!all){if(st==='ok')continue;const pop=v&&v[0]*v[1]>=minJt(t);if(st==='none'&&!f&&!pop)continue;
+      if(k.sgSrc==='fits'&&!f)continue;if(k.sgSrc==='sales'&&!(m.sold>0))continue;if(k.sgSrc==='jita'&&!pop)continue;}
+    const bs=r?bpState(t,1):null,have=hasBp(bs);if(k.sgBp==='have'&&!have)continue;if(k.osShow==='bp'&&!have&&!canMakeIt(t))continue;
+    const jita=price(t,'sell')||(v?v[1]:0),sellP=m.sN?m.sMin:jita*mark;let cost=null,pu=null;   // costs are worked out below, only for the rows shown
+    const h=H(t),stock=(+h.have||0)+(+h.building||0),out=r?r.output||1:1;
+    let q=Math.ceil(rate*k.osTarget-m.sVol-stock);if(q<=0&&!rate&&f&&!m.sVol)q=f.q*5-stock;q=Math.max(0,q);if(q&&r)q=Math.ceil(q/out)*out;
+    const score=rate*sellP+(f?f.n*sellP*2:0);
+    rows.push({t,r,m,f,st,left,bs,have,jita,sellP,cost,pu,q,score,jv,est,local,rate,yours,my,stock,sug:!m.sVol&&!!v&&v[0]*v[1]>=minJt(t)});}
+  const counts={all:0};for(const [v] of OS_TABS)counts[v]=0;for(const x of rows){counts.all++;counts[osTabOf(x.t)]++;}
+  if(all){SUG_SET=new Set(rows.filter(x=>x.sug).map(x=>x.t));counts.suggest=SUG_SET.size;}else counts.suggest=undefined;
+  const sugTab=osTab()==='suggest';
+  if(all)OS_CAT_TS=rows.filter(x=>osPass(x.t,true)&&(osTabOf(x.t)!=='module'||(R()[x.t]&&R()[x.t].activity==='manufacturing'))).map(x=>x.t);
+  rows=rows.filter(x=>osPass(x.t));
+  const ord={out:0,low:1,none:2,ok:3};
+  const jisk=x=>{const v=VF[x.t];return v?v[0]*v[1]:0;};
+  if(sugTab)rows.sort((a,b)=>jisk(b)-jisk(a));else rows.sort((a,b)=>ord[a.st]-ord[b.st]||b.score-a.score||b.rate-a.rate||nameOf(a.t).localeCompare(nameOf(b.t)));
+  const lim=S.sgN||(rows.length<=1500?rows.length:300);
+  for(const x of rows.slice(0,lim)){x.cost=x.r?C.buildCost(x.t):(x.jita||NaN);x.pu=isFinite(x.cost)&&x.sellP>0?x.sellP*(1-fee)-x.cost:null;}
+  const sel=(id,key,opts)=>`<select id="${id}" data-mk="${key}">${opts.map(([a,l])=>`<option value="${a}" ${String(k[key]??opts[0][0])===a?'selected':''}>${l}</option>`).join('')}</select>`;
+  const chip={ok:'<span class="pill s-done" title="A week or more of stock here at the current pace">Stocked</span>',out:'<span class="pill s-warn" title="It sold here recently, nobody is selling it now">Out of stock</span>',low:'<span class="pill s-run" title="Under a week of stock at the current pace">Running low</span>',none:'<span class="pill s-todo" title="Nobody sells it here and no sales seen">Not sold here</span>'};
+  const pf=x=>x==null?'<span class="muted">—</span>':`<span class="${x>=0?'s-done':'s-warn'}">${x<0?'−':''}${isk(Math.abs(x))}</span>`;
+  const n1=v=>v<10?v.toFixed(1):fmt(v);
+  const cnt={out:0,low:0,none:0,ok:0};rows.forEach(x=>cnt[x.st]++);
+  return {counts,html:`<section class="stage"><header><h2>${sugTab?'Suggested to sell':all?'Local market':'Suggest to sell'} at ${esc(hub)}</h2>${sugTab?`<span class="muted">Nobody lists these here, but they sell well in Jita (at least ${fmt(minOf('ammo')/1e6)}M ISK a day for ammo, ${fmt(minOf('module')/1e6)}M for the rest). Busiest in Jita first.</span>`:''}<span class="muted">${all?`${fmt(rows.length)} items · `:''}${cnt.out} out of stock · ${cnt.low} running low · ${cnt.none} not sold here${all?` · ${cnt.ok} stocked`:' · not counting what you already list'}${S.vol?'':' · Jita volumes load with the next Sync'}</span></header>
+    <div class="controls" style="padding:0 14px">
+      ${all?'':`<label class="field">From${sel('sg-src','sgSrc',[['all','Sells here, my fits and popular in Jita'],['fits','Only items in my fits'],['sales','Only what sells here'],['jita','Only popular in Jita']])}</label>
+      <label class="field" title="Only count items nobody sells here if they move at least this much ISK a day in Jita. Each tab has its own; ammo starts lower because it’s cheap.">Popular means<span class="row" style="gap:4px">over <input type="number" min="0" step="1" value="${Math.round(minOf(osTab())/1e6)}" data-sgmin style="width:70px">m ISK/day in Jita</span></label>`}
+      <label class="field" title="For items with no sales record here: how much of the Jita sales you’d expect here. Auto compares items that sell in both places.">Projection from Jita${sel('sg-share','sgShare',[['auto','Auto (compared with Jita)'],['0.1','0.1% of Jita'],['0.5','0.5% of Jita'],['1','1% of Jita'],['2','2% of Jita'],['5','5% of Jita']])}</label>
+      <label class="field">Blueprint${sel('sg-bp','sgBp',[['all','Have it or not'],['have','I have the blueprint']])}</label></div>
+    ${rows.length?`<div class="tbl"><table><thead><tr><th>Item</th><th style="text-align:left">Stock here</th><th>Listed here</th><th title="Units bought here a day from this market's own sales, or (Jita est.) projected from Jita when there's no record of it here">Sells / day</th><th title="How long what's listed lasts at that pace">Days of stock</th><th>Price here</th>${all?'<th title="What you have listed here">You list</th>':''}<th style="text-align:left" title="Industry jobs making this item right now">Building</th><th title="Per unit: building it (full chain), or buying it in Jita when no blueprint exists (hauling not included)">Build / buy cost</th><th title="After broker fee and sales tax">Profit / unit</th><th style="text-align:left">Blueprint</th><th title="${k.osTarget} days of sales here, minus what's listed here and what you have in your hangars and being built">Make</th><th></th></tr></thead><tbody>
+    ${rows.slice(0,lim).map(x=>`<tr><td><div class="name"><span>${esc(nameOf(x.t))}</span>${techChip(x.t)}</div>${x.f?`<div class="muted" style="font-size:11px" title="${esc(x.f.fits.join(', '))}">in ${x.f.n} of your fits</div>`:''}</td>
+      <td style="text-align:left">${chip[x.st]}</td>
+      <td class="num">${fmt(x.m.sVol||0)}${x.m.sN?` <span class="muted">(${x.m.sN})</span>`:''}</td>
+      <td class="num">${x.rate?n1(x.rate):'0'}${x.local?'':x.rate?` <span class="muted" title="No record of it here: Jita sells ${n1(x.jv)} a day, scaled to this market">Jita est.</span>`:' <span class="muted">no data</span>'}</td>
+      <td class="num">${!x.m.sVol?(x.rate?'<span class="s-warn">0</span>':'—'):isFinite(x.left)?(x.left<7?`<span class="s-warn">${n1(x.left)}</span>`:n1(x.left)):'<span class="muted" title="Not selling here at the moment">∞</span>'}</td>
+      <td class="num isk">${x.m.sN?isk(x.m.sMin):x.sellP?`${isk(x.sellP)} <span class="muted">(Jita +${k.nlMark}%)</span>`:'—'}</td>
+      ${all?`<td class="num">${x.yours?`${fmt(x.yours)}${x.my.p!=null&&isFinite(x.my.p)?` <span class="muted">@ ${isk(x.my.p)}</span>`:''}${x.my.under?`<div><span class="pill s-warn" title="Someone sells cheaper: ${isk(x.m.sMin)}">Undercut</span></div>`:''}`:'—'}</td>`:''}
+      <td style="text-align:left">${buildingCell(x.t)}</td>
+      <td class="num isk">${isFinite(x.cost)?isk(x.cost):'—'}</td><td class="num isk">${pf(x.pu)}</td>
+      <td style="text-align:left">${!x.r?'<span class="pill s-todo" title="No blueprint exists: buy it in Jita and haul it here">Import from Jita</span>':x.have?`<span class="pill ${BPP[x.bs.k]}">${esc(x.bs.label)}</span>`:x.r.invent&&canMakeIt(x.t)?`<span class="pill s-run" title="Invent copies from your ${esc(x.r.invent.fromName)} original">Invent · from ${esc(x.r.invent.fromName)}</span>`:'<span class="pill s-todo">No blueprint</span>'}</td>
+      <td class="num"><b>${x.q?fmt(x.q):'—'}</b></td><td>${x.r&&x.q?`<button class="small" data-act="mk-start" data-t="${x.t}" data-q="${x.q}">Plan ${fmt(x.q)}</button>`:''}</td></tr>`).join('')}
+    </tbody></table></div>${rows.length>lim?`<p class="note" style="margin:6px 14px">Showing ${fmt(lim)} of ${fmt(rows.length)}. <button class="small" data-act="sg-more">Show ${fmt(Math.min(300,rows.length-lim))} more</button> <button class="small" data-act="sg-more" data-all="1">Show all ${fmt(rows.length)}</button></p>`:''}`:`<p class="note" style="padding:0 14px 14px">${all?'No items of this kind.':'Nothing to suggest: everything people buy here or fly in your fits is stocked. Set Show to Everything here to see the stock of every item.'}</p>`}
+    <p class="note" style="margin:6px 14px 12px"><b>Sells / day</b> uses this market's own sales whenever there's any record of the item here; with no record at all it's projected from Jita (marked Jita est.)${k.sgShare==='auto'||k.sgShare==null?`, scaled by how this market compares with Jita for items that sell in both: about ${['ships','ammo','other'].map(c=>auto[c]!=null?`${(auto[c]*100).toFixed(auto[c]<0.01?3:2)}% for ${c==='other'?'modules and other items':c==='ammo'?'ammo and charges':'ships'}`:'').filter(Boolean).join(', ')}`:''}. <b>Running low</b> = under 7 days of stock at that pace. <b>Make</b> brings this market up to ${k.osTarget} days of sales after what's listed and what's in your hangars or being built. ${all?'':'Items you already list are in the table above.'}</p></section>`};}
 function fitsTab(){return `<p class="note" style="margin:0 0 10px">Paste a fit from the game (fitting window → Copy to clipboard), then plan ships with it from any project’s Also build, or from Plan on the fit.</p>`+fitsView();}
 function picksView(){
   const P=S.picks;
@@ -2051,12 +2288,21 @@ function noLocalSection(kind,all){const rdy=readyMap(all);const k=S.mk,U3=mkView
     <p class="note" style="margin:6px 14px 12px">${Noun}s from your blueprint library with no sell orders on the ${esc(hubName())} market right now.${ship?' Contract columns come from the alliance contract-tracking sheet (contracts at HY-RWO); “—” means that ship isn’t tracked there.':' Modules include rigs and mining modules.'} ${mine?'Minerals you mine count as free, so Cash cost is job fees plus anything else bought (where it’s cheaper: HY-RWO, or Jita plus shipping). Minerals worth is what they’d fetch sold to HY-RWO buy orders now; Gain over selling minerals = Profit − Minerals worth, so a negative number means you’d earn more selling the minerals.':'Build cost buys each input where it’s cheaper: the Jita, HY-RWO, UALX-3 or Amarr, shipping included.'} Your price = Jita sell + ${k.nlMark}% (change it above). Profit = your price minus broker fee (${k.broker}%) and sales tax (${k.tax}%), minus build cost.${ship?' Contract columns are for comparison only; contracts are often fitted ships.':''} These settings are shared with the ${ship?'modules':'ships'} list.</p></section>`;}
 /* Blueprint filter shared by the Ships, Modules and Ammo & charges sections */
 const hasBp=bs=>!!bs&&(bs.k==='ok'||bs.k==='short');
+// can you make it: you have its blueprint, or it's T2 and you own the T1 original to invent from
+let _byName=null,_byNameLib=null;
+function canMakeIt(t){const r=R()[t];if(!r||r.activity!=='manufacturing')return false;if(hasBp(bpState(t,1)))return true;
+  const inv=r.invent;if(!inv)return false;
+  if(_byNameLib!==R()){_byNameLib=R();_byName={};for(const [k,x] of Object.entries(R()))if(x.name)_byName[x.name]=k;}
+  const src=_byName[inv.fromName];if(!src)return false;const b=bpOwned(src);return !!(b&&b.bpo)||!!S.bpMan[src];}
 const bpPass=(key,bs)=>{const v=S.mk[key]||(key==='amBp'?'all':'have');return v==='all'||(v==='have'?hasBp(bs):!hasBp(bs));};
 const bpSel=(id,key)=>`<label class="field" title="Show what you have the blueprint (or a copy) for, what you don’t, or both">Blueprint<select id="${id}" data-mk="${key}">${[['have','I have the blueprint'],['need','I don’t have it'],['all','Have it or not']].map(([a,l])=>`<option value="${a}" ${(S.mk[key]||(key==='amBp'?'all':'have'))===a?'selected':''}>${l}</option>`).join('')}</select></label>`;
 /* Ammo & charges at the chosen market: what's out of stock but selling, what's about to run out, and what nobody sells there */
 const AMMO_G=/(Hybrid Charge|Blaster Charge|Railgun Charge|Projectile Ammo|Artillery Ammo|Autocannon Ammo|Laser Crystal|Frequency Crystal|Exotic Plasma|Condenser Pack|Missile$|Missiles$|Rocket$|Torpedo$|^Bomb|Guided Bomb)/i;
 const CHARGE_G=/(Capacitor Booster Charge|Command Burst Charges|Burst Charges$|Script$|Mining Crystal$|Scanner Probe$|Interdiction Probe$|Survey Probe$|Nanite Repair Paste)/i;
-const ammoKind=t=>{const r=R()[t];if(!r||r.activity!=='manufacturing')return null;const g=(S.lib.items&&S.lib.items[t]&&S.lib.items[t].group)||r.group||'';if(/Launcher|Guidance Computer|Enhancer|Rig/i.test(g))return null;return AMMO_G.test(g)?'ammo':CHARGE_G.test(g)?'charge':null;};
+const ammoKind=t=>{const r=R()[t];if(!r||r.activity!=='manufacturing')return null;const g=(S.lib.items&&S.lib.items[t]&&S.lib.items[t].group)||r.group||'';if(/Launcher|Guidance Computer|Enhancer|Rig/i.test(g))return null;if(AMMO_G.test(g))return 'ammo';if(CHARGE_G.test(g))return 'charge';
+  /* some charges only have the blueprint's generic "Charge" group: tell them apart by name */
+  if(/^Charge\b/.test(r.group||'')){const n=r.name||'';if(/Cap Booster|Script|Probe|Mining Crystal|Burst Charge|Nanite|Paste/i.test(n))return 'charge';return 'ammo';}
+  return null;};
 function ammoSection(all){const k=S.mk,U3=mkView()==='ualx',X=U3?mktU():mkt(),MK=U3?mktOfU:mktOf,hub=U3?((S.marketU&&S.marketU.name)||'UALX-3 - Mothership Bellicose'):hubNameH();
   if(!X)return '';const rdy=readyMap(all),base={basis:k.basis,mfgBonus:k.mfg,rxBonus:k.rx,mode:{},buyAt:'cheap'},C=costCtx(base),fee=((+k.tax||0)+(+k.broker||0))/100,mark=1+(+k.nlMark||0)/100,ahead=14;
   const rows=[],cnt={out:0,low:0,none:0},cntAll={out:0,low:0,none:0};for(const t of Object.keys(R())){const kind=ammoKind(t);if(!kind||!techOk(t))continue;if(k.amKind!=='all'&&k.amKind!==kind)continue;
@@ -2134,6 +2380,8 @@ function makeView(){
     <div class="controls">
       ${R2?`<label class="field">Sort by${sel('mk-sort','sort',[['profit','Total profit'],['perRun','Profit per run'],['margin','Margin'],['runs','Most units'],['demand','Local demand']])}</label>`:''}
       <div class="field" title="Pick one or more tech levels; none picked shows everything. Applies to every tab here.">Tech<div class="seg tech-seg" role="group" aria-label="Tech level">${Object.entries(TECH_L).map(([v,l])=>`<button type="button" data-act="mk-tech" data-v="${v}" aria-pressed="${(k.techs||[]).includes(v)}">${l}</button>`).join('')}<button type="button" data-act="mk-tech" data-v="" aria-pressed="${!(k.techs||[]).length}" title="Show every tech level">All</button></div></div>
+      ${sub!=='mods'&&sub!=='ammo'?`<div class="field" title="Only ships of these classes (hides everything that isn’t a ship). Applies to every tab that lists ships.">Ship class<div class="seg tech-seg" role="group" aria-label="Ship class">${SHIP_CLASS.map(([v,l])=>`<button type="button" data-act="mk-f" data-f="classes" data-v="${v}" aria-pressed="${(k.classes||[]).includes(v)}">${l}</button>`).join('')}<button type="button" data-act="mk-f" data-f="classes" data-v="" aria-pressed="${!(k.classes||[]).length}">All</button></div></div>`:''}
+      ${sub!=='ships'?`<div class="field" title="Only items of these sizes: ammo and charges S / M / L / XL, modules Small (frigates, destroyers) / Medium (cruisers, battlecruisers) / Large (battleships) / XL (capitals). Hides items with no size.">Size<div class="seg tech-seg" role="group" aria-label="Size">${SIZES.map(([v,l])=>`<button type="button" data-act="mk-f" data-f="sizes" data-v="${v}" aria-pressed="${(k.sizes||[]).includes(v)}">${l}</button>`).join('')}<button type="button" data-act="mk-f" data-f="sizes" data-v="" aria-pressed="${!(k.sizes||[]).length}">All</button></div></div>`:''}
       ${R2?'':`<label class="row ready-only" style="align-self:end" title="Only things your hangar already has the materials for. Applies to every tab here."><input type="checkbox" data-mk="onlyReady" ${k.onlyReady?'checked':''}> Only ones ready to start</label>`}
       <label class="field">Value inputs at${sel('mk-basis','basis',[['sell','Jita sell'],['buy','Jita buy']])}</label>
       ${R2?`<label class="field">Sell at${sel('mk-at','sellAt',[['jita','Jita prices'],['jita15','Jita +15%'],['hy','HY-RWO prices'],['ualx','UALX-3 prices']])}</label>
@@ -2357,6 +2605,11 @@ app.addEventListener('click',async e=>{
       await S.dl.save({filename:'EVE-Sync.zip',data:new Blob([u],{type:'application/zip'})});toast('Saved. Unzip it and see README.txt.');}
     catch(err){if(!err||err.code!=='declined')toast('Couldn’t save the file here.');}}
   else if(act==='am-all'){S.mk.amBp='all';S.mk.onlyReady=false;saveMk();render();}
+  else if(act==='os-tab'){S.mk.osTab=b.dataset.k;S.sgN=0;saveMk();render();}
+  else if(act==='os-cat'){const tab=osTab(),lv=+b.dataset.lv,g=b.dataset.g?+b.dataset.g:null;S.mk.osPath=Object.assign({},S.mk.osPath);const p=(S.mk.osPath[tab]||[]).slice(0,lv);if(g!=null)p.push(g);S.mk.osPath[tab]=p;S.sgN=0;saveMk();render();}
+  else if(act==='os-f'){S.sgN=0;const tab=osTab(),f=b.dataset.f,v=b.dataset.v;S.mk.osF=Object.assign({},S.mk.osF||{});const F=S.mk.osF[tab]=Object.assign({},S.mk.osF[tab]||{});const cur=new Set(F[f]||[]);if(!v)cur.clear();else if(cur.has(v))cur.delete(v);else cur.add(v);F[f]=[...cur];saveMk();render();}
+  else if(act==='sg-more'){S.sgN=b.dataset.all?1e9:(S.sgN||300)+300;render();}
+  else if(act==='mk-f'){const f=b.dataset.f,v=b.dataset.v,cur=new Set(S.mk[f]||[]);if(!v)cur.clear();else if(cur.has(v))cur.delete(v);else cur.add(v);S.mk[f]=[...cur];saveMk();render();}
   else if(act==='mk-tech'){const v=b.dataset.v,cur=new Set(S.mk.techs||[]);if(!v)cur.clear();else if(cur.has(v))cur.delete(v);else cur.add(v);S.mk.techs=[...cur];saveMk();render();}
   else if(act==='mk-sub'){S.mk.sub=b.dataset.k;saveMk();render();}
   else if(act==='mk-start'){await openProduct(b.dataset.t,+b.dataset.q||1);if(isDraft(S.cur))await updProject({qty:Math.max(1,+b.dataset.q||1)});S.tab='steps';render();}
@@ -2456,6 +2709,7 @@ app.addEventListener('change',e=>{
   if(el.dataset.alsoFit){const p=S.projects[S.cur],t=el.dataset.alsoFit,v=el.value,i=v.indexOf(':'),how=i>0?v.slice(0,i):'',key=i>0?v.slice(i+1):null;updProject({also:(p.also||[]).map(a=>String(a.t)===String(t)?Object.assign({},a,{fit:key,fitOnly:how==='only'}):a)});return}
   if(el.dataset.alsoQ){const p=S.projects[S.cur],t=el.dataset.alsoQ,q=Math.max(1,Math.round(+el.value||1));updProject({also:(p.also||[]).map(a=>String(a.t)===String(t)?Object.assign({},a,{qty:q}):a)});return}
   if(el.id==='p-station'||el.id==='p-station2'){updProject({station:el.value});return}
+  if(el.dataset.sgmin!=null){S.mk.sgMinT=Object.assign({},S.mk.sgMinT||{},{[osTab()]:Math.max(0,+el.value||0)});saveMk();render();return}
   if(el.dataset.mk){const key=el.dataset.mk;S.mk[key]=el.type==='checkbox'?el.checked:el.type==='number'?Math.max(0,+el.value||0):el.value;saveMk();render();if((key==='broker'||key==='tax')&&facOn())saveFac();return}
   if(el.dataset.fac!=null){const i=+el.dataset.fac,f=S.fac.list[i];if(!f)return;const k=el.dataset.ff;
     if(k==='build'){const c=el.dataset.c,b=new Set(f.builds||[]);if(el.checked){for(const g of S.fac.list)if(g!==f&&(g.act||'mfg')===(f.act||'mfg'))g.builds=(g.builds||[]).filter(x=>x!==c);b.add(c);}else b.delete(c);f.builds=[...b];}
@@ -2582,6 +2836,9 @@ render();
   db.doc(U()+'/ship').onSnapshot(d=>{S.ship=Object.assign({m3:0,coll:0,base:0,max:350000},d.exists?d.data():{});render();},fail);
   db.doc(U()+'/market_amarr').onSnapshot(d=>{S.marketA=d.exists?JSON.parse(JSON.stringify(d.data())):null;render();},()=>{});
   db.doc(U()+'/market_ualx').onSnapshot(d=>{S.marketU=d.exists?JSON.parse(JSON.stringify(d.data())):null;render();},()=>{});
+  db.doc('desktop/mtree').onSnapshot(d=>{S.mtree=d.exists?d.data():null;render();},()=>{});
+  db.doc('desktop/volume').onSnapshot(d=>{S.vol=d.exists?d.data():null;render();},()=>{});
+  db.doc(U()+'/orders').onSnapshot(d=>{S.orders=d.exists?JSON.parse(JSON.stringify(d.data())):null;render();},()=>{});
   db.doc(U()+'/market').onSnapshot(d=>{S.market=d.exists?JSON.parse(JSON.stringify(d.data())):null;render();},fail);
   if(window.claude&&window.claude.desktop)db.doc('desktop/google').onSnapshot(d=>{S.gsheet=d.exists?JSON.parse(JSON.stringify(d.data())):null;if(S.tab==='picks')render();},()=>{});
   db.doc(U()+'/picks').onSnapshot(d=>{S.picks=d.exists?JSON.parse(JSON.stringify(d.data())):null;render();},fail);

@@ -38,6 +38,7 @@
     ['sub', 'projects', '', 'Projects', 'Show or hide your project list'],
     ['sub', 'look', '', 'Take a look', 'Look at something to build without making it a project'],
     ['page', 'make', '✚', 'What can I make', 'What you can build now, and ships, modules, ammo and charges nobody sells'],
+    ['page', 'orders', '⇅', 'Market stock', 'Your sell orders at HY-RWO, how long they last and what to make more of'],
     ['page', 'fits', '☰', 'Fits', 'Your saved ship fits'],
     ['page', 'picks', '◆', 'Alliance Stock', 'What the alliance is buying on contract'],
     ['page', 'fac', '⌂', 'Structures', 'Your structures, their bonuses and tax'],

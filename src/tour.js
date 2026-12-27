@@ -6,7 +6,7 @@
   const KEY = 'ledger-tour-done';
   const $ = (s) => document.querySelector(s);
   // pages in the menu on the left (What can I make, Fits…) and the project tabs (Make or buy, Build steps…)
-  const PAGES = { make: 1, fits: 1, picks: 1, fac: 1, sync: 1, ledger: 1 };
+  const PAGES = { orders: 1, make: 1, fits: 1, picks: 1, fac: 1, sync: 1, ledger: 1 };
   const tab = (k) => () => {
     const N = window.ledgerNav;
     if (PAGES[k]) { if (N && N.page() !== k) N.go(k); return; }

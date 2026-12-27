@@ -5,6 +5,93 @@
 (function () {
   'use strict';
   const NOTES = [
+    { v: '0.5.73', items: [
+      'Ores page, Ice table: click a product (Heavy Water, Liquid Ozone, Strontium, an isotope) to rank the ice that refines into the most of it, like the mineral columns on the ore table. Click it again to clear. The same choices are in the Ice <b>Sort by</b> box.',
+    ]},
+    { v: '0.5.72', items: [
+      '<b>Ice on the Ores page.</b> A new Ice table under the ores: every ice type (and its IV-Grade) with what a block refines into (Heavy Water, Liquid Ozone, Strontium Clathrates and the four isotopes), its refined value at your refining yield, and what it sells for raw or compressed, with live Jita/Amarr prices. Gold marks the best way to sell each one. Ice product prices can be overridden under Mineral prices.',
+    ]},
+    { v: '0.5.71', items: [
+      'Market stock: new <b>My orders</b> tab. All your active sell orders at the market (plus items you sold out of in the last 30 days), with how fast each sells, days left and a new <b>Restock by</b> date: the day what you have listed drops under your “Restock when under” days. <b>Now</b> means it’s already time. Sort them with the Market group buttons; Show → “My items that need restocking” or “undercut” narrows the list.',
+    ]},
+    { v: '0.5.70', items: [
+      'Market stock: new <b>Suggested to sell</b> tab. Items nobody is listing at your market right now that sell well in Jita (at least 2M ISK a day for ammo, 100M for everything else), busiest in Jita first. Sort them with the Market group buttons like the other tabs; it works with <b>Everything I have the blueprint for</b> too.',
+    ]},
+    { v: '0.5.69', items: [
+      'Market stock: new <b>Show → Everything I have the blueprint for</b>. Same list as Everything here, but only items you have a blueprint for, or T2 items you can invent from a T1 original you own. The tab and Market group counts follow it.',
+    ]},
+    { v: '0.5.68', items: [
+      'Market stock’s <b>Other</b> tab now holds everything else that can be built, sorted by the in-game top-level groups: Structure Equipment, Structure Modifications (structure rigs), Structures, Manufacture &amp; Research (components, fuel blocks), Implants &amp; Boosters, Mutaplasmids &amp; Subsystems, Filaments and more.',
+    ]},
+    { v: '0.5.67', items: [
+      '<b>Ship Equipment</b> lists every module that can be manufactured in the game again, so every in-game group is there (Compressors, Electronic Warfare, Engineering Equipment, Smartbombs…). Officer, deadspace and other loot-only modules stay out. Set <b>Blueprint</b> to “I have the blueprint” to see only what you can make; T2 modules you can invent show <b>Invent · from …</b>.',
+    ]},
+    { v: '0.5.66', items: [
+      'Market stock: the separate <b>Tech</b>, <b>Size</b> and <b>Class</b> filters are gone. The <b>Market group</b> buttons already sort by those (Standard / Advanced / Faction, Small / Medium / Large, Frigates / Cruisers…).',
+    ]},
+    { v: '0.5.65', items: [
+      '<b>Market stock is sorted like the in-game market.</b> Tabs: Ammo &amp; Charges, Ship Equipment (was Modules), Drones, Rigs, Ships. Under each tab, <b>Market group</b> buttons match the in-game market browser (Bombs, Breacher Pods, Cap Booster Charges, Hybrid Charges…). Pick one and its sub-groups appear underneath, all the way down (Hybrid Charges › Standard Charges › Small). Each button shows how many items are in it.',
+      'The market groups come from CCP’s game data and are refreshed weekly; the app downloads them by itself.',
+    ]},
+    { v: '0.5.64', items: [
+      'Market stock’s <b>Modules</b> tab only lists modules you can make: ones you have a blueprint (original or copy) for, and T2 modules you can invent from a T1 original you own (marked <b>Invent · from …</b>). This applies to your own listings too.',
+    ]},
+    { v: '0.5.63', items: [
+      '<b>Module sizes now go by the hull they’re made for:</b> Small = frigates &amp; destroyers, Medium = cruisers &amp; battlecruisers, Large = battleships, XL = capitals. So X-Large shield boosters count as Large, Capital modules as XL, and propulsion (1MN/5MN, 10MN/50MN, 100MN/500MN, 10000MN/50000MN) and armor plates are sized too.',
+    ]},
+    { v: '0.5.62', items: [
+      'Guns and launchers now have a size, so the <b>Small / Medium / Large / Capital</b> filters find them: autocannons, artillery, railguns, blasters, lasers, disintegrators and missile launchers (for example 125mm Gatling AutoCannon, Light Ion Blaster and 75mm Gatling Rail are Small; Rapid Light Missile Launchers are Medium).',
+    ]},
+    { v: '0.5.61', items: [
+      'Market stock’s <b>Modules</b> tab only lists modules that can be manufactured (no officer, deadspace or event-only modules).',
+    ]},
+    { v: '0.5.60', items: [
+      '<b>Local market lists every item.</b> It no longer stops at 120: every item of the tab and filters you picked is listed (all ammo &amp; charges, for example). Only the All tab, with thousands of items, starts at 300, with <b>Show all</b> to list the rest.',
+    ]},
+    { v: '0.5.59', items: [
+      '<b>Market stock now opens on everything.</b> The <b>Show</b> box at the top starts on <b>Everything here</b>: one list of every item in the tab and filters you picked (for example all T1 small ammo), your own listings included, with its stock status here. Your listings show your amount, price and an Undercut tag in <b>You list</b>.',
+      'Pick <b>Only what I list</b>, <b>My items that need restocking</b> or <b>My items that are undercut</b> to get back your own orders table with suggestions under it.',
+    ]},
+    { v: '0.5.58', items: [
+      '<b>See every item’s local stock.</b> Set <b>Show</b> to <b>Everything</b> under Suggest to sell and it becomes <b>Local market</b>: every item of the tab and filters you picked (for example all T1 small ammo), each marked Out of stock, Running low, Not sold here or Stocked, with what’s listed, how fast it sells, days of stock, what you list and how many to make.',
+      '<b>Sales speed:</b> uses this market’s own sales whenever there’s any record of the item here, and only projects from Jita (marked Jita est.) when there’s none.',
+      'Hybrid charges, light missiles and other ammo whose blueprint only says “Charge” now show up under Ammo &amp; charges (here and on What can I make).',
+    ] },
+    { v: '0.5.57', items: [
+      '<b>Suggest to sell finds more ammo.</b> “Popular in Jita” now has its own threshold on each tab; Ammo &amp; charges starts at 2m ISK a day, since cheap T1 ammo never reached the old 100m. Change it in the box on any tab.',
+      '<b>Include items already stocked here</b> box: also lists what other people already keep in stock, marked Stocked, so you can see everything for a filter.',
+      'Missile launchers, missile implants and missile skills no longer show up under Ammo &amp; charges.',
+    ] },
+    { v: '0.5.55', items: [
+      '<b>Market stock has tabs:</b> All, Ammo &amp; charges, Modules, Rigs, Drones, Ships and Other, each with a count. Every tab has its own filters: Tech (T1, T2, T3, Faction), plus Kind and Size for ammo, Size for modules and rigs, and Class (Frigate, Cruiser, Battleship…) for ships. They filter both your stock and Suggest to sell.',
+    ] },
+    { v: '0.5.54', items: [
+      '<b>Everything fits the window.</b> The Show only, Tech, Ship class and Size buttons wrap onto a second line instead of running off the box, and on wide screens tables squeeze their columns to fit instead of scrolling sideways.',
+    ] },
+    { v: '0.5.53', items: [
+      '<b>Suggest to sell covers all of Jita now.</b> Every item that trades well in Jita and nobody sells here is suggested, even with no sales here yet, no orders of yours and no blueprint. Items with no blueprint in the game (faction drones, navy ammo, deadspace gear) are marked <b>Import from Jita</b>, with the Jita price as their cost.',
+      '<b>Show more</b> button under Suggest to sell, 120 items at a time.',
+    ] },
+    { v: '0.5.52', items: [
+      '<b>Building</b> column on Market stock and Suggest to sell: which character is making each item right now, how many, when it’s done, with the same progress bar as the build planner (or “Not building”).',
+    ] },
+    { v: '0.5.51', items: [
+      '<b>Show only</b> buttons on Market stock: Ammo, Charges, Modules, Small / Medium / Large / Capital rigs, Drones, Frigates, Destroyers, Cruisers, Battlecruisers, Battleships, Capitals, Industrials, Mining ships or Other. Pick one or several; they filter both your stock and Suggest to sell.',
+    ] },
+    { v: '0.5.49', items: [
+      '<b>Suggest to sell now uses Jita.</b> Finished items that sell well in Jita but nobody sells here show up as <b>Popular in Jita</b>. Their expected sales here are scaled from Jita automatically, by comparing items that sell in both places (separately for ships, ammo and modules), or by a percentage you pick.',
+    ] },
+    { v: '0.5.48', items: [
+      '<b>Suggest to sell</b> on the Market stock page: things people buy at HY-RWO or fly in your saved fits, where the market is out of stock, under a week of stock, or nobody sells them, with build cost, profit, whether you have the blueprint and a <b>Plan</b> button.',
+      '<b>⇅ Market stock</b> in the menu: your sell orders at HY-RWO (or UALX-3) with how fast each sells, how many days your stock lasts, whether someone undercut you, and how many to make to stay stocked, with a <b>Plan</b> button. Items you sold there recently but have no order up for show as <b>Sold out</b>.',
+      '<b>New permission:</b> reading market orders needs each character logged in once more. Use <b>⚠ Update permissions</b> in the bottom bar.',
+    ] },
+    { v: '0.5.46', items: [
+      '<b>Search fix:</b> typing “cap” or “Cap Booster” in the Project box now finds Cap Booster charges. The “cap” shorthand used to only find Capital items.',
+    ] },
+    { v: '0.5.45', items: [
+      '<b>Ship class and size filters on What can I make.</b> Next to Tech you can now pick ship classes (Frigate, Destroyer, Cruiser, Battlecruiser, Battleship, Capital, Industrial, Mining) and sizes (S, M, L, XL, Capital) for ammo, charges and modules. Pick several at once; <b>All</b> clears them. They stack with Tech and <b>Only ones ready to start</b>.',
+    ] },
     { v: '0.5.44', items: [
       '<b>Tech filter on What can I make.</b> Click T1, T2, T3 or Faction (one or several, like T1 + T2) and every tab shows only those; each row is tagged with its tech level. Ships nobody sells now lists only ships: no more subsystems, containers, skyhooks, customs office gantries or mutaplasmids.',
       '<b>Only ones ready to start</b> now sits next to the Tech filter and works on every tab, so you can show, say, only T2 you can start right now.',
