@@ -88,6 +88,10 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;opa
 .hero>div,.omega>*{background:rgba(17,26,34,.82)}
 .card{background:rgba(17,26,34,.84)}
 .status{background:rgba(22,33,43,.85)}
+.srcRow{cursor:pointer}.srcRow:hover td{background:rgba(255,255,255,.035)}.srcRow .caret{display:inline-block;width:14px;color:var(--muted,#8a97a6)}
+.srcDet>td{padding:6px 10px 16px 24px!important;background:rgba(0,0,0,.18)}
+.dets{display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:14px 22px}.dets .det h4{margin:6px 0 6px;font-size:13px;letter-spacing:.04em}
+.dets table{width:100%;font-size:13px}.dets th,.dets td{padding:4px 6px}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head><body>
@@ -483,9 +487,12 @@ function renderAll() {
   for (const n of named) col[n] = FIXED[n] || PAL[pi++ % PAL.length];
   drawAllChart(inR, from, now, span, named, col);
   $('srcRange').textContent = rangeText(true);
+  srcCtx = {from, sel};
   $('srcWrap').innerHTML = !allIndex ? '' : !srcs.length ? '<div class="empty">No wallet entries in this range.</div>' :
-    `<table class="stack"><thead><tr><th>Source</th><th>Entries</th><th>In</th><th>Out</th><th>Net</th><th>Share of income</th></tr></thead><tbody>${
-    srcs.sort((a, b) => (b[1].in - b[1].out) - (a[1].in - a[1].out)).map(([k, s]) => `<tr><td><span class="sw" style="background:${col[k] || (s.in ? OTHER : 'transparent')}"></span>${esc(k)}</td><td class="num">${s.n.toLocaleString()}</td><td class="num pos">${s.in ? esc(isk(s.in)) : ''}</td><td class="num neg">${s.out ? esc(isk(s.out)) : ''}</td><td class="num">${esc(isk(s.in + s.out))}</td><td class="num">${t.earned > 0 && s.in > 0 ? (100 * s.in / t.earned).toFixed(1) + '%' : ''}</td></tr>`).join('')}</tbody></table>`;
+    `<table class="stack srcT"><thead><tr><th>Source <span class="lab" style="font-weight:400">· click one for details</span></th><th>Entries</th><th>In</th><th>Out</th><th>Net</th><th>Share of income</th></tr></thead><tbody>${
+    srcs.sort((a, b) => (b[1].in - b[1].out) - (a[1].in - a[1].out)).map(([k, s]) => {const open = srcOpen.has(k);
+      return `<tr class="srcRow" data-src="${esc(k)}" tabindex="0" role="button" aria-expanded="${open}"><td><span class="caret">${open ? '▾' : '▸'}</span><span class="sw" style="background:${col[k] || (s.in ? OTHER : 'transparent')}"></span>${esc(k)}</td><td class="num">${s.n.toLocaleString()}</td><td class="num pos">${s.in ? esc(isk(s.in)) : ''}</td><td class="num neg">${s.out ? esc(isk(s.out)) : ''}</td><td class="num">${esc(isk(s.in + s.out))}</td><td class="num">${t.earned > 0 && s.in > 0 ? (100 * s.in / t.earned).toFixed(1) + '%' : ''}</td></tr>`
+        + (open ? `<tr class="srcDet"><td colspan="6">${srcDetail(k)}</td></tr>` : '');}).join('')}</tbody></table>`;
   $('charRange').textContent = rangeText(true);
   if (!allIndex) {
     $('charWrap').innerHTML = `<div class="empty">Waiting for the first all-income sync. The numbers appear after the next wallet sync: press Refresh.</div>`;
@@ -496,6 +503,59 @@ function renderAll() {
   $('charWrap').innerHTML = `<table class="stack"><thead><tr><th>Character</th><th>Earned</th><th>Spent</th><th>Net</th><th>Wallet now</th><th>Last entry</th></tr></thead><tbody>${
     rows.map(r => `<tr><td>${esc(r.n)}</td><td class="num pos">${esc(isk(r.s.earned))}</td><td class="num neg">${esc(isk(r.s.spent))}</td><td class="num">${esc(isk(r.s.earned + r.s.spent))}</td><td class="num">${esc(isk(r.bal))}</td><td class="num">${r.s.last ? esc(when(r.s.last)) : '–'}</td></tr>`).join('')}</tbody></table>`;
 }
+// ---- By source: details for one source (characters, who paid, items, latest entries) ----
+let srcCtx = null; const srcOpen = new Set(), jDocs = {}, txDocs = {}, ENT = {}; let jLoading = false, entAsked = new Set();
+const charIdOf = n => String(allIndex?.chars?.[n]?.doc || '').replace(/^a_/, '');
+async function loadDetails(names) {
+  if (jLoading) return; jLoading = true;
+  try { for (const n of names) { const id = charIdOf(n); if (!id || jDocs[n]) continue;
+      const [j, t] = await Promise.all([db.doc('desktop/journal_' + id).get(), db.doc('desktop/tx_' + id).get()]);
+      jDocs[n] = j.exists ? Object.values(j.data().rows || {}) : []; txDocs[n] = t.exists ? Object.values(t.data().rows || {}) : []; } }
+  catch (e) { status('Wallet details could not load: ' + e.message); }
+  jLoading = false; render();
+}
+function askNames(ids) {
+  const want = ids.map(String).filter(k => !(k in ENT) && !entAsked.has(k)); if (!want.length || !parent.ledgerEve?.entityNames) return;
+  want.forEach(k => entAsked.add(k));
+  parent.ledgerEve.entityNames(want).then(m => { for (const k of want) ENT[k] = m[k] || ('#' + k); render(); }).catch(() => {});
+}
+const nmOf = id => ENT[String(id)] || (parent.ledgerEve?.entityNames ? '…' : '#' + id);
+function srcDetail(k) {
+  const {from, sel} = srcCtx || {}; const missing = sel.filter(n => !jDocs[n]);
+  if (missing.length) { setTimeout(() => loadDetails(missing), 0); return '<div class="lab">Loading the wallet entries…</div>'; }
+  const own = new Set(sel.concat(charNames()).map(charIdOf).filter(Boolean));
+  const rows = [];
+  for (const n of sel) { const me = charIdOf(n);
+    for (const r of jDocs[n]) { const [t, a, ref, fp, sp] = r; if (t < from || catOf(ref) !== k || PARKED.has(ref)) continue;
+      const other = String(fp) === me ? sp : fp; if (own.has(String(fp)) && own.has(String(sp))) continue;
+      rows.push({t, a, ref, c: n, o: other}); } }
+  if (!rows.length) return '<div class="lab">No individual entries kept for this range (the app keeps the wallet journal of the last few months).</div>';
+  const sum = (list, key) => { const o = {}; for (const x of list) { const e = o[key(x)] || (o[key(x)] = {in: 0, out: 0, n: 0}); e[x.a >= 0 ? 'in' : 'out'] += x.a; e.n++; } return Object.entries(o); };
+  const tbl = (title, head, body) => `<div class="det"><h4>${title}</h4><table><thead><tr>${head.map(h => `<th>${h}</th>`).join('')}</tr></thead><tbody>${body}</tbody></table></div>`;
+  const money = e => `<td class="num pos">${e.in ? esc(isk(e.in)) : ''}</td><td class="num neg">${e.out ? esc(isk(e.out)) : ''}</td>`;
+  let html = '';
+  const byChar = sum(rows, x => x.c).sort((a, b) => (b[1].in - b[1].out) - (a[1].in - a[1].out));
+  html += tbl('By character', ['Character', 'Entries', 'In', 'Out'], byChar.map(([c, e]) => `<tr><td>${esc(c)}</td><td class="num">${e.n.toLocaleString()}</td>${money(e)}</tr>`).join(''));
+  const byParty = sum(rows, x => x.o).sort((a, b) => (Math.abs(b[1].in) + Math.abs(b[1].out)) - (Math.abs(a[1].in) + Math.abs(a[1].out))).slice(0, 10);
+  askNames(byParty.map(p => p[0]));
+  html += tbl('Who it came from or went to', ['Other party', 'Entries', 'In', 'Out'], byParty.map(([o, e]) => `<tr><td>${esc(nmOf(o))}</td><td class="num">${e.n.toLocaleString()}</td>${money(e)}</tr>`).join(''));
+  if (k === 'Market trades') {
+    const it = {}; for (const n of sel) for (const r of txDocs[n] || []) { const [day, ty, q, p, loc, buy] = r; if (day * 86400 + 86400 < from) continue;
+      const e = it[ty + (buy ? 'b' : 's')] || (it[ty + (buy ? 'b' : 's')] = {ty, buy: !!buy, q: 0, v: 0, ch: new Set()}); e.q += q; e.v += q * p; e.ch.add(n); }
+    const list = Object.values(it), sold = list.filter(x => !x.buy).sort((a, b) => b.v - a.v).slice(0, 15), bought = list.filter(x => x.buy).sort((a, b) => b.v - a.v).slice(0, 8);
+    askNames(sold.concat(bought).map(x => x.ty));
+    const itRow = x => `<tr><td>${esc(nmOf(x.ty))}</td><td class="num">${x.q.toLocaleString()}</td><td class="num">${esc(isk(x.v / x.q))}</td><td class="num ${x.buy ? 'neg' : 'pos'}">${esc(isk(x.v))}</td><td>${esc([...x.ch].join(', '))}</td></tr>`;
+    if (sold.length) html += tbl('Items sold', ['Item', 'Units', 'Avg price', 'Total', 'Sold by'], sold.map(itRow).join(''));
+    if (bought.length) html += tbl('Items bought', ['Item', 'Units', 'Avg price', 'Total', 'Bought by'], bought.map(itRow).join(''));
+  }
+  const latest = rows.sort((a, b) => b.t - a.t).slice(0, 25);
+  askNames(latest.map(x => x.o));
+  html += tbl(`Latest entries <span class="lab">(${Math.min(25, rows.length)} of ${rows.length.toLocaleString()})</span>`, ['When', 'Character', 'Other party', 'Type', 'Amount'],
+    latest.map(x => `<tr><td>${esc(when(x.t))}</td><td>${esc(x.c)}</td><td>${esc(nmOf(x.o))}</td><td class="lab">${esc(x.ref.replace(/_/g, ' '))}</td><td class="num ${x.a >= 0 ? 'pos' : 'neg'}">${esc(isk(x.a))}</td></tr>`).join(''));
+  return `<div class="dets">${html}</div>`;
+}
+document.addEventListener('click', e => { const r = e.target.closest('tr.srcRow'); if (!r) return; const k = r.dataset.src; srcOpen.has(k) ? srcOpen.delete(k) : srcOpen.add(k); render(); });
+document.addEventListener('keydown', e => { const r = e.target.closest?.('tr.srcRow'); if (!r || (e.key !== 'Enter' && e.key !== ' ')) return; e.preventDefault(); r.click(); });
 let allChart = null;
 function drawAllChart(rows, from, now, span, named, col) {
   const step = span <= 86400 ? 3600 : span === Infinity && now - from > 150 * 86400 ? 7 * 86400 : 86400;

@@ -970,6 +970,23 @@
   }
 
   setTimeout(() => { syncTree(false).catch(() => {}); }, 4000);
-  window.ledgerEve = { syncTree, orePrices, syncOrders, addItems, openMarkets, isBusy: () => state.busy, addCharacter, openRelog, sync, syncAll, syncWallet, syncMining, syncMarkets, syncFees, checkUpdate, removeCharacter, buildHangar };
+  // names for characters, corporations and items (wallet details on the Income page), cached
+  async function entityNames(ids) {
+    const cache = (await getDoc('desktop/entnames')) || {};
+    const want = [...new Set(ids.map(String))].filter((k) => !cache[k] && +k > 0 && +k < 2147483647);
+    const look = async (part) => {
+      if (!part.length) return;
+      try {
+        const r = await httpFetch(ESI + '/universe/names/', { method: 'POST', headers: { 'User-Agent': UA, 'Content-Type': 'application/json' }, body: JSON.stringify(part.map(Number)) });
+        if (r.ok) { for (const n of await r.json()) cache[String(n.id)] = n.name; return; }
+      } catch (e) { /* split and retry below */ }
+      if (part.length > 1) { const h = Math.ceil(part.length / 2); await look(part.slice(0, h)); await look(part.slice(h)); }
+      else cache[part[0]] = '#' + part[0];
+    };
+    for (let i = 0; i < want.length; i += 500) await look(want.slice(i, i + 500));
+    if (want.length) await db.doc('desktop/entnames').set(cache);
+    const out = {}; for (const k of ids) out[k] = cache[String(k)]; return out;
+  }
+  window.ledgerEve = { entityNames, syncTree, orePrices, syncOrders, addItems, openMarkets, isBusy: () => state.busy, addCharacter, openRelog, sync, syncAll, syncWallet, syncMining, syncMarkets, syncFees, checkUpdate, removeCharacter, buildHangar };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => setTimeout(start, 300)); else setTimeout(start, 300);
 })();

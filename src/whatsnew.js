@@ -5,6 +5,9 @@
 (function () {
   'use strict';
   const NOTES = [
+    { v: '0.5.77', items: [
+      'Income › All income › <b>By source</b>: click a source to open its details. You get the split by character, who the ISK came from or went to (players, corps, NPCs), the latest entries, and for Market trades the items each character sold and bought with units, average price and total. Click it again to close.',
+    ]},
     { v: '0.5.76', items: [
       '<b>Mining value fixed.</b> Ore and ice in Income › Mining are now valued by what they refine into, at average mineral prices. Before, it used EVE’s own average price for each ore grade, which for rarely traded grades can be wildly wrong: Ducinium IV-Grade was counted at about 1.66M ISK a unit, so it looked like a big part of your income. Press Sync to revalue.',
     ]},
