@@ -5,6 +5,9 @@
 (function () {
   'use strict';
   const NOTES = [
+    { v: '0.5.79', items: [
+      'Market stock › <b>My orders</b>: new <b>Profit / unit</b> column (your price after fees minus your build or buy cost, with profit per day underneath) and a <b>Sort by</b> box: Restock first, Most profit per day, Most profit per unit or Best margin %.',
+    ]},
     { v: '0.5.78', items: [
       'Market stock: new <b>Sort by</b> box: Most profit per day, Most profit per unit, Best margin %, Busiest in Jita or Stock status. <b>Profit / unit</b> now also shows profit per day (profit per unit × sells per day). To find the most profitable thing you can make that nobody stocks here: <b>Suggested to sell</b> tab, Show → <b>Everything I have the blueprint for</b>, Sort by → <b>Most profit per day</b>.',
     ]},
