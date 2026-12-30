@@ -618,7 +618,8 @@ function costCtx(p){const basis=p.basis||'sell',memo={},best={},price=(t)=>buySr
     /* p.leaf: a fixed value for some inputs (e.g. minerals you mine yourself) */
     const lv=p.leaf?p.leaf(t):null;if(lv!=null)return memo[t]=lv;
     let v;const pr=price(t,basis);
-    if(R()[t]&&modeOf(p,t)==='build'&&!stack.has(t)){stack.add(t);v=batch(t,c=>unit(c,stack));stack.delete(t);}
+    if(R()[t]&&modeOf(p,t)==='build'&&!stack.has(t)){stack.add(t);v=batch(t,c=>unit(c,stack));stack.delete(t);
+      if(!isFinite(v)&&ok(t,pr))v=pr;}  // can't price the build (an input has no price): fall back to buying it
     else v=ok(t,pr)?pr:Infinity;return memo[t]=v;}
   function buildCost(t){return R()[t]?batch(t,c=>unit(c)):Infinity;}
   function cheapest(t,stack){if(best[t]!=null)return best[t];stack=stack||new Set();
@@ -2093,9 +2094,12 @@ function suggestSection(loc,hub,MK,mine,everything){const k=S.mk,fee=((+k.tax||0
   rows=rows.filter(x=>osPass(x.t));
   const ord={out:0,low:1,none:2,ok:3};
   const jisk=x=>{const v=VF[x.t];return v?v[0]*v[1]:0;};
-  if(sugTab)rows.sort((a,b)=>jisk(b)-jisk(a));else rows.sort((a,b)=>ord[a.st]-ord[b.st]||b.score-a.score||b.rate-a.rate||nameOf(a.t).localeCompare(nameOf(b.t)));
+  const costOf=x=>{if(x.cost==null){x.cost=x.r?C.buildCost(x.t):(x.jita||NaN);x.pu=isFinite(x.cost)&&x.sellP>0?x.sellP*(1-fee)-x.cost:null;}};
+  const srt=k.sgSort||(sugTab?'jita':'status');
+  if(['pday','punit','margin'].includes(srt)){rows.forEach(costOf);const key=x=>x.pu==null?-Infinity:srt==='pday'?x.pu*(x.rate||0):srt==='punit'?x.pu:(x.cost>0?x.pu/x.cost:-Infinity);rows.sort((a,b)=>key(b)-key(a));}
+  else if(srt==='jita')rows.sort((a,b)=>jisk(b)-jisk(a));else rows.sort((a,b)=>ord[a.st]-ord[b.st]||b.score-a.score||b.rate-a.rate||nameOf(a.t).localeCompare(nameOf(b.t)));
   const lim=S.sgN||(rows.length<=1500?rows.length:300);
-  for(const x of rows.slice(0,lim)){x.cost=x.r?C.buildCost(x.t):(x.jita||NaN);x.pu=isFinite(x.cost)&&x.sellP>0?x.sellP*(1-fee)-x.cost:null;}
+  for(const x of rows.slice(0,lim))costOf(x);
   const sel=(id,key,opts)=>`<select id="${id}" data-mk="${key}">${opts.map(([a,l])=>`<option value="${a}" ${String(k[key]??opts[0][0])===a?'selected':''}>${l}</option>`).join('')}</select>`;
   const chip={ok:'<span class="pill s-done" title="A week or more of stock here at the current pace">Stocked</span>',out:'<span class="pill s-warn" title="It sold here recently, nobody is selling it now">Out of stock</span>',low:'<span class="pill s-run" title="Under a week of stock at the current pace">Running low</span>',none:'<span class="pill s-todo" title="Nobody sells it here and no sales seen">Not sold here</span>'};
   const pf=x=>x==null?'<span class="muted">—</span>':`<span class="${x>=0?'s-done':'s-warn'}">${x<0?'−':''}${isk(Math.abs(x))}</span>`;
@@ -2106,7 +2110,8 @@ function suggestSection(loc,hub,MK,mine,everything){const k=S.mk,fee=((+k.tax||0
       ${all?'':`<label class="field">From${sel('sg-src','sgSrc',[['all','Sells here, my fits and popular in Jita'],['fits','Only items in my fits'],['sales','Only what sells here'],['jita','Only popular in Jita']])}</label>
       <label class="field" title="Only count items nobody sells here if they move at least this much ISK a day in Jita. Each tab has its own; ammo starts lower because it’s cheap.">Popular means<span class="row" style="gap:4px">over <input type="number" min="0" step="1" value="${Math.round(minOf(osTab())/1e6)}" data-sgmin style="width:70px">m ISK/day in Jita</span></label>`}
       <label class="field" title="For items with no sales record here: how much of the Jita sales you’d expect here. Auto compares items that sell in both places.">Projection from Jita${sel('sg-share','sgShare',[['auto','Auto (compared with Jita)'],['0.1','0.1% of Jita'],['0.5','0.5% of Jita'],['1','1% of Jita'],['2','2% of Jita'],['5','5% of Jita']])}</label>
-      <label class="field">Blueprint${sel('sg-bp','sgBp',[['all','Have it or not'],['have','I have the blueprint']])}</label></div>
+      <label class="field">Blueprint${sel('sg-bp','sgBp',[['all','Have it or not'],['have','I have the blueprint']])}</label>
+      <label class="field" title="Profit per day = profit per unit × how many sell here a day (or the Jita estimate). Profit per unit = the price here (or Jita + your markup when nobody sells it) minus fees and the build cost.">Sort by${sel('sg-sort','sgSort',[[sugTab?'jita':'status',sugTab?'Busiest in Jita':'Stock status'],['pday','Most profit per day'],['punit','Most profit per unit'],['margin','Best margin %']].concat(sugTab?[['status','Stock status']]:[['jita','Busiest in Jita']]))}</label></div>
     ${rows.length?`<div class="tbl"><table><thead><tr><th>Item</th><th style="text-align:left">Stock here</th><th>Listed here</th><th title="Units bought here a day from this market's own sales, or (Jita est.) projected from Jita when there's no record of it here">Sells / day</th><th title="How long what's listed lasts at that pace">Days of stock</th><th>Price here</th>${all?'<th title="What you have listed here">You list</th>':''}<th style="text-align:left" title="Industry jobs making this item right now">Building</th><th title="Per unit: building it (full chain), or buying it in Jita when no blueprint exists (hauling not included)">Build / buy cost</th><th title="After broker fee and sales tax">Profit / unit</th><th style="text-align:left">Blueprint</th><th title="${k.osTarget} days of sales here, minus what's listed here and what you have in your hangars and being built">Make</th><th></th></tr></thead><tbody>
     ${rows.slice(0,lim).map(x=>`<tr><td><div class="name"><span>${esc(nameOf(x.t))}</span>${techChip(x.t)}</div>${x.f?`<div class="muted" style="font-size:11px" title="${esc(x.f.fits.join(', '))}">in ${x.f.n} of your fits</div>`:''}</td>
       <td style="text-align:left">${chip[x.st]}</td>
@@ -2116,7 +2121,7 @@ function suggestSection(loc,hub,MK,mine,everything){const k=S.mk,fee=((+k.tax||0
       <td class="num isk">${x.m.sN?isk(x.m.sMin):x.sellP?`${isk(x.sellP)} <span class="muted">(Jita +${k.nlMark}%)</span>`:'—'}</td>
       ${all?`<td class="num">${x.yours?`${fmt(x.yours)}${x.my.p!=null&&isFinite(x.my.p)?` <span class="muted">@ ${isk(x.my.p)}</span>`:''}${x.my.under?`<div><span class="pill s-warn" title="Someone sells cheaper: ${isk(x.m.sMin)}">Undercut</span></div>`:''}`:'—'}</td>`:''}
       <td style="text-align:left">${buildingCell(x.t)}</td>
-      <td class="num isk">${isFinite(x.cost)?isk(x.cost):'—'}</td><td class="num isk">${pf(x.pu)}</td>
+      <td class="num isk">${isFinite(x.cost)?isk(x.cost):'—'}</td><td class="num isk">${pf(x.pu)}${x.pu!=null&&x.rate>0?`<div class="muted" style="font-size:11px" title="Profit per unit × sells per day">${x.pu<0?'−':''}${isk(Math.abs(x.pu*x.rate))}/day</div>`:''}</td>
       <td style="text-align:left">${!x.r?'<span class="pill s-todo" title="No blueprint exists: buy it in Jita and haul it here">Import from Jita</span>':x.have?`<span class="pill ${BPP[x.bs.k]}">${esc(x.bs.label)}</span>`:x.r.invent&&canMakeIt(x.t)?`<span class="pill s-run" title="Invent copies from your ${esc(x.r.invent.fromName)} original">Invent · from ${esc(x.r.invent.fromName)}</span>`:'<span class="pill s-todo">No blueprint</span>'}</td>
       <td class="num"><b>${x.q?fmt(x.q):'—'}</b></td><td>${x.r&&x.q?`<button class="small" data-act="mk-start" data-t="${x.t}" data-q="${x.q}">Plan ${fmt(x.q)}</button>`:''}</td></tr>`).join('')}
     </tbody></table></div>${rows.length>lim?`<p class="note" style="margin:6px 14px">Showing ${fmt(lim)} of ${fmt(rows.length)}. <button class="small" data-act="sg-more">Show ${fmt(Math.min(300,rows.length-lim))} more</button> <button class="small" data-act="sg-more" data-all="1">Show all ${fmt(rows.length)}</button></p>`:''}`:`<p class="note" style="padding:0 14px 14px">${all?'No items of this kind.':'Nothing to suggest: everything people buy here or fly in your fits is stocked. Set Show to Everything here to see the stock of every item.'}</p>`}

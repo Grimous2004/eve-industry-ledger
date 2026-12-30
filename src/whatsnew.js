@@ -5,6 +5,9 @@
 (function () {
   'use strict';
   const NOTES = [
+    { v: '0.5.78', items: [
+      'Market stock: new <b>Sort by</b> box: Most profit per day, Most profit per unit, Best margin %, Busiest in Jita or Stock status. <b>Profit / unit</b> now also shows profit per day (profit per unit × sells per day). To find the most profitable thing you can make that nobody stocks here: <b>Suggested to sell</b> tab, Show → <b>Everything I have the blueprint for</b>, Sort by → <b>Most profit per day</b>.',
+    ]},
     { v: '0.5.77', items: [
       'Income › All income › <b>By source</b>: click a source to open its details. You get the split by character, who the ISK came from or went to (players, corps, NPCs), the latest entries, and for Market trades the items each character sold and bought with units, average price and total. Click it again to close.',
     ]},
